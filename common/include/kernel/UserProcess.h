@@ -1,10 +1,12 @@
 #pragma once
 
-#include "Thread.h"
+class UserThread;
 
-class UserProcess : public Thread
+class UserProcess
 {
   public:
+
+    static size_t thread_count;
     /**
      * Constructor
      * @param minixfs_filename filename of the file in minixfs to execute
@@ -12,13 +14,21 @@ class UserProcess : public Thread
      * @param terminal_number the terminal to run in (default 0)
      *
      */
-    UserProcess(ustl::string minixfs_filename, FileSystemInfo *fs_info, uint32 terminal_number = 0);
+    UserProcess(ustl::string minixfs_filename, FileSystemInfo* fs_info);
+    ~UserProcess();
 
-    virtual ~UserProcess();
+    Loader* getLoader() { return loader_; };
 
-    virtual void Run(); // not used
+    UserThread *getFirstUserThread() { return temp_first_thread_; };
 
   private:
     int32 fd_;
+    Loader* loader_;
+    FileSystemInfo* fs_info_;
+
+    // TODO: change to map
+    UserThread *temp_first_thread_;
 };
+
+
 

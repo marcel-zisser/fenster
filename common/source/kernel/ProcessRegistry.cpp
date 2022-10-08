@@ -5,6 +5,7 @@
 #include "kprintf.h"
 #include "VfsSyscall.h"
 #include "VirtualFileSystem.h"
+#include "UserThread.h"
 
 
 ProcessRegistry* ProcessRegistry::instance_ = 0;
@@ -97,8 +98,8 @@ size_t ProcessRegistry::processCount()
 void ProcessRegistry::createProcess(const char* path)
 {
   debug(PROCESS_REG, "create process %s\n", path);
-  Thread* process = new UserProcess(path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = new UserProcess(path, new FileSystemInfo(*working_dir_));
   debug(PROCESS_REG, "created userprocess %s\n", path);
-  Scheduler::instance()->addNewThread(process);
+  Scheduler::instance()->addNewThread(process->getFirstUserThread());
   debug(PROCESS_REG, "added thread %s\n", path);
 }
