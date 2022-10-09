@@ -23,13 +23,13 @@ UserProcess* UserProcess::createUserProcess(ustl::string filename, FileSystemInf
     if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
     {
         debug(USERPROCESS, "Error: loading %s failed!\n", filename.c_str());
+        delete user_process;
         return nullptr;
     }
 
     user_process->temp_first_thread_ = new UserThread("first thread", user_process->fs_info_, user_process);
 
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
-
     return user_process;
 }
 UserProcess::UserProcess(ustl::string filename, FileSystemInfo* fs_info) :
