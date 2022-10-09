@@ -8,7 +8,6 @@ class UserProcess
 {
   public:
 
-    static size_t thread_count;
     /**
      * Constructor
      * @param minixfs_filename filename of the file in minixfs to execute
@@ -29,8 +28,8 @@ class UserProcess
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadCounter() const;
-    void setThreadCounter(size_t threadCounter);
-    void addUserThread(UserThread* thread);
+    size_t generateNextTid();
+    UserThread* createNewUserThread(void* start_rountine);
 
     ustl::map<size_t, UserThread *> &getThreadMap();
 
@@ -41,7 +40,7 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
     ustl::map<size_t, UserThread*> thread_map_;
-    size_t thread_counter_ = 0;
+    size_t thread_counter_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
 };

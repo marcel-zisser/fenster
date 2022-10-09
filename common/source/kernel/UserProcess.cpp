@@ -11,8 +11,6 @@
 #include "offsets.h"
 #include "UserThread.h"
 
-size_t UserProcess::thread_count = 0;
-
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
@@ -26,17 +24,14 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-    auto first_thread = new UserThread(filename, user_process->fs_info_, user_process);
-
-    user_process->thread_map_[first_thread->getTID()] = first_thread;
-
+    user_process->createNewUserThread(0);
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
-
 
     return user_process;
 }
+
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(pid) {}
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0) {}
 
 UserProcess::~UserProcess()
 {
@@ -61,10 +56,6 @@ size_t UserProcess::getThreadCounter() const {
   return thread_counter_;
 }
 
-void UserProcess::setThreadCounter(size_t threadCounter) {
-  thread_counter_ = threadCounter;
-}
-
 const ustl::string &UserProcess::getFilename() const {
   return filename_;
 }
@@ -77,14 +68,24 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-void UserProcess::addUserThread(UserThread* thread){
-  this->thread_map_[thread->getTID()] = thread;
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", this->getPid(), thread->getTID());
-
-}
-
 ustl::map<size_t, UserThread *> &UserProcess::getThreadMap() {
   return thread_map_;
+}
+
+size_t UserProcess::generateNextTid()
+{
+  // TODO: make sure it's available in the map
+  return pid_ + thread_counter_++;
+}
+
+UserThread* UserProcess::createNewUserThread(void* start_rountine)
+{
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_rountine);
+  thread_map_[new_thread->getTID()] = new_thread;
+
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
+
+  return new_thread;
 }
 
 

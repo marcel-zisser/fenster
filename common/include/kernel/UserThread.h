@@ -6,8 +6,8 @@
 class UserThread : public Thread {
 
 public:
-    UserThread(const ustl::string& thread_name, FileSystemInfo *working_dir, UserProcess* user_process,
-               uint32 terminal_number = 0, void* start_routine = 0);
+    UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
+               void* start_routine = 0, uint32 terminal_number = 0);
     ~UserThread() override;
     void Run() override; // not used
 

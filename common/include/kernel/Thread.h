@@ -38,7 +38,7 @@ class Thread
      * @param name Thread's name
      * @return Thread instance
      */
-    Thread(FileSystemInfo* working_dir, ustl::string name, Thread::TYPE type);
+    Thread(FileSystemInfo* working_dir, ustl::string name, Thread::TYPE type, size_t tid = 0);
 
     virtual ~Thread();
 
@@ -60,8 +60,6 @@ class Thread
     const char* getName();
 
     size_t getTID();
-
-    void setTid(size_t tid);
 
     Terminal* getTerminal();
 

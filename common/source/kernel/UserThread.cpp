@@ -5,14 +5,11 @@
 #include "Console.h"
 #include "offsets.h"
 
-UserThread::UserThread(const ustl::string& thread_name, FileSystemInfo* working_dir, UserProcess* user_process,
-                       uint32 terminal_number, void* start_routine) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD){
+UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
+                       void* start_routine, uint32 terminal_number) :
+    Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
 
     user_process_ = user_process;
-
-    this->setTid(user_process->getThreadCounter());
-    user_process_->setThreadCounter(user_process->getThreadCounter() + 1);
 
     loader_ = user_process_->getLoader();
 
@@ -33,7 +30,6 @@ UserThread::UserThread(const ustl::string& thread_name, FileSystemInfo* working_
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
 
     if (main_console->getTerminal(terminal_number))
@@ -46,7 +42,7 @@ UserThread::~UserThread() {
 
     // TODO: check if the current thread is the last one, if yes, kill the process
     this->user_process_->getThreadMap().erase(this->getTID());
-    debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %ld\n", this->getTID(), this->user_process_->getThreadMap().empty());
+    debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %d\n", this->getTID(), this->user_process_->getThreadMap().empty());
 
     if (this->user_process_->getThreadMap().empty()){
       delete user_process_;
