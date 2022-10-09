@@ -1,5 +1,7 @@
 #pragma once
 
+#include "umap.h"
+
 class UserThread;
 
 class UserProcess
@@ -18,21 +20,30 @@ class UserProcess
 
     Loader* getLoader() { return loader_; };
 
-    UserThread *getFirstUserThread() { return temp_first_thread_; };
+    UserThread *getFirstUserThread() { return thread_map_[pid_]; };
 
     // Always returns a valid user process or a null pointer on a failure
-    static UserProcess* createUserProcess(ustl::string filename, FileSystemInfo* fs_info);
+    static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
+    size_t getPid() const;
+    const ustl::string &getFilename() const;
+    int32 getFd() const;
+    FileSystemInfo *getFsInfo() const;
+    size_t getThreadCounter() const;
+    void setThreadCounter(size_t threadCounter);
+    void addUserThread(UserThread* thread);
 
-  private:
+    ustl::map<size_t, UserThread *> &getThreadMap();
+
+private:
+    size_t pid_;
     int32 fd_;
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
+    ustl::map<size_t, UserThread*> thread_map_;
+    size_t thread_counter_ = 0;
 
-    // TODO: change to map
-    UserThread *temp_first_thread_;
-
-    UserProcess(ustl::string minixfs_filename, FileSystemInfo* fs_info);
+    UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
 };
 
 

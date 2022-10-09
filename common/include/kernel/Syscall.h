@@ -21,6 +21,8 @@ class Syscall
   static void pseudols(const char *pathname, char *buffer, size_t size);
 
   static size_t createprocess(size_t path, size_t sleep);
+
+  static size_t pthread_create(size_t* thread, const size_t attr, void* start_rountine, size_t arg);
   static void trace();
 };
 

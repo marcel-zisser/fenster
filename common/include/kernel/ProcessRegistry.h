@@ -3,6 +3,9 @@
 #include "Thread.h"
 #include "Mutex.h"
 #include "Condition.h"
+#include "umap.h"
+
+class UserProcess;
 
 class ProcessRegistry : public Thread
 {
@@ -44,6 +47,8 @@ class ProcessRegistry : public Thread
     uint32 progs_running_;
     Mutex counter_lock_;
     Condition all_processes_killed_;
+    size_t pid_counter_ = 0;
+    ustl::map<size_t, UserProcess*> process_map_;
     static ProcessRegistry* instance_;
 };
 

@@ -97,8 +97,7 @@ size_t ProcessRegistry::processCount()
 
 void ProcessRegistry::createProcess(const char* path)
 {
-  debug(PROCESS_REG, "create process %s\n", path);
-  UserProcess* process = UserProcess::createUserProcess(path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = UserProcess::createUserProcess(pid_counter_, path, new FileSystemInfo(*working_dir_));
 
   if(!process)
   {
@@ -106,7 +105,11 @@ void ProcessRegistry::createProcess(const char* path)
       return;
   }
 
-  debug(PROCESS_REG, "created userprocess %s\n", path);
-  Scheduler::instance()->addNewThread(process->getFirstUserThread());
+  process_map_[process->getPid()] = process;
+
+  pid_counter_++;
+
+  debug(PROCESS_REG, "created userprocess %ld: %s\n", process->getPid(), path);
+  Scheduler::instance()->addNewThread( process->getFirstUserThread() );
   debug(PROCESS_REG, "added thread %s\n", path);
 }

@@ -7,6 +7,7 @@
 #include "UserProcess.h"
 #include "ProcessRegistry.h"
 #include "File.h"
+#include "UserThread.h"
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -49,6 +50,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_pseudols:
       pseudols((const char*) arg1, (char*) arg2, arg3);
+      break;
+    case sc_pthread_create:
+      pthread_create((size_t*)arg1, arg2, (void*)arg3, arg4);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -179,3 +183,16 @@ void Syscall::trace()
   currentThread->printBacktrace();
 }
 
+size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((unused)), void* start_rountine, size_t arg __attribute__((unused))){
+
+
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  UserThread* new_thread = new UserThread(current_process->getFilename(), current_process->getFsInfo(), current_process, 0 , start_rountine);
+
+  current_process->addUserThread(new_thread);
+  Scheduler::instance()->addNewThread(new_thread);
+
+  *thread = new_thread->getTID();
+  return 0;
+}

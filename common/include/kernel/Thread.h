@@ -61,6 +61,8 @@ class Thread
 
     size_t getTID();
 
+    void setTid(size_t tid);
+
     Terminal* getTerminal();
 
     void setTerminal(Terminal *my_term);

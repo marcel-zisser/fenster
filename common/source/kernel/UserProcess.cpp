@@ -13,9 +13,9 @@
 
 size_t UserProcess::thread_count = 0;
 
-UserProcess* UserProcess::createUserProcess(ustl::string filename, FileSystemInfo* fs_info)
+UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
-    UserProcess *user_process = new UserProcess(filename, fs_info);
+    UserProcess *user_process = new UserProcess(pid, filename, fs_info);
 
     if (user_process->fd_ >= 0)
         user_process->loader_ = new Loader(user_process->fd_);
@@ -26,14 +26,17 @@ UserProcess* UserProcess::createUserProcess(ustl::string filename, FileSystemInf
         return nullptr;
     }
 
-    user_process->temp_first_thread_ = new UserThread("first thread", user_process->fs_info_, user_process);
+    auto first_thread = new UserThread(filename, user_process->fs_info_, user_process);
+
+    user_process->thread_map_[first_thread->getTID()] = first_thread;
 
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
 
+
     return user_process;
 }
-UserProcess::UserProcess(ustl::string filename, FileSystemInfo* fs_info) :
-    fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename) {}
+UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(pid) {}
 
 UserProcess::~UserProcess()
 {
@@ -50,5 +53,38 @@ UserProcess::~UserProcess()
   ProcessRegistry::instance()->processExit();
 }
 
+size_t UserProcess::getPid() const {
+  return pid_;
+}
+
+size_t UserProcess::getThreadCounter() const {
+  return thread_counter_;
+}
+
+void UserProcess::setThreadCounter(size_t threadCounter) {
+  thread_counter_ = threadCounter;
+}
+
+const ustl::string &UserProcess::getFilename() const {
+  return filename_;
+}
+
+int32 UserProcess::getFd() const {
+  return fd_;
+}
+
+FileSystemInfo *UserProcess::getFsInfo() const {
+  return fs_info_;
+}
+
+void UserProcess::addUserThread(UserThread* thread){
+  this->thread_map_[thread->getTID()] = thread;
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", this->getPid(), thread->getTID());
+
+}
+
+ustl::map<size_t, UserThread *> &UserProcess::getThreadMap() {
+  return thread_map_;
+}
 
 
