@@ -41,16 +41,17 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     switch_to_userspace_ = 1;
 }
 
-UserThread::~UserThread()
-{
-    debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
-    // TODO: check if the current thread is the last one, if yes, kill the process
-    user_process_->getThreadMap().erase(getTID());
-    debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %d\n", this->getTID(), this->user_process_->getThreadMap().empty());
+UserThread::~UserThread() {
+  debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
+  // TODO: check if the current thread is the last one, if yes, kill the process
+  user_process_->getThreadMap().erase(getTID());
+  debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %d\n", this->getTID(),
+        this->user_process_->getThreadMap().empty());
 
-    if (user_process_->getThreadMap().empty()){
-      delete user_process_;
-    }
+  if (user_process_->getThreadMap().empty()) {
+    delete user_process_;
+  }
+}
 
 void UserThread::Run()
 {

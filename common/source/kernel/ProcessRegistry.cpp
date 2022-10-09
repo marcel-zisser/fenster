@@ -98,7 +98,7 @@ size_t ProcessRegistry::processCount()
 void ProcessRegistry::createProcess(const char* path)
 {
   // TODO: check that pid is not already used
-  UserProcess* process = UserProcess::createUserProcess(path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = UserProcess::createUserProcess(pid_counter_, path, new FileSystemInfo(*working_dir_));
 
   if(!process)
   {
