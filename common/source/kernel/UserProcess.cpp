@@ -20,13 +20,13 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
     if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
     {
-        debug(USERPROCESS, "Error: loading %s failed!\n", filename.c_str());
+        debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
+        delete user_process;
         return nullptr;
     }
 
     user_process->createNewUserThread(0);
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
-
     return user_process;
 }
 
@@ -36,6 +36,8 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserProcess::~UserProcess()
 {
   assert(Scheduler::instance()->isCurrentlyCleaningUp());
+  debug(USERPROCESS, "UserProcess::~UserProcess: %s", filename_.c_str());
+
   delete loader_;
   loader_ = nullptr;
 

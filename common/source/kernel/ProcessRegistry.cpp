@@ -98,18 +98,18 @@ size_t ProcessRegistry::processCount()
 void ProcessRegistry::createProcess(const char* path)
 {
   // TODO: check that pid is not already used
-  UserProcess* process = UserProcess::createUserProcess(pid_counter_, path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = UserProcess::createUserProcess(path, new FileSystemInfo(*working_dir_));
 
   if(!process)
   {
       debug(PROCESS_REG, "failed to create userprocess %s\n", path);
       return;
   }
+  debug(PROCESS_REG, "created userprocess %ld: %s\n", process->getPid(), path);
 
   process_map_[process->getPid()] = process;
   pid_counter_++;
 
-  debug(PROCESS_REG, "created userprocess %ld: %s\n", process->getPid(), path);
   Scheduler::instance()->addNewThread( process->getFirstUserThread() );
   debug(PROCESS_REG, "added thread %s\n", path);
 }

@@ -4,14 +4,17 @@
 #include "Loader.h"
 #include "Console.h"
 #include "offsets.h"
+#include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, uint32 terminal_number) :
     Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
 
     user_process_ = user_process;
+    assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
 
     loader_ = user_process_->getLoader();
+    assert((loader_ != nullptr) && "A UserThread requiers a valid loader");
 
     size_t page_for_stack = PageManager::instance()->allocPPN();
 
@@ -38,19 +41,19 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     switch_to_userspace_ = 1;
 }
 
-UserThread::~UserThread() {
-
+UserThread::~UserThread()
+{
+    debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
     // TODO: check if the current thread is the last one, if yes, kill the process
-    this->user_process_->getThreadMap().erase(this->getTID());
+    user_process_->getThreadMap().erase(getTID());
     debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %d\n", this->getTID(), this->user_process_->getThreadMap().empty());
 
-    if (this->user_process_->getThreadMap().empty()){
+    if (user_process_->getThreadMap().empty()){
       delete user_process_;
     }
 
-}
-
-void UserThread::Run() {
+void UserThread::Run()
+{
     debug(USERTHREAD, "Run: Fail-safe kernel panic - you probably have forgotten to set switch_to_userspace_ = 1\n");
     assert(false);
 }
