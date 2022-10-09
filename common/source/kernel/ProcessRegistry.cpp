@@ -105,8 +105,8 @@ void ProcessRegistry::createProcess(const char* path)
       debug(PROCESS_REG, "failed to create userprocess %s\n", path);
       return;
   }
-
   debug(PROCESS_REG, "created userprocess %s\n", path);
+
   Scheduler::instance()->addNewThread(process->getFirstUserThread());
   debug(PROCESS_REG, "added thread %s\n", path);
 }

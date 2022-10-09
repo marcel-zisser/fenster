@@ -4,13 +4,17 @@
 #include "Loader.h"
 #include "Console.h"
 #include "offsets.h"
+#include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, FileSystemInfo* working_dir, UserProcess* user_process,
                        uint32 terminal_number) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD){
-
+    Thread(working_dir, thread_name, Thread::USER_THREAD)
+{
     user_process_ = user_process;
+    assert(user_process_ != nullptr);
+
     loader_ = user_process_->getLoader();
+    assert(loader_ != nullptr);
 
     size_t page_for_stack = PageManager::instance()->allocPPN();
     bool vpn_mapped = loader_->arch_memory_.mapPage(USER_BREAK / PAGE_SIZE - 1, page_for_stack, 1);
