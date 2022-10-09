@@ -13,24 +13,27 @@
 
 size_t UserProcess::thread_count = 0;
 
-UserProcess::UserProcess(ustl::string filename, FileSystemInfo* fs_info) :
-    fd_(VfsSyscall::open(filename, O_RDONLY))
+UserProcess* UserProcess::createUserProcess(ustl::string filename, FileSystemInfo* fs_info)
 {
-  ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
+    UserProcess *user_process = new UserProcess(filename, fs_info);
 
-  if (fd_ >= 0)
-    loader_ = new Loader(fd_);
+    if (user_process->fd_ >= 0)
+        user_process->loader_ = new Loader(user_process->fd_);
 
-  if (!loader_ || !loader_->loadExecutableAndInitProcess())
-  {
-    debug(USERPROCESS, "Error: loading %s failed!\n", filename.c_str());
-    //kill();
-    return;
-  }
+    if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
+    {
+        debug(USERPROCESS, "Error: loading %s failed!\n", filename.c_str());
+        return nullptr;
+    }
 
-  fs_info_ = fs_info;
-  temp_first_thread_ = new UserThread("first thread", fs_info_, this);
+    user_process->temp_first_thread_ = new UserThread("first thread", user_process->fs_info_, user_process);
+
+    ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
+
+    return user_process;
 }
+UserProcess::UserProcess(ustl::string filename, FileSystemInfo* fs_info) :
+    fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename) {}
 
 UserProcess::~UserProcess()
 {

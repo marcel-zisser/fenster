@@ -13,5 +13,6 @@ public:
 
 private:
     UserProcess* user_process_;
+
 };
 

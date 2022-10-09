@@ -98,7 +98,14 @@ size_t ProcessRegistry::processCount()
 void ProcessRegistry::createProcess(const char* path)
 {
   debug(PROCESS_REG, "create process %s\n", path);
-  UserProcess* process = new UserProcess(path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = UserProcess::createUserProcess(path, new FileSystemInfo(*working_dir_));
+
+  if(!process)
+  {
+      debug(PROCESS_REG, "failed to create userprocess %s\n", path);
+      return;
+  }
+
   debug(PROCESS_REG, "created userprocess %s\n", path);
   Scheduler::instance()->addNewThread(process->getFirstUserThread());
   debug(PROCESS_REG, "added thread %s\n", path);
