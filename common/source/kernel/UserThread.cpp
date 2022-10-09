@@ -11,22 +11,19 @@ UserThread::UserThread(const ustl::string& thread_name, FileSystemInfo* working_
     Thread(working_dir, thread_name, Thread::USER_THREAD)
 {
     user_process_ = user_process;
-    assert(user_process_ != nullptr);
+    assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
 
     loader_ = user_process_->getLoader();
-    assert(loader_ != nullptr);
+    assert((loader_ != nullptr) && "A UserThread requiers a valid loader");
 
     size_t page_for_stack = PageManager::instance()->allocPPN();
     bool vpn_mapped = loader_->arch_memory_.mapPage(USER_BREAK / PAGE_SIZE - 1, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
-    ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
-                                     (void*) (USER_BREAK - sizeof(pointer)),
-                                     getKernelStackStartPointer());
-
+    ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(), (void*) (USER_BREAK - sizeof(pointer)), getKernelStackStartPointer());
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-    debug(USERPROCESS, "ctor: Done loading %s\n", thread_name.c_str());
+    debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
@@ -34,14 +31,16 @@ UserThread::UserThread(const ustl::string& thread_name, FileSystemInfo* working_
     switch_to_userspace_ = 1;
 }
 
-UserThread::~UserThread() {
-
+UserThread::~UserThread()
+{
+    debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
     // TODO: check if the current thread is the last one, if yes, kill the process
     delete user_process_;
 }
 
-void UserThread::Run() {
-    debug(USERPROCESS, "Run: Fail-safe kernel panic - you probably have forgotten to set switch_to_userspace_ = 1\n");
+void UserThread::Run()
+{
+    debug(USERTHREAD, "Run: Fail-safe kernel panic - you probably have forgotten to set switch_to_userspace_ = 1\n");
     assert(false);
 }
 

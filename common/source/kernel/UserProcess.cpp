@@ -22,7 +22,7 @@ UserProcess* UserProcess::createUserProcess(ustl::string filename, FileSystemInf
 
     if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
     {
-        debug(USERPROCESS, "Error: loading %s failed!\n", filename.c_str());
+        debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
         delete user_process;
         return nullptr;
     }
@@ -38,6 +38,8 @@ UserProcess::UserProcess(ustl::string filename, FileSystemInfo* fs_info) :
 UserProcess::~UserProcess()
 {
   assert(Scheduler::instance()->isCurrentlyCleaningUp());
+  debug(USERPROCESS, "UserProcess::~UserProcess: %s", filename_.c_str());
+
   delete loader_;
   loader_ = nullptr;
 
