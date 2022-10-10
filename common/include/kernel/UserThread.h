@@ -24,8 +24,9 @@ public:
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
+    void exit(size_t retval);
 
-private:
+    private:
     UserProcess* user_process_;
 
 };

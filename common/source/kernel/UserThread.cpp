@@ -79,6 +79,22 @@ UserProcess* UserThread::getUserProcess() const {
   return user_process_;
 }
 
+void UserThread::exit(size_t retval) {
+  assert(currentThread == this && "You should not call exit on other threads");
+
+  auto thread_info = user_process_->getThreadMap().at(getTID());
+
+  thread_info->retval_ = retval;
+  thread_info->valid_ = true;
+
+  if (thread_info->joiner_)
+  {
+    thread_info->joiner_->setState(Running);
+  }
+
+  this->kill();
+}
+
 
 
 
