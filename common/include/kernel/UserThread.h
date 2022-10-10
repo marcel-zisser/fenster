@@ -3,14 +3,13 @@
 #include "Thread.h"
 #include "UserProcess.h"
 
+enum class CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+
 class UserThread : public Thread {
 
 public:
-    static const size_t PTHREAD_CANCEL_ENABLE;
-    static const size_t PTHREAD_CANCEL_DISABLE;
 
-    static const size_t PTHREAD_CANCEL_DEFERRED;
-    static const size_t PTHREAD_CANCEL_ASYNCHRONOUS;
 
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
                void* start_routine = 0, uint32 terminal_number = 0);
@@ -19,18 +18,18 @@ public:
 
     UserProcess *getUserProcess() const;
 
-    size_t requestCancelation();
+    void requestCancelation();
 
-    size_t getCancelState() const;
-    void setCancelState(size_t cancelState);
+    CancelState getCancelState() const;
+    void setCancelState(CancelState cancelState);
 
-    size_t getCancelType() const;
-    void setCancelType(size_t cancelType);
+    CancelType getCancelType() const;
+    void setCancelType(CancelType cancelType);
 
 private:
     UserProcess* user_process_;
-    size_t cancel_state_;
-    size_t cancel_type_;
+    CancelState cancel_state_;
+    CancelType cancel_type_;
     bool cancel_queued_;
 };
 

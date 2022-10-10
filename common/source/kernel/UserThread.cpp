@@ -6,15 +6,10 @@
 #include "offsets.h"
 #include "assert.h"
 
-const size_t UserThread::PTHREAD_CANCEL_ENABLE = 1;
-const size_t UserThread::PTHREAD_CANCEL_DISABLE = 0;
-
-const size_t PTHREAD_CANCEL_DEFERRED = 1;
-const size_t PTHREAD_CANCEL_ASYNCHRONOUS = 0;
-
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, uint32 terminal_number) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_state_(PTHREAD_CANCEL_ENABLE), cancel_type_(::PTHREAD_CANCEL_DEFERRED){
+        Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
+        cancel_state_(CancelState::CANCEL_ENABLE), cancel_type_(CancelType::CANCEL_DEFERRED), cancel_queued_(false){
 
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -69,23 +64,26 @@ UserProcess* UserThread::getUserProcess() const {
   return user_process_;
 }
 
-size_t UserThread::requestCancelation() {
-    return 0;
+void UserThread::requestCancelation() {
+    if (cancel_state_ == CancelState::CANCEL_DISABLE)
+    {
+        this->cancel_queued_ = true;
+    }
 }
 
-size_t UserThread::getCancelState() const {
+CancelState UserThread::getCancelState() const {
     return cancel_state_;
 }
 
-void UserThread::setCancelState(size_t cancelState) {
+void UserThread::setCancelState(CancelState cancelState) {
     cancel_state_ = cancelState;
 }
 
-size_t UserThread::getCancelType() const {
+CancelType UserThread::getCancelType() const {
     return cancel_type_;
 }
 
-void UserThread::setCancelType(size_t cancelType) {
+void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_ = cancelType;
 }
 
