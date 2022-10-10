@@ -6,9 +6,15 @@
 #include "offsets.h"
 #include "assert.h"
 
+const size_t UserThread::PTHREAD_CANCEL_ENABLE = 1;
+const size_t UserThread::PTHREAD_CANCEL_DISABLE = 0;
+
+const size_t PTHREAD_CANCEL_DEFERRED = 1;
+const size_t PTHREAD_CANCEL_ASYNCHRONOUS = 0;
+
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, uint32 terminal_number) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
+    Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_state_(PTHREAD_CANCEL_ENABLE), cancel_type_(::PTHREAD_CANCEL_DEFERRED){
 
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -61,6 +67,26 @@ void UserThread::Run()
 
 UserProcess* UserThread::getUserProcess() const {
   return user_process_;
+}
+
+size_t UserThread::requestCancelation() {
+    return 0;
+}
+
+size_t UserThread::getCancelState() const {
+    return cancel_state_;
+}
+
+void UserThread::setCancelState(size_t cancelState) {
+    cancel_state_ = cancelState;
+}
+
+size_t UserThread::getCancelType() const {
+    return cancel_type_;
+}
+
+void UserThread::setCancelType(size_t cancelType) {
+    cancel_type_ = cancelType;
 }
 
 

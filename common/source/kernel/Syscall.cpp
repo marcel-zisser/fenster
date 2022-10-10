@@ -8,6 +8,7 @@
 #include "ProcessRegistry.h"
 #include "File.h"
 #include "UserThread.h"
+#include "ArchMemory.h"
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -53,6 +54,15 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_pthread_create:
       pthread_create((size_t*)arg1, arg2, (void*)arg3, arg4);
+      break;
+    case sc_pthread_cancel:
+        pthread_cancel(arg1);
+        break;
+    case sc_pthread_setcancelstate:
+      pthread_setcancelstate(arg1, (size_t*)arg2);
+      break;
+    case sc_pthread_setcanceltype:
+      pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -183,13 +193,50 @@ void Syscall::trace()
   currentThread->printBacktrace();
 }
 
-size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((unused)), void* start_rountine, size_t arg __attribute__((unused)))
+size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((unused)), void* start_routine, size_t arg __attribute__((unused)))
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  auto new_thread = current_process->createNewUserThread(start_rountine);
+  auto new_thread = current_process->createNewUserThread(start_routine);
   Scheduler::instance()->addNewThread(new_thread);
 
   *thread = new_thread->getTID();
 
   return 0;
+}
+
+size_t Syscall::pthread_cancel(size_t thread)
+{
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    auto cancel_thread = current_process->getThreadMap()[thread];
+
+    cancel_thread->requestCancelation();
+
+    return 0;
+}
+
+size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
+{
+    auto currentUserThread = ((UserThread*)currentThread);
+
+    if ((state == UserThread::PTHREAD_CANCEL_ENABLE || state == UserThread::PTHREAD_CANCEL_DISABLE))
+    {
+        *oldstate = currentUserThread->getCancelState();
+        currentUserThread->setCancelState(state);
+        return 0;
+    }
+
+    return -1;
+}
+size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
+{
+    auto currentUserThread = ((UserThread*)currentThread);
+
+    if ((type == UserThread::PTHREAD_CANCEL_ENABLE || type == UserThread::PTHREAD_CANCEL_DISABLE))
+    {
+        *oldtype = currentUserThread->getCancelState();
+        currentUserThread->setCancelState(type);
+        return 0;
+    }
+
+    return -1;
 }
