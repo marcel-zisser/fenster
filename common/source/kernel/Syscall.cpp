@@ -204,16 +204,27 @@ size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((
   return 0;
 }
 
+/**
+ * Sends a cancellation request to a specific thread
+ * @param thread Thread to be canceled
+ * @return Zero on success. Non-zero error number on error
+ */
 size_t Syscall::pthread_cancel(size_t thread)
 {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     auto cancel_thread = current_process->getThreadMap()[thread];
 
-    cancel_thread->requestCancelation();
+    cancel_thread->requestCancellation();
 
     return 0;
 }
 
+/**
+ *
+ * @param state New cancel state
+ * @param oldstate Pointer to the location the old state should be saved to
+ * @return Zero on success. Non-zero error number on error
+ */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
     auto currentUserThread = ((UserThread*)currentThread);
@@ -227,6 +238,13 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 
     return -1;
 }
+
+/**
+ * Sets the cancel type of the current thread.
+ * @param type New cancel type
+ * @param oldtype pointer to the location the old type should be saved to
+ * @return Zero on success. Non-zero error number on error
+ */
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
     auto currentUserThread = ((UserThread*)currentThread);

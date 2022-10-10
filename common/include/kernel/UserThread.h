@@ -18,7 +18,7 @@ public:
 
     UserProcess *getUserProcess() const;
 
-    void requestCancelation();
+    void requestCancellation();
 
     CancelState getCancelState() const;
     void setCancelState(CancelState cancelState);

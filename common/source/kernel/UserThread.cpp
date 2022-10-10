@@ -64,25 +64,41 @@ UserProcess* UserThread::getUserProcess() const {
   return user_process_;
 }
 
-void UserThread::requestCancelation() {
+void UserThread::requestCancellation() {
     if (cancel_state_ == CancelState::CANCEL_DISABLE)
     {
         this->cancel_queued_ = true;
     }
 }
 
+/**
+ * Getter for the cancel state
+ * @return Current cancel state
+ */
 CancelState UserThread::getCancelState() const {
     return cancel_state_;
 }
 
+/**
+ * Setter for the cancel state
+ * @param cancelState New cancel state
+ */
 void UserThread::setCancelState(CancelState cancelState) {
     cancel_state_ = cancelState;
 }
 
+/**
+ * Getter for the cancel type
+ * @return Current cancel type
+ */
 CancelType UserThread::getCancelType() const {
     return cancel_type_;
 }
 
+/**
+ * Setter for the cancel type
+ * @param cancelType New cancel type
+ */
 void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_ = cancelType;
 }
