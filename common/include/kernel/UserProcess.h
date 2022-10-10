@@ -1,6 +1,8 @@
 #pragma once
 
 #include "umap.h"
+#include "Mutex.h"
+
 
 class UserThread;
 
@@ -28,10 +30,16 @@ class UserProcess
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadCounter() const;
+    void decreaseThreadCounter();
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_rountine);
 
+
     ustl::map<size_t, UserThread *> &getThreadMap();
+
+    Mutex &getThreadMapLock();
+
+
 
 private:
     size_t pid_;
@@ -41,6 +49,8 @@ private:
     ustl::string filename_;
     ustl::map<size_t, UserThread*> thread_map_;
     size_t thread_counter_;
+    Mutex thread_map_lock_;
+    Mutex thread_counter_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
 };

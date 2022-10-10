@@ -31,7 +31,8 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0) {}
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
+        thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_") {}
 
 UserProcess::~UserProcess()
 {
@@ -47,6 +48,7 @@ UserProcess::~UserProcess()
   delete fs_info_;
     fs_info_ = nullptr;
 
+  // TODO: Remove deleted process from the process registry map
   ProcessRegistry::instance()->processExit();
 }
 
@@ -76,28 +78,45 @@ ustl::map<size_t, UserThread *> &UserProcess::getThreadMap() {
 
 size_t UserProcess::generateNextTid()
 {
-  // TODO: lock the thread_map & the thread_counter as they are shared among the threads
   size_t new_threadID;
   size_t temp_counter;
 
+  thread_map_lock_.acquire();
+  thread_counter_lock_.acquire();
+  // increase the temp_counter as long as there is no free spot found in the map
   for (temp_counter = 0; thread_map_.count(pid_ + thread_counter_ + temp_counter) != 0; temp_counter++){}
 
+  thread_map_lock_.release();
   new_threadID = pid_ + thread_counter_ + temp_counter;
+  thread_counter_++;
+  thread_counter_lock_.release();
 
-  // increasing the thread_counter_ atomically
-  ArchThreads::atomic_add(thread_counter_, 1);
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
+
   return new_threadID;
 }
 
 UserThread* UserProcess::createNewUserThread(void* start_rountine)
 {
   UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_rountine);
+  thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new_thread;
+  thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
 
   return new_thread;
 }
+
+Mutex &UserProcess::getThreadMapLock() {
+  return thread_map_lock_;
+}
+
+void UserProcess::decreaseThreadCounter(){
+  thread_counter_lock_.acquire();
+  thread_counter_--;
+  thread_counter_lock_.release();
+}
+
 
 

@@ -40,6 +40,7 @@ class ProcessRegistry : public Thread
 
     static ProcessRegistry* instance();
     void createProcess(const char* path);
+    size_t generateNextPid();
 
   private:
 
@@ -47,8 +48,8 @@ class ProcessRegistry : public Thread
     uint32 progs_running_;
     Mutex counter_lock_;
     Condition all_processes_killed_;
-    size_t pid_counter_ = 0;
     ustl::map<size_t, UserProcess*> process_map_;
+    Mutex process_map_lock_;
     static ProcessRegistry* instance_;
 };
 

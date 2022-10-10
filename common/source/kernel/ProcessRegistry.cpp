@@ -13,7 +13,8 @@ ProcessRegistry* ProcessRegistry::instance_ = 0;
 ProcessRegistry::ProcessRegistry(FileSystemInfo *root_fs_info, char const *progs[]) :
     Thread(root_fs_info, "ProcessRegistry", Thread::KERNEL_THREAD), progs_(progs), progs_running_(0),
     counter_lock_("ProcessRegistry::counter_lock_"),
-    all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_")
+    all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_"),
+    process_map_lock_("ProcessRegistry::process_map_")
 {
   instance_ = this; // instance_ is static! -> Singleton-like behaviour
 }
@@ -95,10 +96,26 @@ size_t ProcessRegistry::processCount()
   return progs_running_;
 }
 
+size_t ProcessRegistry::generateNextPid()
+{
+  size_t new_processID;
+  size_t temp_counter;
+
+  process_map_lock_.acquire();
+  // increase the temp_counter as long as there is no free spot found in the map
+  for (temp_counter = 0; process_map_.count(temp_counter) != 0; temp_counter++){}
+
+  process_map_lock_.release();
+  new_processID = temp_counter;
+
+  debug(PROCESS_REG, "newly generated process id: %ld\n", new_processID);
+
+  return new_processID;
+}
+
 void ProcessRegistry::createProcess(const char* path)
 {
-  // TODO: check that pid is not already used
-  UserProcess* process = UserProcess::createUserProcess(pid_counter_, path, new FileSystemInfo(*working_dir_));
+  UserProcess* process = UserProcess::createUserProcess(generateNextPid(), path, new FileSystemInfo(*working_dir_));
 
   if(!process)
   {
@@ -107,8 +124,9 @@ void ProcessRegistry::createProcess(const char* path)
   }
   debug(PROCESS_REG, "created userprocess %ld: %s\n", process->getPid(), path);
 
+  process_map_lock_.acquire();
   process_map_[process->getPid()] = process;
-  pid_counter_++;
+  process_map_lock_.release();
 
   Scheduler::instance()->addNewThread( process->getFirstUserThread() );
   debug(PROCESS_REG, "added thread %s\n", path);
