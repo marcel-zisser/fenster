@@ -54,6 +54,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pthread_create:
       pthread_create((size_t*) arg1, arg2, (void*) arg3, arg4);
       break;
+  case sc_pthread_exit:
+      pthread_exit(arg1);
+      assert(false); // we should not return
     case sc_pthread_join:
        pthread_join((size_t*) arg1, (void**) arg2);
        break;
@@ -195,6 +198,10 @@ size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((
   *thread = new_thread->getTID();
 
   return 0;
+}
+
+void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
+{
 }
 
 size_t Syscall::pthread_join(size_t *thread, void **value_ptr)

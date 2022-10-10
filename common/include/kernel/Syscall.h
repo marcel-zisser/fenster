@@ -23,6 +23,7 @@ class Syscall
   static size_t createprocess(size_t path, size_t sleep);
 
   static size_t pthread_create(size_t* thread, const size_t attr, void* start_rountine, size_t arg);
+  static void pthread_exit(size_t retval);
   static size_t pthread_join(size_t* thread, void **value_ptr);
   static void trace();
 };
