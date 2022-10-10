@@ -209,11 +209,11 @@ size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
     // Note: pthread_join should not be interruptable!!!
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
-    UserThread *joinee_thread = nullptr;
+    UserThread *joinee_thread = current_process->returnUserThreadIfInMap(*thread);
 
-    if (!current_process->checkIfThreadInMap(*thread))
+    if (!joinee_thread)
     {
-        debug(SYSCALL, "Jonee thread id is not in the map of threads of the current process");
+        debug(SYSCALL, "joinee_thread id is not in the thread map of the current process");
         return -1;
     }
     if (currentThread->getTID() == *thread)
@@ -221,20 +221,26 @@ size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
         return -1;
     }
-
-    /* TODO: check if joinee_thread is trying to join currentThread. If yes -> deadlock
-     * - check in the map struct */
-    // TODO: check if joinee_thread is joinable
-    // TODO: if a different thread is waiting for to join joinee_thread -> EINVAL
-
-    if(joinee_thread->isRunning())
+    if(current_process->getThreadMap().at(currentThread->getTID())->joiner_ == joinee_thread)
     {
-        currentThread->putToSleep();
+        debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
+        return -1;
+    }
+    if(current_process->getThreadMap().at(joinee_thread->getTID())->joiner_ != nullptr)
+    {
+        debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
+        return -1;
+    }
+    // TODO: check if joinee_thread is joinable
 
+    if(!current_process->getThreadMap().at(joinee_thread->getTID())->finished_)
+    {
+        debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing");
+        current_process->getThreadMap().at(joinee_thread->getTID())->setJoiner((UserThread*)currentThread);
+        currentThread->putToSleep();
     }
 
-
-
+    *value_ptr = (void*)current_process->getThreadMap().at(joinee_thread->getTID())->retval_;
 
     return 0;
 

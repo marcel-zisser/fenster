@@ -94,13 +94,13 @@ bool UserProcess::hasFinished() {
   return getThreadMap().empty();
 }
 
-UserThread* UserProcess::checkIfThreadInMap(const size_t thread_id)
+UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
 {
     auto user_thread = thread_map_.lower_bound(thread_id);
     if(user_thread == thread_map_.end())
         return nullptr;
     else
-        return user_thread->second;
+        return user_thread->second->thread_;
 }
 
 

@@ -7,7 +7,7 @@
 #include "offsets.h"
 #include "assert.h"
 
-UserThread::Info::Info(UserThread* thread) : thread_(thread), joiner_(nullptr), retval_(0), valid_(false)
+UserThread::Info::Info(UserThread* thread) : thread_(thread), joiner_(nullptr), retval_(0), finished_(false)
 {
 }
 

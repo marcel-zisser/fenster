@@ -12,7 +12,7 @@ public:
       UserThread* thread_;
       UserThread* joiner_;
       size_t retval_;
-      bool valid_;
+      bool finished_;
 
       explicit Info(UserThread* thread);
       bool setJoiner(UserThread* joiner);
