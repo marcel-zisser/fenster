@@ -1,10 +1,26 @@
 #include "UserThread.h"
+#include "UserProcess.h"
 #include "PageManager.h"
 #include "ArchThreads.h"
 #include "Loader.h"
 #include "Console.h"
 #include "offsets.h"
 #include "assert.h"
+
+UserThread::Info::Info(UserThread* thread) : thread_(thread), joiner_(nullptr), retval_(0), valid_(false)
+{
+}
+
+bool UserThread::Info::setJoiner(UserThread *joiner)
+{
+  assert(joiner && "You are trying to set joiner to nullptr");
+
+  if (joiner_ != nullptr)
+    return false;
+
+  joiner_ = joiner;
+  return true;
+}
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, uint32 terminal_number) :
@@ -48,7 +64,7 @@ UserThread::~UserThread() {
   debug(USERTHREAD, "Destructor of Thread %ld.\nTHREADMAP IS EMPTY: %d\n", this->getTID(),
         this->user_process_->getThreadMap().empty());
 
-  if (user_process_->getThreadMap().empty()) {
+  if (user_process_->hasFinished()) {
     delete user_process_;
   }
 }
