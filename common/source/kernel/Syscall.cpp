@@ -218,10 +218,10 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
     auto currentUserThread = ((UserThread*)currentThread);
 
-    if ((state == UserThread::CANCEL_ENABLE || state == UserThread::CANCEL_DISABLE))
+    if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
-        *oldstate = currentUserThread->getCancelState();
-        currentUserThread->setCancelState(state);
+        *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+        currentUserThread->setCancelState(CancelState(state));
         return 0;
     }
 
@@ -231,10 +231,10 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
     auto currentUserThread = ((UserThread*)currentThread);
 
-    if ((type == UserThread::CANCEL_ENABLE || type == UserThread::CANCEL_DISABLE))
+    if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
     {
-        *oldtype = currentUserThread->getCancelState();
-        currentUserThread->setCancelState(type);
+        *oldtype = static_cast<size_t>(currentUserThread->getCancelState());
+        currentUserThread->setCancelType(CancelType(type));
         return 0;
     }
 
