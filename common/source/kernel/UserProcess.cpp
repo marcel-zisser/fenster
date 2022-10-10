@@ -36,7 +36,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserProcess::~UserProcess()
 {
   assert(Scheduler::instance()->isCurrentlyCleaningUp());
-  debug(USERPROCESS, "UserProcess::~UserProcess: %s", filename_.c_str());
+  debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
   delete loader_;
   loader_ = nullptr;
@@ -76,8 +76,18 @@ ustl::map<size_t, UserThread *> &UserProcess::getThreadMap() {
 
 size_t UserProcess::generateNextTid()
 {
-  // TODO: make sure it's available in the map
-  return pid_ + thread_counter_++;
+  // TODO: lock the thread_map & the thread_counter as they are shared among the threads
+  size_t new_threadID;
+  size_t temp_counter;
+
+  for (temp_counter = 0; thread_map_.count(pid_ + thread_counter_ + temp_counter) != 0; temp_counter++){}
+
+  new_threadID = pid_ + thread_counter_ + temp_counter;
+
+  // increasing the thread_counter_ atomically
+  ArchThreads::atomic_add(thread_counter_, 1);
+  debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
+  return new_threadID;
 }
 
 UserThread* UserProcess::createNewUserThread(void* start_rountine)

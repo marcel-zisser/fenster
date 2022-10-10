@@ -14,7 +14,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
 
     loader_ = user_process_->getLoader();
-    assert((loader_ != nullptr) && "A UserThread requiers a valid loader");
+    assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
     size_t page_for_stack = PageManager::instance()->allocPPN();
 
