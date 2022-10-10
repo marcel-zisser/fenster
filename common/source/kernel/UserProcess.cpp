@@ -90,4 +90,14 @@ UserThread* UserProcess::createNewUserThread(void* start_rountine)
   return new_thread;
 }
 
+UserThread* UserProcess::checkIfThreadInMap(const size_t thread_id)
+{
+    auto user_thread = thread_map_.lower_bound(thread_id);
+    if(user_thread == thread_map_.end())
+        return nullptr;
+    else
+        return user_thread->second;
+}
+
+
 

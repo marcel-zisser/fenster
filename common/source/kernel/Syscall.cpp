@@ -52,8 +52,11 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
     case sc_pthread_create:
-      pthread_create((size_t*)arg1, arg2, (void*)arg3, arg4);
+      pthread_create((size_t*) arg1, arg2, (void*) arg3, arg4);
       break;
+    case sc_pthread_join:
+       pthread_join((size_t*) arg1, (void**) arg2);
+       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -192,4 +195,40 @@ size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((
   *thread = new_thread->getTID();
 
   return 0;
+}
+
+size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
+{
+    // Note: pthread_join should not be interruptable!!!
+
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    UserThread *joinee_thread = nullptr;
+
+    if (!current_process->checkIfThreadInMap(*thread))
+    {
+        debug(SYSCALL, "Jonee thread id is not in the map of threads of the current process");
+        return -1;
+    }
+    if (currentThread->getTID() == *thread)
+    {
+        debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
+        return -1;
+    }
+
+    /* TODO: check if joinee_thread is trying to join currentThread. If yes -> deadlock
+     * - check in the map struct */
+    // TODO: check if joinee_thread is joinable
+    // TODO: if a different thread is waiting for to join joinee_thread -> EINVAL
+
+    if(joinee_thread->isRunning())
+    {
+        currentThread->putToSleep();
+
+    }
+
+
+
+
+    return 0;
+
 }

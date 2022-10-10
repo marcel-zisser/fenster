@@ -30,6 +30,7 @@ class UserProcess
     size_t getThreadCounter() const;
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_rountine);
+    UserThread* checkIfThreadInMap(const size_t thread_id);
 
     ustl::map<size_t, UserThread *> &getThreadMap();
 
