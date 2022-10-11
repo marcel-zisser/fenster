@@ -7,7 +7,7 @@
 #include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine,void* arg, uint32 terminal_number) :
+                       void* start_routine, void* arg, uint32 terminal_number) :
     Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
 
     user_process_ = user_process;
@@ -28,21 +28,21 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     }
 
     ArchThreads::createUserRegisters(user_registers_, start_routine,
-                                     (void*) (USER_BREAK - sizeof(pointer) * (getTID() - user_process->getPid() + 1)),
+                                     (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid() + 1)),
                                      getKernelStackStartPointer());
+
+
+    ArchThreads::setAddressSpace(this, loader_->arch_memory_);
+
     if (arg){
       ArchThreads::atomic_set(user_registers_->rdi, (pointer)arg);
       debug(USERTHREAD, "Register Value: %zx\n", user_registers_->rdi);
     }
 
-
-    ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
-    debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
-
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
 
+    debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
     switch_to_userspace_ = 1;
 }
 

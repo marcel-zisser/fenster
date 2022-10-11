@@ -183,11 +183,20 @@ void Syscall::trace()
   currentThread->printBacktrace();
 }
 
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_rountine, void* arg __attribute__((unused)))
+/**
+ *
+ * @param thread
+ * @param attr
+ * @param start_routine
+ * @param arg
+ * @return
+ */
+size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)))
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   // TODO: Check arguments for correctness
-  auto new_thread = current_process->createNewUserThread(start_rountine, arg);
+
+  auto new_thread = current_process->createNewUserThread(start_routine, arg);
   Scheduler::instance()->addNewThread(new_thread);
 
   *thread = new_thread->getTID();
