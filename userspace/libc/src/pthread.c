@@ -175,9 +175,6 @@ int pthread_spin_unlock(pthread_spinlock_t *lock)
 }
 
 void pthread_wrapper(void*(*start_routine)(void*), void* arg){
-
-  printf("Wrapper-Call\n");
-  printf("Function %p Argument %p\n", start_routine, arg);
   (*start_routine)(arg);
   // TODO: Call pthread_exit here
 }

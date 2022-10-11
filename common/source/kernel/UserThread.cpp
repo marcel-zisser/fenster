@@ -28,22 +28,21 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     }
 
     ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
-                                     (void*) (USER_BREAK - sizeof(pointer) * (getTID() - user_process->getPid() + 1)),
+                                     (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid())),
                                      getKernelStackStartPointer());
 
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
+
     if (start_routine){
       ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
       ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
-      debug(USERTHREAD, "Register RDI Value-check: %zx\n", user_registers_->rdi);
-      debug(USERTHREAD, "Register RSI Value-check: %zx\n", user_registers_->rsi);
     }
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
-
+    debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
     switch_to_userspace_ = 1;
 }

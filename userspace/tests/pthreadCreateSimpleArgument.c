@@ -6,7 +6,7 @@
 
 void basicArgTest(void* arg){
   size_t * val = (size_t *) arg;
-  printf("Argument address parsed: %p\nArgument value: %zu", arg, *val);
+  printf("Argument address parsed: %p\nArgument value: %lu", arg, *val);
 }
 
 int main(){
@@ -19,6 +19,6 @@ int main(){
   pthread_create(&thread, 0, (void*(*)(void*))&basicArgTest, (void*)&arg);
 
   printf("Returned Thread ID %ld\n", thread);
-
+  getchar();
   return 0;
 }
