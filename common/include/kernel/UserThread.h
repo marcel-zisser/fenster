@@ -15,6 +15,7 @@ public:
     UserProcess *getUserProcess() const;
     void exit(size_t retval);
     bool setJoiner(UserThread* joiner);
+    UserThread* getJoiner() { return joiner_; }
 
     private:
     UserProcess* user_process_;

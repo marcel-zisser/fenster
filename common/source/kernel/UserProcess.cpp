@@ -101,7 +101,7 @@ UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
     if(user_thread == thread_map_.end())
         return nullptr;
     else
-        return user_thread->second->thread_;
+        return user_thread->second->first;
 }
 
 

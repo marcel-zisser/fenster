@@ -222,26 +222,26 @@ size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
         return -1;
     }
-    if(current_process->getThreadMap().at(currentThread->getTID())->joiner_ == joinee_thread)
+    if(current_process->getThreadMap().at(currentThread->getTID())->first->getJoiner() == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
         return -1;
     }
-    if(current_process->getThreadMap().at(joinee_thread->getTID())->joiner_ != nullptr)
+    if(current_process->getThreadMap().at(joinee_thread->getTID())->first->getJoiner() != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
         return -1;
     }
     // TODO: check if joinee_thread is joinable
 
-    if(!current_process->getThreadMap().at(joinee_thread->getTID())->finished_)
+    if(!current_process->getThreadMap().at(joinee_thread->getTID())->first)
     {
         debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing");
-        current_process->getThreadMap().at(joinee_thread->getTID())->setJoiner((UserThread*)currentThread);
+        current_process->getThreadMap().at(joinee_thread->getTID())->first->setJoiner((UserThread*)currentThread);
         currentThread->putToSleep();
     }
 
-    *value_ptr = (void*)current_process->getThreadMap().at(joinee_thread->getTID())->retval_;
+    *value_ptr = (void*)current_process->getThreadMap().at(joinee_thread->getTID())->second;
 
     return 0;
 

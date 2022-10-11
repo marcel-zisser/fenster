@@ -19,7 +19,7 @@ int main(int argc, char **argv)
 
     if(t1 != 0)
     {
-        perror("pthread_create failed\n");
+        printf("pthread_create failed\n");
         return 1;
     }
 
@@ -28,7 +28,7 @@ int main(int argc, char **argv)
 
     if(t1 != 0)
     {
-        perror("pthread_join failed\n");
+        printf("pthread_join failed\n");
         return 1;
     }
     else
