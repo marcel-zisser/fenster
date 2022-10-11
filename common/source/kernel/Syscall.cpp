@@ -52,7 +52,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
     case sc_pthread_create:
-      pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4);
+      pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -191,12 +191,12 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)))
+size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   // TODO: Check arguments for correctness
 
-  auto new_thread = current_process->createNewUserThread(start_routine, arg);
+  auto new_thread = current_process->createNewUserThread(start_routine, arg, pthread_wrapper);
   Scheduler::instance()->addNewThread(new_thread);
 
   *thread = new_thread->getTID();

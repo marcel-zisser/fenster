@@ -32,7 +32,7 @@ class UserProcess
     size_t getThreadCounter() const;
     void decreaseThreadCounter();
     size_t generateNextTid();
-    UserThread* createNewUserThread(void* start_routine, void* arg);
+    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
 
 
     ustl::map<size_t, UserThread *> &getThreadMap();

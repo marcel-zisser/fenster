@@ -7,7 +7,7 @@
 #include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine, void* arg, uint32 terminal_number) :
+                       void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
     Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
 
     user_process_ = user_process;
@@ -23,20 +23,26 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
-    if (start_routine == 0){
-        start_routine = loader_->getEntryFunction();
+    if (pthread_wrapper == 0){
+        pthread_wrapper = loader_->getEntryFunction();
     }
 
-    ArchThreads::createUserRegisters(user_registers_, start_routine,
-                                     (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid() + 1)),
+    ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
+                                     (void*) (USER_BREAK - sizeof(pointer) * (getTID() - user_process->getPid() + 1)),
                                      getKernelStackStartPointer());
 
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-    if (arg){
-      ArchThreads::atomic_set(user_registers_->rdi, (pointer)arg);
-      debug(USERTHREAD, "Register Value: %zx\n", user_registers_->rdi);
+    void* wrapper_arguments[2];
+    wrapper_arguments[0] = start_routine;
+    wrapper_arguments[1] = arg;
+
+    if (start_routine && arg){
+      ArchThreads::atomic_set(user_registers_->rdi, (pointer)wrapper_arguments);
+      debug(USERTHREAD, "Register Value-check: %zx\n", user_registers_->rdi);
+      debug(USERTHREAD, "StartRoutine Value-check: %zx\n", start_routine);
+      debug(USERTHREAD, "Wrapper Value-check: %zx\n", pthread_wrapper);
     }
 
     if (main_console->getTerminal(terminal_number))

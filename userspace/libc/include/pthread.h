@@ -1,6 +1,7 @@
 #pragma once
 
 #include "types.h"
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,6 +53,7 @@ extern int pthread_cond_broadcast(pthread_cond_t *cond);
 
 extern int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex);
 
+extern void pthread_wrapper(void** wrapper_arguments);
 
 #ifdef __cplusplus
 }
