@@ -34,15 +34,11 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-    void* wrapper_arguments[2];
-    wrapper_arguments[0] = start_routine;
-    wrapper_arguments[1] = arg;
-
-    if (start_routine && arg){
-      ArchThreads::atomic_set(user_registers_->rdi, (pointer)wrapper_arguments);
-      debug(USERTHREAD, "Register Value-check: %zx\n", user_registers_->rdi);
-      debug(USERTHREAD, "StartRoutine Value-check: %zx\n", start_routine);
-      debug(USERTHREAD, "Wrapper Value-check: %zx\n", pthread_wrapper);
+    if (start_routine){
+      ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
+      ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
+      debug(USERTHREAD, "Register RDI Value-check: %zx\n", user_registers_->rdi);
+      debug(USERTHREAD, "Register RSI Value-check: %zx\n", user_registers_->rsi);
     }
 
     if (main_console->getTerminal(terminal_number))
