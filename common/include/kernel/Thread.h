@@ -93,8 +93,6 @@ class Thread
      * @return true if ready for scheduling
      */
     bool schedulable();
-
-    bool isRunning();
   
     uint32 kernel_stack_[2048];
     ArchThreadRegisters* kernel_registers_;

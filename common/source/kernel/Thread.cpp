@@ -191,16 +191,9 @@ void Thread::setState(ThreadState new_state)
   state_ = new_state;
 }
 
-bool Thread::isRunning()
-{
-    if (state_ == ThreadState::Running)
-        return true;
-    return false;
-}
-
 void Thread::putToSleep()
 {
-    debug(THREAD, "putToSleep: Called by <%s (%p)>. Preparing Thread <%s (%p)> for destruction\n", currentThread->getName(),
+    debug(THREAD, "putToSleep: Called by <%s (%p)>. Preparing Thread <%s (%p)> for sleep\n", currentThread->getName(),
           currentThread, getName(), this);
 
     setState(Sleeping); // vvv Code below this line may not be executed vvv
