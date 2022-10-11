@@ -7,11 +7,7 @@
 #include "offsets.h"
 #include "assert.h"
 
-UserThread::Info::Info(UserThread* thread) : thread_(thread), joiner_(nullptr), retval_(0), valid_(false)
-{
-}
-
-bool UserThread::Info::setJoiner(UserThread *joiner)
+bool UserThread::setJoiner(UserThread *joiner)
 {
   assert(joiner && "You are trying to set joiner to nullptr");
 
@@ -24,7 +20,7 @@ bool UserThread::Info::setJoiner(UserThread *joiner)
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, uint32 terminal_number) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
+    Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr) {
 
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -84,12 +80,12 @@ void UserThread::exit(size_t retval) {
 
   auto thread_info = user_process_->getThreadMap().at(getTID());
 
-  thread_info->retval_ = retval;
-  thread_info->valid_ = true;
+  thread_info->second = retval;
+  thread_info->first = nullptr;
 
-  if (thread_info->joiner_)
+  if (joiner_)
   {
-    thread_info->joiner_->setState(Running);
+    joiner_->setState(Running);
   }
 
   this->kill();

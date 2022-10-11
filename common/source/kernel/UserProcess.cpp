@@ -70,7 +70,7 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
+ustl::map<size_t, ustl::pair<UserThread*, size_t>*> &UserProcess::getThreadMap() {
   return thread_map_;
 }
 
@@ -82,8 +82,9 @@ size_t UserProcess::generateNextTid()
 
 UserThread* UserProcess::createNewUserThread(void* start_rountine)
 {
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_rountine);
-  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(),
+                                          this, start_rountine);
+  thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t>(new_thread, 0);
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
 
