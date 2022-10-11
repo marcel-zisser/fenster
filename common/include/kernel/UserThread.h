@@ -7,26 +7,17 @@ class UserProcess;
 class UserThread : public Thread {
 
 public:
-
-    typedef struct Info {
-      UserThread* thread_;
-      UserThread* joiner_;
-      size_t retval_;
-      bool finished_;
-
-      explicit Info(UserThread* thread);
-      bool setJoiner(UserThread* joiner);
-    } Info;
-
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
                void* start_routine = 0, uint32 terminal_number = 0);
     ~UserThread() override;
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
+    void exit(size_t retval);
+    bool setJoiner(UserThread* joiner);
 
-private:
+    private:
     UserProcess* user_process_;
-
+    UserThread* joiner_;
 };
 

@@ -18,7 +18,7 @@ class UserProcess
 
     Loader* getLoader() { return loader_; };
 
-    UserThread *getFirstUserThread() { return thread_map_[pid_]->thread_; };
+    UserThread *getFirstUserThread() { return thread_map_[pid_]->first; };
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
@@ -32,7 +32,7 @@ class UserProcess
     bool hasFinished();
     UserThread* returnUserThreadIfInMap(const size_t thread_id);
 
-    ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> &getThreadMap();
 
 private:
     size_t pid_;
@@ -41,7 +41,7 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
 
-    ustl::map<size_t, UserThread::Info*> thread_map_;
+    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> thread_map_;
     size_t thread_counter_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);

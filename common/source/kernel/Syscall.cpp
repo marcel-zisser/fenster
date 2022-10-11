@@ -202,6 +202,7 @@ size_t Syscall::pthread_create(size_t* thread, const size_t attr __attribute__((
 
 void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
 {
+  ((UserThread*)currentThread)->exit(retval);
 }
 
 size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
