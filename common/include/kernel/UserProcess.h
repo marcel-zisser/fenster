@@ -36,7 +36,7 @@ class UserProcess
     bool hasFinished();
     UserThread* returnUserThreadIfInMap(const size_t thread_id);
 
-    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> &getThreadMap();
+    ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &getThreadMap();
 
     Mutex &getThreadMapLock();
 
@@ -49,7 +49,7 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
 
-    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> thread_map_;
+    ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> thread_map_;
     size_t thread_counter_;
     Mutex thread_map_lock_;
     Mutex thread_counter_lock_;

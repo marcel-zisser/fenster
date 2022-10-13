@@ -32,7 +32,7 @@ int main(int argc, char **argv)
         return 1;
     }
     else
-        printf("pthread_join succeeded and the return value is %p\n", return_value);
+        printf("pthread_join succeeded and the return value is %ld\n", (size_t)return_value);
 
     return 0;
 }

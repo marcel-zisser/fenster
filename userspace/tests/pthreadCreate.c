@@ -4,8 +4,10 @@
 #include "stdio.h"
 #include "pthread.h"
 
-void basicIPTest(){
+size_t basicIPTest(){
   printf("Instruction-Pointer set correctly\n");
+  size_t retval = 50;
+  return retval;
 }
 
 int main(){

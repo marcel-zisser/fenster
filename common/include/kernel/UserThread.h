@@ -16,7 +16,7 @@ public:
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
-    void exit(size_t retval);
+    void exit(size_t* retval);
     bool setJoiner(UserThread* joiner);
     UserThread* getJoiner() { return joiner_; }
 

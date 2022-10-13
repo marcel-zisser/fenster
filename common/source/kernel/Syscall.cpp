@@ -64,10 +64,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
   case sc_pthread_exit:
-      pthread_exit(arg1);
+      pthread_exit((size_t*)arg1);
       assert(false); // we should not return
     case sc_pthread_join:
-       pthread_join((size_t*) arg1, (void**) arg2);
+       pthread_join((size_t) arg1, (void**) arg2);
        break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -274,24 +274,26 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
     return -1;
 }
 
-void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
+void Syscall::pthread_exit( __attribute__((unused)) size_t* retval)
 {
     ((UserThread*)currentThread)->exit(retval);
 }
 
-size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
+size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value_ptr)
 {
     // Note: pthread_join should not be interruptable!!!
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
-    UserThread *joinee_thread = current_process->returnUserThreadIfInMap(*thread);
+
+    UserThread *joinee_thread = current_process->returnUserThreadIfInMap(thread);
+    auto tid = joinee_thread->getTID();
 
     if (!joinee_thread)
     {
         debug(SYSCALL, "joinee_thread id is not in the thread map of the current process");
         return -1;
     }
-    if (currentThread->getTID() == *thread)
+    if (currentThread->getTID() == thread)
     {
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
         return -1;
@@ -308,14 +310,22 @@ size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
     }
     // TODO: check if joinee_thread is joinable
 
-    if(!current_process->getThreadMap().at(joinee_thread->getTID())->first)
+  debug(SYSCALL, "Entering LOOP %p\n", current_process->getThreadMap().at(joinee_thread->getTID())->first);
+    while(1)
     {
-        debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing");
-        current_process->getThreadMap().at(joinee_thread->getTID())->first->setJoiner((UserThread*)currentThread);
-        currentThread->putToSleep();
+        current_process->getThreadMapLock().acquire();
+        if (!current_process->getThreadMap().at(tid)->first){
+          debug(SYSCALL, "TEST\n");
+          break;
+        }
+        current_process->getThreadMapLock().release();
+        //debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing\n");
+        //current_process->getThreadMap().at(joinee_thread->getTID())->first->setJoiner((UserThread*)currentThread);
+        //currentThread->putToSleep();
     }
-
-    *value_ptr = (void*)current_process->getThreadMap().at(joinee_thread->getTID())->second;
+    current_process->getThreadMapLock().release();
+    debug(SYSCALL, "Retval would be written now %zu\n", (size_t)current_process->getThreadMap().at(tid)->second);
+    *value_ptr = (void*)current_process->getThreadMap().at(tid)->second;
 
     return 0;
 
