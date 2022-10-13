@@ -27,6 +27,8 @@ typedef unsigned int pthread_condattr_t;
 #define PTHREAD_CANCEL_DEFERRED 1
 #define PTHREAD_CANCEL_ASYNCHRONOUS 0
 
+#define PTHREAD_CANCELED ((void*) -1)
+
 extern int pthread_create(pthread_t *thread,
          const pthread_attr_t *attr, void *(*start_routine)(void *),
          void *arg);

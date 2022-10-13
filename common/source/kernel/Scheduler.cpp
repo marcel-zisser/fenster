@@ -13,6 +13,7 @@
 #include "umap.h"
 #include "ustring.h"
 #include "Lock.h"
+#include "UserThread.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
@@ -48,8 +49,8 @@ uint32 Scheduler::schedule()
   {
     if((*it)->schedulable())
     {
-      currentThread = *it;
-      break;
+        currentThread = *it;
+        break;
     }
   }
 
