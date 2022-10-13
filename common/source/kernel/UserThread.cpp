@@ -60,7 +60,6 @@ UserThread::~UserThread() {
 
   if (user_process_->hasFinished()) {
     delete user_process_;
-  } else {
   }
 }
 
@@ -127,17 +126,19 @@ void UserThread::setCancelType(CancelType cancelType) {
 void UserThread::exit(size_t* retval) {
   assert(currentThread == this && "You should not call exit on other threads");
 
+  user_process_->getThreadMapLock().acquire();
   auto thread_info = user_process_->getThreadMap().at(getTID());
 
   thread_info->second = retval;
   thread_info->first = nullptr;
 
   debug(USERTHREAD, "Thread wrote into map: %p %zu\n" , &thread_info->second, thread_info->second);
+  user_process_->getThreadMapLock().release();
 
   if (joiner_)
   {
     debug(USERTHREAD, "joiner: %p\n" , joiner_);
-    //joiner_->setState(Running);
+    //TODO: Maybe a place for giving the cond. variable a signal
   }
 
   this->kill();

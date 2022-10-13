@@ -122,11 +122,13 @@ bool UserProcess::hasFinished() {
 
 UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
 {
-    auto user_thread = thread_map_.lower_bound(thread_id);
-    if(user_thread == thread_map_.end())
-        return nullptr;
-    else
-        return user_thread->second->first;
+    UserThread* retval = 0;
+    this->thread_map_lock_.acquire();
+    if(thread_map_.count(thread_id) != 0) {
+      retval = thread_map_[thread_id]->first;
+    }
+    this->thread_map_lock_.release();
+    return retval;
 }
 
 
