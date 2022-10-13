@@ -190,3 +190,17 @@ void Thread::setState(ThreadState new_state)
 
   state_ = new_state;
 }
+
+void Thread::putToSleep()
+{
+    debug(THREAD, "putToSleep: Called by <%s (%p)>. Preparing Thread <%s (%p)> for sleep\n", currentThread->getName(),
+          currentThread, getName(), this);
+
+    setState(Sleeping); // vvv Code below this line may not be executed vvv
+
+    if (currentThread == this)
+    {
+        ArchInterrupts::enableInterrupts();
+        Scheduler::instance()->yield();
+    }
+}

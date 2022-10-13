@@ -63,6 +63,12 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pthread_setcanceltype:
       pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
+  case sc_pthread_exit:
+      pthread_exit(arg1);
+      assert(false); // we should not return
+    case sc_pthread_join:
+       pthread_join((size_t*) arg1, (void**) arg2);
+       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -266,4 +272,51 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
     }
 
     return -1;
+}
+
+void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
+{
+    ((UserThread*)currentThread)->exit(retval);
+}
+
+size_t Syscall::pthread_join(size_t *thread, void **value_ptr)
+{
+    // Note: pthread_join should not be interruptable!!!
+
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    UserThread *joinee_thread = current_process->returnUserThreadIfInMap(*thread);
+
+    if (!joinee_thread)
+    {
+        debug(SYSCALL, "joinee_thread id is not in the thread map of the current process");
+        return -1;
+    }
+    if (currentThread->getTID() == *thread)
+    {
+        debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
+        return -1;
+    }
+    if(current_process->getThreadMap().at(currentThread->getTID())->first->getJoiner() == joinee_thread)
+    {
+        debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
+        return -1;
+    }
+    if(current_process->getThreadMap().at(joinee_thread->getTID())->first->getJoiner() != nullptr)
+    {
+        debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
+        return -1;
+    }
+    // TODO: check if joinee_thread is joinable
+
+    if(!current_process->getThreadMap().at(joinee_thread->getTID())->first)
+    {
+        debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing");
+        current_process->getThreadMap().at(joinee_thread->getTID())->first->setJoiner((UserThread*)currentThread);
+        currentThread->putToSleep();
+    }
+
+    *value_ptr = (void*)current_process->getThreadMap().at(joinee_thread->getTID())->second;
+
+    return 0;
+
 }

@@ -18,6 +18,8 @@
 #define sc_trace 252
 
 #define sc_pthread_create 1001
+#define sc_pthread_exit 1002
 #define sc_pthread_cancel 1003
+#define sc_pthread_join 1004
 #define sc_pthread_setcancelstate 1005
 #define sc_pthread_setcanceltype 1006

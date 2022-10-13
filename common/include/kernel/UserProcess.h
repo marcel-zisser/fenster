@@ -2,7 +2,7 @@
 
 #include "umap.h"
 #include "Mutex.h"
-
+#include "UserThread.h"
 
 class UserThread;
 
@@ -21,7 +21,7 @@ class UserProcess
 
     Loader* getLoader() { return loader_; };
 
-    UserThread *getFirstUserThread() { return thread_map_[pid_]; };
+    UserThread *getFirstUserThread() { return thread_map_[pid_]->first; };
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
@@ -33,9 +33,10 @@ class UserProcess
     void decreaseThreadCounter();
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
+    bool hasFinished();
+    UserThread* returnUserThreadIfInMap(const size_t thread_id);
 
-
-    ustl::map<size_t, UserThread *> &getThreadMap();
+    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> &getThreadMap();
 
     Mutex &getThreadMapLock();
 
@@ -47,7 +48,8 @@ private:
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
-    ustl::map<size_t, UserThread*> thread_map_;
+
+    ustl::map<size_t, ustl::pair<UserThread*, size_t>*> thread_map_;
     size_t thread_counter_;
     Mutex thread_map_lock_;
     Mutex thread_counter_lock_;

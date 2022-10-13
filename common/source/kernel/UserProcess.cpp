@@ -72,7 +72,7 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-ustl::map<size_t, UserThread *> &UserProcess::getThreadMap() {
+ustl::map<size_t, ustl::pair<UserThread*, size_t>*> &UserProcess::getThreadMap() {
   return thread_map_;
 }
 
@@ -98,15 +98,29 @@ size_t UserProcess::generateNextTid()
 
 UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper)
 {
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_routine, arg, pthread_wrapper);
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_rountine, arg, pthread_wrapper);
   thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new_thread;
+  thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t>(new_thread, 0);
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
 
   return new_thread;
 }
+
+bool UserProcess::hasFinished() {
+  return getThreadMap().empty();
+}
+
+UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
+{
+    auto user_thread = thread_map_.lower_bound(thread_id);
+    if(user_thread == thread_map_.end())
+        return nullptr;
+    else
+        return user_thread->second->first;
+}
+
 
 Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;

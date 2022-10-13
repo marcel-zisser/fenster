@@ -1,4 +1,5 @@
 #include "UserThread.h"
+#include "UserProcess.h"
 #include "PageManager.h"
 #include "ArchThreads.h"
 #include "Loader.h"
@@ -11,6 +12,8 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
             Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_type_(CancelType::CANCEL_DEFERRED), cancel_queued_(false)
 {
+                       void* start_routine, uint32 terminal_number) :
+    Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr) {
 
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -57,12 +60,23 @@ UserThread::~UserThread() {
   debug(USERTHREAD, "Destructor of Thread %ld. THREADMAP IS EMPTY: %d\n", this->getTID(),
         this->user_process_->getThreadMap().empty());
 
-  if (user_process_->getThreadMap().empty()) {
+  if (user_process_->hasFinished()) {
     user_process_->getThreadMapLock().release();
     delete user_process_;
   } else {
     user_process_->getThreadMapLock().release();
   }
+}
+
+bool UserThread::setJoiner(UserThread *joiner)
+{
+    assert(joiner && "You are trying to set joiner to nullptr");
+
+    if (joiner_ != nullptr)
+        return false;
+
+    joiner_ = joiner;
+    return true;
 }
 
 void UserThread::Run()
@@ -112,6 +126,22 @@ CancelType UserThread::getCancelType() const {
  */
 void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_ = cancelType;
+}
+
+void UserThread::exit(size_t retval) {
+  assert(currentThread == this && "You should not call exit on other threads");
+
+  auto thread_info = user_process_->getThreadMap().at(getTID());
+
+  thread_info->second = retval;
+  thread_info->first = nullptr;
+
+  if (joiner_)
+  {
+    joiner_->setState(Running);
+  }
+
+  this->kill();
 }
 
 

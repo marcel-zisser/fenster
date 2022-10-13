@@ -48,6 +48,8 @@ class Thread
      */
     virtual void kill();
 
+    void putToSleep();
+
     /**
      * runs whatever the user wants it to run;
      */
@@ -91,7 +93,6 @@ class Thread
      * @return true if ready for scheduling
      */
     bool schedulable();
-  
   
     uint32 kernel_stack_[2048];
     ArchThreadRegisters* kernel_registers_;
