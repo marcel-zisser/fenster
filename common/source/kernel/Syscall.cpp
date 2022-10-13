@@ -229,7 +229,7 @@ size_t Syscall::pthread_cancel(size_t thread)
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     auto cancel_thread = current_process->getThreadMap()[thread];
 
-    cancel_thread->requestCancellation();
+    cancel_thread->first->requestCancellation();
 
     return 0;
 }

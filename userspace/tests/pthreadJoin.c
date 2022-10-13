@@ -9,7 +9,7 @@ void* routine()
 {
     printf("Hello from the second thread\n");
     // TODO: call pthread_exit with interesting return value
-    return NULL;
+    return (void*)25;
 }
 
 int main(int argc, char **argv)

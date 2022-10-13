@@ -193,6 +193,5 @@ int pthread_spin_unlock(pthread_spinlock_t *lock)
 }
 
 void pthread_wrapper(void*(*start_routine)(void*), void* arg){
-  (*start_routine)(arg);
-  // TODO: Call pthread_exit here
+  pthread_exit((*start_routine)(arg));
 }

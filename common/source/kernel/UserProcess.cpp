@@ -98,7 +98,7 @@ size_t UserProcess::generateNextTid()
 
 UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper)
 {
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_rountine, arg, pthread_wrapper);
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_routine, arg, pthread_wrapper);
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t>(new_thread, 0);
   thread_map_lock_.release();

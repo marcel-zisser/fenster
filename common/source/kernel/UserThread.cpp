@@ -9,12 +9,9 @@
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
+            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_type_(CancelType::CANCEL_DEFERRED), cancel_queued_(false)
 {
-                       void* start_routine, uint32 terminal_number) :
-    Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr) {
-
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
 
