@@ -53,7 +53,6 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_pthread_create:
       pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
-      pthread_create((size_t*)arg1, arg2, (void*)arg3, arg4);
       break;
     case sc_pthread_cancel:
         pthread_cancel(arg1);
