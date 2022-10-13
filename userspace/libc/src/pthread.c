@@ -36,7 +36,25 @@ void pthread_exit(void *value_ptr)
  */
 int pthread_cancel(pthread_t thread)
 {
-  return -1;
+  return __syscall(sc_pthread_cancel, (size_t)thread, 0x00, 0x00, 0x00, 0x00);
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_setcancelstate(int state, int *oldstate)
+{
+    return __syscall(sc_pthread_setcancelstate, (size_t)state, (size_t)oldstate, 0x00, 0x00, 0x00);
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_setcanceltype(int type, int *oldtype)
+{
+    return __syscall(sc_pthread_setcanceltype, (size_t)type, (size_t)oldtype, 0x00, 0x00, 0x00);
 }
 
 /**

@@ -21,6 +21,12 @@ typedef unsigned int pthread_spinlock_t;
 typedef unsigned int pthread_cond_t;
 typedef unsigned int pthread_condattr_t;
 
+#define PTHREAD_CANCEL_ENABLE 1
+#define PTHREAD_CANCEL_DISABLE 0
+
+#define PTHREAD_CANCEL_DEFERRED 1
+#define PTHREAD_CANCEL_ASYNCHRONOUS 0
+
 extern int pthread_create(pthread_t *thread,
          const pthread_attr_t *attr, void *(*start_routine)(void *),
          void *arg);
@@ -28,6 +34,11 @@ extern int pthread_create(pthread_t *thread,
 extern void pthread_exit(void *value_ptr);
 
 extern int pthread_cancel(pthread_t thread);
+
+extern int pthread_setcancelstate(int state, int *oldstate);
+
+extern int pthread_setcanceltype(int type, int *oldtype);
+
 
 extern int pthread_join(pthread_t thread, void **value_ptr);
 

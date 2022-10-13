@@ -9,6 +9,9 @@
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
     Thread(working_dir, thread_name, Thread::USER_THREAD, tid){
+                       void* start_routine, uint32 terminal_number) :
+        Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
+        cancel_state_(CancelState::CANCEL_ENABLE), cancel_type_(CancelType::CANCEL_DEFERRED), cancel_queued_(false){
 
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -30,7 +33,6 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
                                      (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid())),
                                      getKernelStackStartPointer());
-
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
@@ -72,6 +74,45 @@ void UserThread::Run()
 
 UserProcess* UserThread::getUserProcess() const {
   return user_process_;
+}
+
+void UserThread::requestCancellation() {
+    if (cancel_state_ == CancelState::CANCEL_DISABLE)
+    {
+        this->cancel_queued_ = true;
+    }
+}
+
+/**
+ * Getter for the cancel state
+ * @return Current cancel state
+ */
+CancelState UserThread::getCancelState() const {
+    return cancel_state_;
+}
+
+/**
+ * Setter for the cancel state
+ * @param cancelState New cancel state
+ */
+void UserThread::setCancelState(CancelState cancelState) {
+    cancel_state_ = cancelState;
+}
+
+/**
+ * Getter for the cancel type
+ * @return Current cancel type
+ */
+CancelType UserThread::getCancelType() const {
+    return cancel_type_;
+}
+
+/**
+ * Setter for the cancel type
+ * @param cancelType New cancel type
+ */
+void UserThread::setCancelType(CancelType cancelType) {
+    cancel_type_ = cancelType;
 }
 
 

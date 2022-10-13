@@ -24,5 +24,11 @@ class Syscall
 
   static size_t pthread_create(size_t* thread, const size_t* attr, void* start_routine, void* arg, void* pthread_wrapper);
   static void trace();
+
+  static size_t pthread_create(size_t* thread, const size_t attr, void* start_rountine, size_t arg);
+  static size_t pthread_cancel(size_t thread);
+  static size_t pthread_setcancelstate(size_t state, size_t* oldstate);
+  static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
+
 };
 
