@@ -15,7 +15,7 @@ void fun()
     printf("[FUNCTION] Cancellation is now enabled. This text should never be shown.\n");
 }
 
-void aync_fun()
+void async_fun()
 {
     int oldtype;
     pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &oldtype);
@@ -32,7 +32,7 @@ int main()
     pthread_t thread;
     void* retval;
 
-    pthread_create(&thread, NULL, (void*(*)(void*))&fun, NULL);
+    pthread_create(&thread, NULL, (void*(*)(void*))&async_fun, NULL);
     printf("[MAIN] Cancellation will now be requested. Press a button to continue\n");
     getchar();
     pthread_cancel(thread);

@@ -65,6 +65,15 @@ uint32 Scheduler::schedule()
   if (currentThread->switch_to_userspace_)
   {
     currentThreadRegisters = currentThread->user_registers_;
+
+    if (((UserThread*)currentThread)->isCancelQueued() &&
+        ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
+        ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS)
+    {
+        debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+        ArchInterrupts::EndOfInterrupt(0);
+        ((UserThread*)currentThread)->exit((size_t*)-1);
+    }
   }
   else
   {
