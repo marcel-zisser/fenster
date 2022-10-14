@@ -32,7 +32,7 @@ int main()
     pthread_t thread;
     void* retval;
 
-    pthread_create(&thread, NULL, (void*(*)(void*))&aync_fun, NULL);
+    pthread_create(&thread, NULL, (void*(*)(void*))&fun, NULL);
     printf("[MAIN] Cancellation will now be requested. Press a button to continue\n");
     getchar();
     pthread_cancel(thread);

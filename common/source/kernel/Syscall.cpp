@@ -19,11 +19,14 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
           syscall_number, arg1, arg1, arg2, arg2, arg3, arg3, arg4, arg4, arg5, arg5);
   }
 
+  ((UserThread*)currentThread)->getCancelStateLock().acquire();
   if ( ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
        ((UserThread*)currentThread)->isCancelQueued() )
   {
+      ((UserThread*)currentThread)->getCancelStateLock().release();
       ((UserThread*)currentThread)->exit((size_t*)-1);
   }
+  ((UserThread*)currentThread)->getCancelStateLock().release();
 
   switch (syscall_number)
   {
