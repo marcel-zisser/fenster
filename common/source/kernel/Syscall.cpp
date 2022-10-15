@@ -238,9 +238,13 @@ size_t Syscall::pthread_cancel(size_t thread)
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     auto cancel_thread = current_process->getThreadMap()[thread];
 
-    cancel_thread->first->requestCancellation();
+    if (cancel_thread)
+    {
+        cancel_thread->first->requestCancellation();
+        return 0;
+    }
 
-    return 0;
+    return -1;
 }
 
 /**
@@ -251,6 +255,13 @@ size_t Syscall::pthread_cancel(size_t thread)
  */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
+    debug(PTHREAD, "Setting cancel state to %d\n", state);
+
+    if((pointer)oldstate > USER_BREAK)
+    {
+        return -1;
+    }
+
     auto currentUserThread = ((UserThread*)currentThread);
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
@@ -272,6 +283,13 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
  */
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
+    debug(PTHREAD, "Setting cancel type to %d\n", type);
+
+    if((pointer)oldtype > USER_BREAK)
+    {
+        return -1;
+    }
+
     auto currentUserThread = ((UserThread*)currentThread);
 
     if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
