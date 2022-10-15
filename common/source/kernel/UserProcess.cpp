@@ -138,6 +138,10 @@ Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;
 }
 
+Mutex &UserProcess::getVirtualPageLock() {
+  return virtual_page_lock_;
+}
+
 void UserProcess::decreaseActiveThreads(){
   active_threads_lock_.acquire();
   active_threads_--;

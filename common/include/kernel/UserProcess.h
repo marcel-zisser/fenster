@@ -41,6 +41,7 @@ class UserProcess
     uint32 getRandomVPN();
 
     Mutex &getThreadMapLock();
+    Mutex &getVirtualPageLock();
 
 
 
