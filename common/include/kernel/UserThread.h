@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Thread.h"
+#include "Mutex.h"
 
 class UserProcess;
 
@@ -22,17 +23,25 @@ public:
 
     void requestCancellation();
 
+    bool isCancelQueued() const;
+
     CancelState getCancelState() const;
     void setCancelState(CancelState cancelState);
+    Mutex &getCancelStateLock();
 
     CancelType getCancelType() const;
     void setCancelType(CancelType cancelType);
+    Mutex &getCancelTypeLock();
 
 private:
     UserProcess* user_process_;
     UserThread* joiner_;
-    CancelState cancel_state_;
-    CancelType cancel_type_;
     bool cancel_queued_;
+
+    CancelState cancel_state_;
+    Mutex cancel_state_lock_;
+
+    CancelType cancel_type_;
+    Mutex cancel_type_lock_;
 };
 

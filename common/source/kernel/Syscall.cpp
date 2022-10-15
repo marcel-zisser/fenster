@@ -19,6 +19,15 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
           syscall_number, arg1, arg1, arg2, arg2, arg3, arg3, arg4, arg4, arg5, arg5);
   }
 
+  ((UserThread*)currentThread)->getCancelStateLock().acquire();
+  if ( ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
+       ((UserThread*)currentThread)->isCancelQueued() )
+  {
+      ((UserThread*)currentThread)->getCancelStateLock().release();
+      ((UserThread*)currentThread)->exit((size_t*)-1);
+  }
+  ((UserThread*)currentThread)->getCancelStateLock().release();
+
   switch (syscall_number)
   {
     case sc_sched_yield:
@@ -52,23 +61,23 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
     case sc_pthread_create:
-      pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
+      return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
     case sc_pthread_cancel:
-        pthread_cancel(arg1);
-        break;
+      return_value = pthread_cancel(arg1);
+      break;
     case sc_pthread_setcancelstate:
-      pthread_setcancelstate(arg1, (size_t*)arg2);
+      return_value = pthread_setcancelstate(arg1, (size_t*)arg2);
       break;
     case sc_pthread_setcanceltype:
-      pthread_setcanceltype(arg1, (size_t*)arg2);
+      return_value = pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
-  case sc_pthread_exit:
+    case sc_pthread_exit:
       pthread_exit((size_t*)arg1);
       assert(false); // we should not return
     case sc_pthread_join:
-       pthread_join((size_t) arg1, (void**) arg2);
-       break;
+      return_value = pthread_join((size_t) arg1, (void**) arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -246,6 +255,7 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
+        ScopeLock lock(currentUserThread->getCancelStateLock());
         *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
         currentUserThread->setCancelState(CancelState(state));
         return 0;
@@ -266,6 +276,7 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 
     if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
     {
+        ScopeLock lock(currentUserThread->getCancelTypeLock());
         *oldtype = static_cast<size_t>(currentUserThread->getCancelState());
         currentUserThread->setCancelType(CancelType(type));
         return 0;

@@ -9,8 +9,9 @@
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr),
-            cancel_state_(CancelState::CANCEL_ENABLE), cancel_type_(CancelType::CANCEL_DEFERRED), cancel_queued_(false)
+            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr), cancel_queued_(false),
+            cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
+            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_")
 {
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -84,11 +85,20 @@ UserProcess* UserThread::getUserProcess() const {
   return user_process_;
 }
 
+/**
+ * Requests the cancellation of the current thread and set cancel_queued_ to true.
+ * If cancel type is async, thread exits immediately
+ */
 void UserThread::requestCancellation() {
-    if (cancel_state_ == CancelState::CANCEL_DISABLE)
-    {
-        this->cancel_queued_ = true;
-    }
+    this->cancel_queued_ = true;
+}
+
+/**
+ * Getter for cancel_queued_
+ * @return is thread cancel is queued
+ */
+bool UserThread::isCancelQueued() const {
+    return cancel_queued_;
 }
 
 /**
@@ -123,6 +133,22 @@ void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_ = cancelType;
 }
 
+/**
+ * Getter for the cancel state lock
+ * @return reference to the cancel state lock
+ */
+Mutex &UserThread::getCancelStateLock() {
+    return cancel_state_lock_;
+}
+
+/**
+* Getter for the cancel type lock
+* @return reference to the cancel type lock
+*/
+Mutex &UserThread::getCancelTypeLock() {
+    return cancel_type_lock_;
+}
+
 void UserThread::exit(size_t* retval) {
   assert(currentThread == this && "You should not call exit on other threads");
 
@@ -143,7 +169,3 @@ void UserThread::exit(size_t* retval) {
 
   this->kill();
 }
-
-
-
-
