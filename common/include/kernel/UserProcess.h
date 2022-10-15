@@ -38,6 +38,7 @@ class UserProcess
     UserThread* returnUserThreadIfInMap(const size_t thread_id);
     void deleteFromMap(size_t tid);
     ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &getThreadMap();
+    uint32 getRandomVPN();
 
     Mutex &getThreadMapLock();
 
@@ -56,8 +57,12 @@ private:
     Mutex thread_map_lock_;
     Mutex thread_counter_lock_;
     Mutex active_threads_lock_;
+    Mutex virtual_page_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
+
+
+
 };
 
 

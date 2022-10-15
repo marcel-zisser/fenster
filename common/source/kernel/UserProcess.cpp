@@ -33,7 +33,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
         thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_"),
-        active_threads_lock_("UserProcess::active_threads_") {}
+        active_threads_lock_("UserProcess::active_threads_"), virtual_page_lock_("UserThread::virtual_page_") {}
 
 UserProcess::~UserProcess()
 {
@@ -153,5 +153,21 @@ void UserProcess::increaseActiveThreads(){
 void UserProcess::deleteFromMap(size_t tid){
   delete thread_map_[tid];
 }
+
+uint32 UserProcess::getRandomVPN()
+{
+  static uint32 prime = 5000011;
+  static uint32 rand = 31337;
+  static uint32 expos = 1;
+
+  do{
+    expos = expos * prime;
+    rand = rand + expos;
+    rand = rand % (USER_BREAK / PAGE_SIZE -1);
+
+  } while(loader_->arch_memory_.isPageMapped(rand));
+  return rand;
+}
+
 
 

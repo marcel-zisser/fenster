@@ -36,6 +36,8 @@ public:
 private:
     UserProcess* user_process_;
     UserThread* joiner_;
+    size_t virtual_page_;
+
     bool cancel_queued_;
 
     CancelState cancel_state_;

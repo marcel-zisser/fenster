@@ -52,6 +52,8 @@ public:
  */
   bool unmapPage(uint64 virtual_page);
 
+  bool isPageMapped(uint64 virtual_page);
+
   ~ArchMemory();
 
 /**
