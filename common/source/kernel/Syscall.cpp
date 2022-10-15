@@ -330,7 +330,7 @@ size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value
     {
         current_process->getThreadMapLock().acquire();
         if (!current_process->getThreadMap().at(tid)->first){
-          debug(SYSCALL, "TEST\n");
+          //debug(SYSCALL, "TEST\n");
           break;
         }
         current_process->getThreadMapLock().release();
@@ -339,8 +339,10 @@ size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value
         //currentThread->putToSleep();
     }
 
-    debug(SYSCALL, "Retval would be written now %zu\n", (size_t)current_process->getThreadMap().at(tid)->second);
+    debug(SYSCALL, "[JOIN]Retval %zu will be returned\n", (size_t)current_process->getThreadMap().at(tid)->second);
     *value_ptr = (void*)current_process->getThreadMap().at(tid)->second;
+    current_process->deleteFromMap(tid);
+    debug(SYSCALL, "[JOIN]Deletion checking retval %zu\n", (size_t)current_process->getThreadMap()[tid]->second);
     current_process->getThreadMapLock().release();
     return 0;
 

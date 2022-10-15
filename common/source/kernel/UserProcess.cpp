@@ -32,7 +32,8 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
-        thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_") {}
+        thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_"),
+        active_threads_lock_("UserProcess::active_threads_") {}
 
 UserProcess::~UserProcess()
 {
@@ -79,16 +80,16 @@ ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &UserProcess::getThreadMap(
 size_t UserProcess::generateNextTid()
 {
   size_t new_threadID;
-  size_t temp_counter;
 
   thread_map_lock_.acquire();
   thread_counter_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  for (temp_counter = 0; thread_map_.count(pid_ + thread_counter_ + temp_counter) != 0; temp_counter++){}
+  while (thread_map_.count(pid_ + thread_counter_) != 0){
+    thread_counter_++;
+  }
 
   thread_map_lock_.release();
-  new_threadID = pid_ + thread_counter_ + temp_counter;
-  thread_counter_++;
+  new_threadID = pid_ + thread_counter_;
   thread_counter_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
@@ -101,22 +102,23 @@ UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, voi
   UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_routine, arg, pthread_wrapper);
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t*>(new_thread, (size_t*)0);
+  increaseActiveThreads();
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads_);
 
   return new_thread;
 }
 
 bool UserProcess::hasFinished() {
   bool retval;
-  thread_counter_lock_.acquire();
-  if (thread_counter_ == 0){
+  active_threads_lock_.acquire();
+  if (active_threads_ == 0){
     retval = true;
   } else {
     retval = false;
   }
-  thread_counter_lock_.release();
+  active_threads_lock_.release();
   return retval;
 }
 
@@ -136,11 +138,20 @@ Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;
 }
 
-void UserProcess::decreaseThreadCounter(){
-  thread_counter_lock_.acquire();
-  thread_counter_--;
-  thread_counter_lock_.release();
+void UserProcess::decreaseActiveThreads(){
+  active_threads_lock_.acquire();
+  active_threads_--;
+  active_threads_lock_.release();
 }
 
+void UserProcess::increaseActiveThreads(){
+  active_threads_lock_.acquire();
+  active_threads_++;
+  active_threads_lock_.release();
+}
+
+void UserProcess::deleteFromMap(size_t tid){
+  delete thread_map_[tid];
+}
 
 

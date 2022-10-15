@@ -30,12 +30,13 @@ class UserProcess
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadCounter() const;
-    void decreaseThreadCounter();
+    void decreaseActiveThreads();
+    void increaseActiveThreads();
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
     bool hasFinished();
     UserThread* returnUserThreadIfInMap(const size_t thread_id);
-
+    void deleteFromMap(size_t tid);
     ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &getThreadMap();
 
     Mutex &getThreadMapLock();
@@ -51,8 +52,10 @@ private:
 
     ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> thread_map_;
     size_t thread_counter_;
+    size_t active_threads_ = 0;
     Mutex thread_map_lock_;
     Mutex thread_counter_lock_;
+    Mutex active_threads_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
 };
