@@ -25,7 +25,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     user_process_->getVirtualPageLock().acquire();
     virtual_page_ = user_process_->getRandomVPN();
 
-    debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
+    //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
     bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page_, page_for_stack, 1);
     user_process_->getVirtualPageLock().release();
     assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
