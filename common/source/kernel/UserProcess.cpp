@@ -72,7 +72,7 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &UserProcess::getThreadMap() {
+ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
   return thread_map_;
 }
 
@@ -98,9 +98,11 @@ size_t UserProcess::generateNextTid()
 
 UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper)
 {
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_routine, arg, pthread_wrapper);
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(),
+                                          this, start_routine, arg, pthread_wrapper);
+
   thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t*>(new_thread, (size_t*)0);
+  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
@@ -122,11 +124,18 @@ bool UserProcess::hasFinished() {
 
 UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
 {
-    auto user_thread = thread_map_.lower_bound(thread_id);
-    if(user_thread == thread_map_.end())
+    thread_map_lock_.acquire();
+    UserThread::Info *thread_info = nullptr;
+    if (thread_map_.count(thread_id))
+        thread_info = thread_map_.at(thread_id);
+    thread_map_lock_.release();
+
+    if(!thread_info) {
         return nullptr;
-    else
-        return user_thread->second->first;
+    }
+
+    ScopeLock thread_pointer_lock(thread_info->thread_pointer_lock_);
+    return thread_info->thread_;
 }
 
 
@@ -138,6 +147,15 @@ void UserProcess::decreaseThreadCounter(){
   thread_counter_lock_.acquire();
   thread_counter_--;
   thread_counter_lock_.release();
+}
+
+UserThread *UserProcess::getFirstUserThread() {
+
+    thread_map_lock_.acquire();
+    UserThread* first_thread = thread_map_[pid_]->thread_;
+    thread_map_lock_.release();
+
+    return first_thread;
 }
 
 

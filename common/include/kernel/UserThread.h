@@ -17,9 +17,9 @@ public:
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
-    void exit(size_t* retval);
+    void exit(size_t retval);
     bool setJoiner(UserThread* joiner);
-    UserThread* getJoiner() { return joiner_; }
+    UserThread* getJoiner();
 
     void requestCancellation();
 
@@ -35,7 +35,10 @@ public:
 
 private:
     UserProcess* user_process_;
+
     UserThread* joiner_;
+    Mutex joiner_lock_;
+
     bool cancel_queued_;
 
     CancelState cancel_state_;
@@ -43,5 +46,16 @@ private:
 
     CancelType cancel_type_;
     Mutex cancel_type_lock_;
+
+public:
+    typedef struct Info {
+        UserThread* thread_;
+        Mutex thread_pointer_lock_;
+
+        size_t retval_;
+        Mutex retval_lock_;
+
+        Info(UserThread* thread);
+    } Info;
 };
 

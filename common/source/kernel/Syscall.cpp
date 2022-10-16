@@ -24,7 +24,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
        ((UserThread*)currentThread)->isCancelQueued() )
   {
       ((UserThread*)currentThread)->getCancelStateLock().release();
-      ((UserThread*)currentThread)->exit((size_t*)-1);
+      ((UserThread*)currentThread)->exit((size_t)-1);
   }
   ((UserThread*)currentThread)->getCancelStateLock().release();
 
@@ -73,10 +73,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
     case sc_pthread_exit:
-      pthread_exit((size_t*)arg1);
+      pthread_exit(arg1);
       assert(false); // we should not return
     case sc_pthread_join:
-      return_value = pthread_join((size_t) arg1, (void**) arg2);
+      return_value = pthread_join(arg1, (void**) arg2);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -236,11 +236,14 @@ size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__(
 size_t Syscall::pthread_cancel(size_t thread)
 {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
-    auto cancel_thread = current_process->getThreadMap()[thread];
+
+    current_process->getThreadMapLock().acquire();
+    auto cancel_thread = current_process->getThreadMap()[thread]->thread_;
+    current_process->getThreadMapLock().release();
 
     if (cancel_thread)
     {
-        cancel_thread->first->requestCancellation();
+        cancel_thread->requestCancellation();
         return 0;
     }
 
@@ -255,7 +258,7 @@ size_t Syscall::pthread_cancel(size_t thread)
  */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
-    debug(PTHREAD, "Setting cancel state to %d\n", state);
+    debug(PTHREAD, "Setting cancel state to %zu\n", state);
 
     if((pointer)oldstate > USER_BREAK)
     {
@@ -283,7 +286,7 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
  */
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
-    debug(PTHREAD, "Setting cancel type to %d\n", type);
+    debug(PTHREAD, "Setting cancel type to %ld\n", type);
 
     if((pointer)oldtype > USER_BREAK)
     {
@@ -303,7 +306,7 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
     return -1;
 }
 
-void Syscall::pthread_exit( __attribute__((unused)) size_t* retval)
+void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
 {
     ((UserThread*)currentThread)->exit(retval);
 }
@@ -315,46 +318,47 @@ size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
     UserThread *joinee_thread = current_process->returnUserThreadIfInMap(thread);
-    auto tid = joinee_thread->getTID();
 
     if (!joinee_thread)
     {
         debug(SYSCALL, "joinee_thread id is not in the thread map of the current process");
         return -1;
     }
+
     if (currentThread->getTID() == thread)
     {
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
         return -1;
     }
-    if(current_process->getThreadMap().at(currentThread->getTID())->first->getJoiner() == joinee_thread)
+
+    if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
         return -1;
     }
-    if(current_process->getThreadMap().at(joinee_thread->getTID())->first->getJoiner() != nullptr)
+
+    if(joinee_thread->getJoiner() != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
         return -1;
     }
+
+    debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
     // TODO: check if joinee_thread is joinable
 
-  debug(SYSCALL, "Entering LOOP %p\n", current_process->getThreadMap().at(joinee_thread->getTID())->first);
-    while(1)
-    {
-        current_process->getThreadMapLock().acquire();
-        if (!current_process->getThreadMap().at(tid)->first){
-          debug(SYSCALL, "TEST\n");
-          break;
-        }
-        current_process->getThreadMapLock().release();
-        //debug(SYSCALL, "joinee_thread is not ready to be joined - it did not finish executing\n");
-        //current_process->getThreadMap().at(joinee_thread->getTID())->first->setJoiner((UserThread*)currentThread);
-        //currentThread->putToSleep();
-    }
+    current_process->getThreadMapLock().acquire();
+    auto joinee_info = current_process->getThreadMap().at(joinee_thread->getTID());
     current_process->getThreadMapLock().release();
-    debug(SYSCALL, "Retval would be written now %zu\n", (size_t)current_process->getThreadMap().at(tid)->second);
-    *value_ptr = (void*)current_process->getThreadMap().at(tid)->second;
+
+    while(joinee_info->thread_ != nullptr)
+    {
+        Scheduler::instance()->yield();
+    }
+
+    joinee_info->retval_lock_.acquire();
+    debug(SYSCALL, "Retval would be written now %zu\n", joinee_info->retval_);
+    *value_ptr = (void*)joinee_info->retval_;
+    joinee_info->retval_lock_.release();
 
     return 0;
 
