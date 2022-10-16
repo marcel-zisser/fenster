@@ -51,7 +51,6 @@ private:
 public:
     typedef struct Info {
         UserThread* thread_;
-        Mutex thread_lock_;
 
         size_t retval_;
         bool is_retval_ready_;

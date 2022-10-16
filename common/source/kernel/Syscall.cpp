@@ -322,34 +322,34 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (!joinee_thread_info)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process", thread);
+      current_process->getThreadMapLock().release();
       return -1;
     }
 
     if (currentThread->getTID() == thread)
     {
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
+        current_process->getThreadMapLock().release();
         return -1;
     }
 
-    joinee_thread_info->thread_lock_.acquire();
     UserThread *joinee_thread = joinee_thread_info->thread_;
     if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
-        joinee_thread_info->thread_lock_.release();
+        current_process->getThreadMapLock().release();
         return -1;
     }
 
     if(joinee_thread->getJoiner() != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
-        joinee_thread_info->thread_lock_.release();
+        current_process->getThreadMapLock().release();
         return -1;
     }
+    // TODO: check if joinee_thread is joinable
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
-    // TODO: check if joinee_thread is joinable
-    joinee_thread_info->thread_lock_.release();
 
     joinee_thread_info->retval_lock_.acquire();
     while(!joinee_thread_info->is_retval_ready_)
@@ -358,11 +358,12 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
       joinee_thread_info->retval_ready_.wait();
       current_process->getThreadMapLock().acquire();
     }
-  current_process->getThreadMapLock().release();
 
-  debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
+    debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
     *value_ptr = (void*)joinee_thread_info->retval_;
     joinee_thread_info->retval_lock_.release();
+
+    current_process->getThreadMapLock().release();
 
     return 0;
 

@@ -67,8 +67,8 @@ UserThread::~UserThread() {
 }
 
 UserThread::Info::Info(UserThread *thread) :
-    thread_(thread), thread_lock_("UserThread::Info::thread_"),
-    retval_(0), retval_lock_("UserThread::Info::retval_"), retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
+    thread_(thread),retval_(0), retval_lock_("UserThread::Info::retval_"),
+    retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
 
 bool UserThread::setJoiner(UserThread *joiner)
 {
@@ -164,12 +164,9 @@ void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
 
   user_process_->getThreadMapLock().acquire();
-  auto thread_info = user_process_->getThreadMap().at(getTID());
-  user_process_->getThreadMapLock().release();
 
-  thread_info->thread_lock_.acquire();
+  auto thread_info = user_process_->getThreadMap().at(getTID());
   thread_info->thread_ = nullptr;
-  thread_info->thread_lock_.release();
 
   thread_info->retval_lock_.acquire();
   thread_info->retval_ = retval;
@@ -179,11 +176,11 @@ void UserThread::exit(size_t retval) {
   thread_info->retval_ready_.signal();
   thread_info->retval_lock_.release();
 
+  user_process_->getThreadMapLock().release();
+
   kill();
 }
 
 UserThread *UserThread::getJoiner() {
-
-    ScopeLock lock(joiner_lock_);
     return joiner_;
 }
