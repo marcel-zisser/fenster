@@ -34,9 +34,12 @@ class UserProcess
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
     bool hasFinished();
-    UserThread* returnUserThreadIfInMap(const size_t thread_id);
+    UserThread::Info* getUserThreadInfo(const size_t thread_id);
+    UserThread* getUserThread(const size_t thread_id);
+    void* getUserReturn(const size_t thread_id);
 
-    ustl::map<size_t, UserThread::Info*> &getThreadMap();
+
+  ustl::map<size_t, UserThread::Info*> &getThreadMap();
 
     Mutex &getThreadMapLock();
 

@@ -122,20 +122,26 @@ bool UserProcess::hasFinished() {
   return retval;
 }
 
-UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
+UserThread::Info* UserProcess::getUserThreadInfo(const size_t thread_id)
 {
-    thread_map_lock_.acquire();
+    assert(thread_map_lock_.isHeldBy(currentThread));
+
     UserThread::Info *thread_info = nullptr;
     if (thread_map_.count(thread_id))
         thread_info = thread_map_.at(thread_id);
-    thread_map_lock_.release();
 
-    if(!thread_info) {
-        return nullptr;
-    }
+    return thread_info;
+}
 
-    ScopeLock thread_pointer_lock(thread_info->thread_pointer_lock_);
-    return thread_info->thread_;
+UserThread* UserProcess::getUserThread(const size_t thread_id)
+{
+  auto thread_info = getUserThreadInfo(thread_id);
+  return thread_info ? thread_info->thread_ : nullptr;
+}
+
+void* UserProcess::getUserReturn(__attribute__((unused)) const size_t thread_id)
+{
+  return 0;
 }
 
 

@@ -237,9 +237,8 @@ size_t Syscall::pthread_cancel(size_t thread)
 {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-    current_process->getThreadMapLock().acquire();
-    auto cancel_thread = current_process->getThreadMap()[thread]->thread_;
-    current_process->getThreadMapLock().release();
+    ScopeLock map_lock(current_process->getThreadMapLock());
+    auto cancel_thread = current_process->getUserThread(thread);
 
     if (cancel_thread)
     {
@@ -306,23 +305,24 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
     return -1;
 }
 
-void Syscall::pthread_exit( __attribute__((unused)) size_t retval)
+void Syscall::pthread_exit(size_t retval)
 {
     ((UserThread*)currentThread)->exit(retval);
 }
 
-size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value_ptr)
+size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 {
     // Note: pthread_join should not be interruptable!!!
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-    UserThread *joinee_thread = current_process->returnUserThreadIfInMap(thread);
-
-    if (!joinee_thread)
+//  UserThread::Info *joiner_thread_info = current_process->getUserThreadInfo(currentThread->getTID());
+    current_process->getThreadMapLock().acquire();
+    UserThread::Info *joinee_thread_info = current_process->getUserThreadInfo(thread);
+    if (!joinee_thread_info)
     {
-        debug(SYSCALL, "joinee_thread id is not in the thread map of the current process");
-        return -1;
+      debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process", thread);
+      return -1;
     }
 
     if (currentThread->getTID() == thread)
@@ -331,34 +331,38 @@ size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value
         return -1;
     }
 
+    joinee_thread_info->thread_lock_.acquire();
+    UserThread *joinee_thread = joinee_thread_info->thread_;
     if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
+        joinee_thread_info->thread_lock_.release();
         return -1;
     }
 
     if(joinee_thread->getJoiner() != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
+        joinee_thread_info->thread_lock_.release();
         return -1;
     }
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
     // TODO: check if joinee_thread is joinable
+    joinee_thread_info->thread_lock_.release();
 
-    current_process->getThreadMapLock().acquire();
-    auto joinee_info = current_process->getThreadMap().at(joinee_thread->getTID());
-    current_process->getThreadMapLock().release();
-
-    while(joinee_info->thread_ != nullptr)
+    joinee_thread_info->retval_lock_.acquire();
+    while(!joinee_thread_info->is_retval_ready_)
     {
-        Scheduler::instance()->yield();
+      current_process->getThreadMapLock().release();
+      joinee_thread_info->retval_ready_.wait();
+      current_process->getThreadMapLock().acquire();
     }
+  current_process->getThreadMapLock().release();
 
-    joinee_info->retval_lock_.acquire();
-    debug(SYSCALL, "Retval would be written now %zu\n", joinee_info->retval_);
-    *value_ptr = (void*)joinee_info->retval_;
-    joinee_info->retval_lock_.release();
+  debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
+    *value_ptr = (void*)joinee_thread_info->retval_;
+    joinee_thread_info->retval_lock_.release();
 
     return 0;
 

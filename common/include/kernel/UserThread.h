@@ -2,6 +2,7 @@
 
 #include "Thread.h"
 #include "Mutex.h"
+#include "Condition.h"
 
 class UserProcess;
 
@@ -50,10 +51,12 @@ private:
 public:
     typedef struct Info {
         UserThread* thread_;
-        Mutex thread_pointer_lock_;
+        Mutex thread_lock_;
 
         size_t retval_;
+        bool is_retval_ready_;
         Mutex retval_lock_;
+        Condition retval_ready_;
 
         Info(UserThread* thread);
     } Info;
