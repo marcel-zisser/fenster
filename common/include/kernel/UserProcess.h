@@ -25,6 +25,7 @@ class UserProcess
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
+    static UserProcess* createChildProcess(UserProcess &parent_process);
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
@@ -55,6 +56,7 @@ private:
     Mutex thread_counter_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
+    UserProcess(UserProcess &child_process);
 };
 
 

@@ -34,6 +34,15 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
         thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_") {}
 
+/*UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
+    auto *child_process = new UserProcess(parent_process);
+}*/
+
+UserProcess::UserProcess(UserProcess &parent_process) : pid_(generateNextTid()), fd_(parent_process.fd_),
+    fs_info_(parent_process.fs_info_), filename_(parent_process.filename_), thread_counter_(0),
+    thread_map_lock_("ChildUserProcess::thread_map_"),
+    thread_counter_lock_("ChildUserProcess::thread_counter_"){}
+
 UserProcess::~UserProcess()
 {
   assert(Scheduler::instance()->isCurrentlyCleaningUp());
@@ -157,6 +166,11 @@ UserThread *UserProcess::getFirstUserThread() {
 
     return first_thread;
 }
+
+
+
+
+
 
 
 
