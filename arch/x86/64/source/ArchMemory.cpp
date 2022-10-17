@@ -115,6 +115,19 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
   return false;
 }
 
+bool ArchMemory::isPageMapped(uint64 virtual_page)
+{
+  ArchMemoryMapping m = resolveMapping(page_map_level_4_, virtual_page);
+  assert((m.page_size == 0) || (m.page_size == PAGE_SIZE));
+
+  if (m.page_ppn == 0)
+  {
+    return false;
+  }
+
+  return true;
+}
+
 ArchMemory::~ArchMemory()
 {
   assert(currentThread->kernel_registers_->cr3 != page_map_level_4_ * PAGE_SIZE && "thread deletes its own arch memory");

@@ -22,8 +22,12 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     size_t page_for_stack = PageManager::instance()->allocPPN();
 
     // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
-    size_t virtual_page = (USER_BREAK / PAGE_SIZE - 1) - (getTID() - user_process_->getPid());
-    bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
+    user_process_->getVirtualPageLock().acquire();
+    virtual_page_ = user_process_->getRandomVPN();
+
+    //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
+    bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page_, page_for_stack, 1);
+    user_process_->getVirtualPageLock().release();
     assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
     if (pthread_wrapper == 0){
@@ -31,8 +35,9 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     }
 
     ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
-                                     (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid())),
+                                     (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page_ - 1)),
                                      getKernelStackStartPointer());
+
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
@@ -55,7 +60,7 @@ UserThread::~UserThread() {
   //TODO: find a spot where and when to erase a certain pair from the map
 
   //user_process_->getThreadMap().erase(getTID());
-  loader_->arch_memory_.unmapPage((USER_BREAK / PAGE_SIZE - 1) - (getTID() - user_process_->getPid()));
+  loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->decreaseActiveThreads();
 
   debug(USERTHREAD, "Destructor of Thread %ld. No active threads: %d\n", this->getTID(),
