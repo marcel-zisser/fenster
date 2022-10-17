@@ -15,7 +15,14 @@ typedef unsigned int pthread_mutex_t;
 typedef unsigned int pthread_mutexattr_t;
 
 //pthread spinlock typedefs
-typedef unsigned int pthread_spinlock_t;
+typedef struct {
+    unsigned int lock_status;
+    unsigned int pshared;
+    unsigned int init;
+} pthread_spinlock_t;
+
+#define PTHREAD_PROCESS_PRIVATE 1
+#define PTHREAD_PROCESS_SHARED 0
 
 //pthread cond typedefs
 typedef unsigned int pthread_cond_t;
@@ -45,6 +52,14 @@ extern int pthread_setcanceltype(int type, int *oldtype);
 extern int pthread_join(pthread_t thread, void **value_ptr);
 
 extern int pthread_detach(pthread_t thread);
+
+extern int pthread_spin_destroy(pthread_spinlock_t *lock);
+
+extern int pthread_spin_init(pthread_spinlock_t *lock, int pshared);
+
+extern int pthread_spin_lock(pthread_spinlock_t *lock);
+
+extern int pthread_spin_unlock(pthread_spinlock_t *lock);
 
 extern int pthread_mutex_init(pthread_mutex_t *mutex,
                               const pthread_mutexattr_t *attr);
