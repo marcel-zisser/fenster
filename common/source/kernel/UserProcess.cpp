@@ -25,7 +25,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-    user_process->createNewUserThread(0, 0, 0);
+    user_process->createNewUserThread(nullptr, nullptr, nullptr);
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
     return user_process;
 }
@@ -34,9 +34,25 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
         thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_") {}
 
-/*UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
+UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
     auto *child_process = new UserProcess(parent_process);
-}*/
+
+    if(child_process->fd_ >= 0)
+    {
+        // TODO: initialize loader using copy constructor
+    }
+
+    // TODO: check the loader and load the process
+
+    auto *calling_thread = new UserThread((UserThread&)*currentThread, child_process);
+    child_process->thread_map_lock_.acquire();
+    child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
+    child_process->thread_map_lock_.release();
+
+    debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), calling_thread->getTID());
+    ProcessRegistry::instance()->processStart();
+    return child_process;
+}
 
 UserProcess::UserProcess(UserProcess &parent_process) : pid_(generateNextTid()), fd_(parent_process.fd_),
     fs_info_(parent_process.fs_info_), filename_(parent_process.filename_), thread_counter_(0),

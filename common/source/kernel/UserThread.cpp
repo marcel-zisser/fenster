@@ -27,7 +27,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
-    if (pthread_wrapper == 0){
+    if (pthread_wrapper == nullptr){
         pthread_wrapper = loader_->getEntryFunction();
     }
 
@@ -48,6 +48,19 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
     switch_to_userspace_ = 1;
+}
+
+UserThread::UserThread(UserThread &user_thread, UserProcess *user_process) : Thread(user_thread.working_dir_,
+            user_thread.name_,Thread::USER_THREAD, user_thread.getTID()),joiner_(user_thread.getJoiner()),
+            joiner_lock_("UserThread::joiner_inCopy"), cancel_queued_(user_thread.cancel_queued_),
+            cancel_state_(user_thread.cancel_state_), cancel_state_lock_("UserThread::cancel_state_inCopy"),
+            cancel_type_(user_thread.cancel_type_), cancel_type_lock_("UserThread::cancel_type_inCopy") {
+
+    user_process_ = user_process;
+    assert((user_process_ != nullptr) && "A UserThread needs a child process to associate with");
+
+    // TODO: initialize loader using child process
+
 }
 
 UserThread::~UserThread() {
@@ -187,3 +200,4 @@ UserThread *UserThread::getJoiner() {
     ScopeLock lock(joiner_lock_);
     return joiner_;
 }
+
