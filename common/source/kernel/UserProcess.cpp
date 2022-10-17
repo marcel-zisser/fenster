@@ -15,10 +15,8 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
 
-    if (user_process->fd_ >= 0)
-        user_process->loader_ = new Loader(user_process->fd_);
-
-    if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
+    user_process->loader_ = Loader::createLoader(user_process->fd_);
+    if (!user_process->loader_)
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
         delete user_process;

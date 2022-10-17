@@ -27,6 +27,22 @@ Loader::~Loader()
   hdr_ = nullptr;
 }
 
+Loader* Loader::createLoader(ssize_t fd)
+{
+  if (fd < 0) {
+    return nullptr;
+  }
+
+  auto* loader = new Loader(fd);
+
+  if (!loader->loadExecutableAndInitProcess()) {
+    delete loader;
+    return nullptr;
+  }
+
+  return loader;
+}
+
 void Loader::loadPage(pointer virtual_address)
 {
   debug(LOADER, "Loader:loadPage: Request to load the page for address %p.\n", (void*)virtual_address);
