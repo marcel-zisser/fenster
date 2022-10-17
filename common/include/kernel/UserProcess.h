@@ -21,7 +21,7 @@ class UserProcess
 
     Loader* getLoader() { return loader_; };
 
-    UserThread *getFirstUserThread() { return thread_map_[pid_]->first; };
+    UserThread *getFirstUserThread();
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
@@ -35,9 +35,11 @@ class UserProcess
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
     bool hasFinished();
-    UserThread* returnUserThreadIfInMap(const size_t thread_id);
+    ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    UserThread::Info* getUserThreadInfo(const size_t thread_id);
+    UserThread* getUserThread(const size_t thread_id);
+    void* getUserReturn(const size_t thread_id);
     void deleteFromMap(size_t tid);
-    ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &getThreadMap();
     uint32 getRandomVPN();
 
     Mutex &getThreadMapLock();
@@ -52,7 +54,7 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
 
-    ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> thread_map_;
+    ustl::map<size_t, UserThread::Info*> thread_map_;
     size_t thread_counter_;
     size_t active_threads_ = 0;
     Mutex thread_map_lock_;
@@ -61,9 +63,6 @@ private:
     Mutex virtual_page_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
-
-
-
 };
 
 

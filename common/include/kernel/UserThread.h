@@ -2,6 +2,7 @@
 
 #include "Thread.h"
 #include "Mutex.h"
+#include "Condition.h"
 
 class UserProcess;
 
@@ -11,15 +12,26 @@ enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 class UserThread : public Thread {
 
 public:
+    typedef struct Info {
+        UserThread* thread_;
+
+        size_t retval_;
+        bool is_retval_ready_;
+        Mutex retval_lock_;
+        Condition retval_ready_;
+
+        Info(UserThread* thread);
+    } Info;
+
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
                void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, uint32 terminal_number = 0);
     ~UserThread() override;
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
-    void exit(size_t* retval);
+    void exit(size_t retval);
     bool setJoiner(UserThread* joiner);
-    UserThread* getJoiner() { return joiner_; }
+    UserThread* getJoiner();
 
     void requestCancellation();
 
@@ -36,6 +48,8 @@ public:
 private:
     UserProcess* user_process_;
     UserThread* joiner_;
+    Mutex joiner_lock_;
+
     size_t virtual_page_;
 
     bool cancel_queued_;

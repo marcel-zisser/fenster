@@ -72,7 +72,7 @@ uint32 Scheduler::schedule()
     {
         debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
         ArchInterrupts::EndOfInterrupt(0);
-        ((UserThread*)currentThread)->exit((size_t*)-1);
+        ((UserThread*)currentThread)->exit((size_t)-1);
     }
   }
   else

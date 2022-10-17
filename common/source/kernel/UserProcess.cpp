@@ -73,7 +73,7 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-ustl::map<size_t, ustl::pair<UserThread*, size_t*>*> &UserProcess::getThreadMap() {
+ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
   return thread_map_;
 }
 
@@ -99,10 +99,11 @@ size_t UserProcess::generateNextTid()
 
 UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper)
 {
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(), this, start_routine, arg, pthread_wrapper);
+  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(),
+                                          this, start_routine, arg, pthread_wrapper);
+
   thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new ustl::pair<UserThread*, size_t*>(new_thread, (size_t*)0);
-  increaseActiveThreads();
+  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads_);
@@ -122,15 +123,26 @@ bool UserProcess::hasFinished() {
   return retval;
 }
 
-UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
+UserThread::Info* UserProcess::getUserThreadInfo(const size_t thread_id)
 {
-    UserThread* retval = 0;
-    this->thread_map_lock_.acquire();
-    if(thread_map_.count(thread_id) != 0) {
-      retval = thread_map_[thread_id]->first;
-    }
-    this->thread_map_lock_.release();
-    return retval;
+    assert(thread_map_lock_.isHeldBy(currentThread));
+
+    UserThread::Info *thread_info = nullptr;
+    if (thread_map_.count(thread_id))
+        thread_info = thread_map_.at(thread_id);
+
+    return thread_info;
+}
+
+UserThread* UserProcess::getUserThread(const size_t thread_id)
+{
+  auto thread_info = getUserThreadInfo(thread_id);
+  return thread_info ? thread_info->thread_ : nullptr;
+}
+
+void* UserProcess::getUserReturn(__attribute__((unused)) const size_t thread_id)
+{
+  return 0;
 }
 
 
@@ -171,6 +183,15 @@ uint32 UserProcess::getRandomVPN()
 
   } while(loader_->arch_memory_.isPageMapped(rand));
   return rand;
+}
+
+UserThread *UserProcess::getFirstUserThread() {
+
+    thread_map_lock_.acquire();
+    UserThread* first_thread = thread_map_[pid_]->thread_;
+    thread_map_lock_.release();
+
+    return first_thread;
 }
 
 

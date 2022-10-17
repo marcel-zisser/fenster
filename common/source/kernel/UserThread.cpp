@@ -9,7 +9,8 @@
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), joiner_(nullptr), cancel_queued_(false),
+            Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
+            joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_")
 {
@@ -38,7 +39,6 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
                                      (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page_ - 1)),
                                      getKernelStackStartPointer());
 
-
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
 
@@ -49,7 +49,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
-    //debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
+    debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
     switch_to_userspace_ = 1;
 }
@@ -71,14 +71,23 @@ UserThread::~UserThread() {
   }
 }
 
+UserThread::Info::Info(UserThread *thread) :
+    thread_(thread),retval_(0), retval_lock_("UserThread::Info::retval_"),
+    retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
+
 bool UserThread::setJoiner(UserThread *joiner)
 {
     assert(joiner && "You are trying to set joiner to nullptr");
 
+    joiner_lock_.acquire();
     if (joiner_ != nullptr)
+    {
+        joiner_lock_.release();
         return false;
-
+    }
     joiner_ = joiner;
+    joiner_lock_.release();
+
     return true;
 }
 
@@ -156,23 +165,27 @@ Mutex &UserThread::getCancelTypeLock() {
     return cancel_type_lock_;
 }
 
-void UserThread::exit(size_t* retval) {
+void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
 
   user_process_->getThreadMapLock().acquire();
+
   auto thread_info = user_process_->getThreadMap().at(getTID());
+  thread_info->thread_ = nullptr;
 
-  thread_info->second = retval;
-  thread_info->first = nullptr;
+  thread_info->retval_lock_.acquire();
+  thread_info->retval_ = retval;
+  debug(USERTHREAD, "Thread %zu wrote into map %zu\n" , getTID(), thread_info->retval_);
 
-  debug(USERTHREAD, "Thread wrote into map: %p %zu\n" , &thread_info->second, thread_info->second);
+  thread_info->is_retval_ready_ = true;
+  thread_info->retval_ready_.signal();
+  thread_info->retval_lock_.release();
+
   user_process_->getThreadMapLock().release();
 
-  if (joiner_)
-  {
-    debug(USERTHREAD, "joiner: %p\n" , joiner_);
-    //TODO: Maybe a place for giving the cond. variable a signal
-  }
+  kill();
+}
 
-  this->kill();
+UserThread *UserThread::getJoiner() {
+    return joiner_;
 }

@@ -25,11 +25,11 @@ class Syscall
   static void trace();
 
   static size_t pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper);
-  static size_t pthread_cancel(size_t thread);
+  static size_t pthread_cancel(size_t thread_id);
   static size_t pthread_setcancelstate(size_t state, size_t* oldstate);
   static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
-    static void pthread_exit(size_t* retval);
-    static size_t pthread_join(size_t thread, void **value_ptr);
+  static void pthread_exit(size_t retval);
+  static size_t pthread_join(size_t thread, void **value_ptr);
 
 };
 
