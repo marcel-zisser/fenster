@@ -24,7 +24,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
        ((UserThread*)currentThread)->isCancelQueued() )
   {
       ((UserThread*)currentThread)->getCancelStateLock().release();
-      ((UserThread*)currentThread)->exit((size_t*)-1);
+      ((UserThread*)currentThread)->exit((size_t)-1);
   }
   ((UserThread*)currentThread)->getCancelStateLock().release();
 
@@ -73,7 +73,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_setcanceltype(arg1, (size_t*)arg2);
       break;
     case sc_pthread_exit:
-      pthread_exit((size_t*)arg1);
+      pthread_exit((size_t)arg1);
       assert(false); // we should not return
     case sc_pthread_join:
       return_value = pthread_join((size_t) arg1, (void**) arg2);
@@ -305,7 +305,7 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
     return -1;
 }
 
-void Syscall::pthread_exit(size_t* retval)
+void Syscall::pthread_exit(size_t retval)
 {
     ((UserThread*)currentThread)->exit(retval);
 }
@@ -323,26 +323,26 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     joinee_thread_info = current_process->getUserThreadInfo(thread);
     if (!joinee_thread_info)
     {
-      debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process", thread);
+      debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process\n", thread);
       goto error_exit;
     }
     joinee_thread = joinee_thread_info->thread_;
 
     if (currentThread->getTID() == thread)
     {
-        debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
+        debug(SYSCALL, "Deadlock: current thread is attempting to join itself\n");
         goto error_exit;
     }
 
     if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
     {
-        debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
+        debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread\n");
         goto error_exit;
     }
 
     if(joinee_thread->getJoiner() != nullptr)
     {
-        debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
+        debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread\n");
         goto error_exit;
     }
     // TODO: check if joinee_thread is joinable

@@ -113,12 +113,15 @@ UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, voi
 
 bool UserProcess::hasFinished() {
   bool retval;
+
   active_threads_lock_.acquire();
+
   if (active_threads_ == 0){
     retval = true;
   } else {
     retval = false;
   }
+
   active_threads_lock_.release();
   return retval;
 }

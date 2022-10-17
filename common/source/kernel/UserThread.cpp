@@ -40,7 +40,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
                                      getKernelStackStartPointer());
 
     ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
+    debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
 
     if (start_routine){
       ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
@@ -49,8 +49,10 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
-    debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
+
+    this->user_process_->increaseActiveThreads();
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
+
     switch_to_userspace_ = 1;
 }
 
