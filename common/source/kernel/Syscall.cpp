@@ -348,6 +348,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     // TODO: check if joinee_thread is joinable
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
+    joinee_thread->setJoiner((UserThread*)currentThread);
 
     joinee_thread_info->retval_lock_.acquire();
     while(!joinee_thread_info->is_retval_ready_)
