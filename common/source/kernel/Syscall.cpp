@@ -8,6 +8,9 @@
 #include "ProcessRegistry.h"
 #include "File.h"
 #include "UserThread.h"
+#include "Loader.h"
+#include "ArchThreads.h"
+
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -77,6 +80,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       assert(false); // we should not return
     case sc_pthread_join:
       return_value = pthread_join((size_t) arg1, (void**) arg2);
+      break;
+    case sc_execv:
+      return_value = execv((const char*)arg1, (char* const *)arg2);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -364,4 +370,29 @@ size_t Syscall::pthread_join(size_t thread, __attribute__((unused)) void **value
     current_process->getThreadMapLock().release();
     return 0;
 
+}
+
+int Syscall::execv(const char* path, char *const argv[]){
+    debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
+
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    //TODO: kill remaining threads and clean up
+
+    current_process->setFilename(path);
+    current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
+
+    Loader* old_loader = current_process->getLoader();
+    current_process->setLoader(new Loader(current_process->getFd()));
+    current_process->getLoader()->loadExecutableAndInitProcess();
+
+    currentThread->loader_ = current_process->getLoader();
+    ArchThreads::atomic_set(currentThread->user_registers_->rip, (pointer)currentThread->loader_->getEntryFunction());
+    ArchThreads::setAddressSpace(currentThread, currentThread->loader_->arch_memory_);
+
+    delete old_loader;
+    debug(SYSCALL, "[EXEC]Getting entry function %p\n", (pointer)currentThread->loader_->getEntryFunction());
+    currentThread->switch_to_userspace_ = 1;
+    //TODO: figure out if we should close old FD
+
+    return -1;
 }
