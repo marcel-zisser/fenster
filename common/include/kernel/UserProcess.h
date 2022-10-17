@@ -34,6 +34,7 @@ class UserProcess
     void decreaseThreadCounter();
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
+    UserThread* copyUserThread(void* start_routine, void* arg, void* pthread_wrapper);
     bool hasFinished();
     UserThread* returnUserThreadIfInMap(const size_t thread_id);
 

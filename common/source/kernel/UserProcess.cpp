@@ -36,14 +36,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
     auto *child_process = new UserProcess(parent_process);
 
-    if(child_process->fd_ >= 0)
-    {
-        // TODO: initialize loader using copy constructor
-    }
-
-    // TODO: check the loader and load the process
-
-    auto *calling_thread = new UserThread((UserThread&)*currentThread, child_process);
+    auto *calling_thread = new UserThread(*(UserThread*)currentThread, child_process);
     child_process->thread_map_lock_.acquire();
     child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
     child_process->thread_map_lock_.release();
@@ -53,7 +46,8 @@ UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
     return child_process;
 }
 
-UserProcess::UserProcess(UserProcess &parent_process) : pid_(generateNextTid()), fd_(parent_process.fd_),
+UserProcess::UserProcess(UserProcess &parent_process) :
+    pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
     fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
     thread_map_lock_("ChildUserProcess::thread_map_"),
     thread_counter_(0), thread_counter_lock_("ChildUserProcess::thread_counter_"){}
