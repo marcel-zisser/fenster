@@ -313,39 +313,37 @@ void Syscall::pthread_exit(size_t retval)
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 {
     // Note: pthread_join should not be interruptable!!!
+    size_t return_value = -1;
+    UserThread *joinee_thread;
+    UserThread::Info *joinee_thread_info;
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
-
-//  UserThread::Info *joiner_thread_info = current_process->getUserThreadInfo(currentThread->getTID());
     current_process->getThreadMapLock().acquire();
-    UserThread::Info *joinee_thread_info = current_process->getUserThreadInfo(thread);
+
+    joinee_thread_info = current_process->getUserThreadInfo(thread);
     if (!joinee_thread_info)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process", thread);
-      current_process->getThreadMapLock().release();
-      return -1;
+      goto error_exit;
     }
+    joinee_thread = joinee_thread_info->thread_;
 
     if (currentThread->getTID() == thread)
     {
         debug(SYSCALL, "Deadlock: current thread is attempting to join itself");
-        current_process->getThreadMapLock().release();
-        return -1;
+        goto error_exit;
     }
 
-    UserThread *joinee_thread = joinee_thread_info->thread_;
     if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread");
-        current_process->getThreadMapLock().release();
-        return -1;
+        goto error_exit;
     }
 
     if(joinee_thread->getJoiner() != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread");
-        current_process->getThreadMapLock().release();
-        return -1;
+        goto error_exit;
     }
     // TODO: check if joinee_thread is joinable
 
@@ -363,8 +361,9 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     *value_ptr = (void*)joinee_thread_info->retval_;
     joinee_thread_info->retval_lock_.release();
 
+    return_value = 0;
+
+error_exit:
     current_process->getThreadMapLock().release();
-
-    return 0;
-
+    return return_value;
 }
