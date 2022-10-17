@@ -55,7 +55,7 @@ UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
 }
 
 UserProcess::UserProcess(UserProcess &parent_process) : pid_(generateNextTid()), fd_(parent_process.fd_),
-    fs_info_(parent_process.fs_info_), filename_(parent_process.filename_), thread_counter_(0),
+    fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_), thread_counter_(0),
     thread_map_lock_("ChildUserProcess::thread_map_"),
     thread_counter_lock_("ChildUserProcess::thread_counter_"){}
 
