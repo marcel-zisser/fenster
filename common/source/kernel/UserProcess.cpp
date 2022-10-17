@@ -29,8 +29,9 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
-        thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_") {}
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename),
+        thread_map_lock_("UserProcess::thread_map_"),
+        thread_counter_(0), thread_counter_lock_("UserProcess::thread_counter_") {}
 
 UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
     auto *child_process = new UserProcess(parent_process);
