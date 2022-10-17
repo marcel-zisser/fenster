@@ -51,8 +51,9 @@ private:
     ustl::string filename_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
-    size_t thread_counter_;
     Mutex thread_map_lock_;
+
+    size_t thread_counter_;
     Mutex thread_counter_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
