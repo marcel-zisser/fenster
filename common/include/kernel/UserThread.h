@@ -14,6 +14,7 @@ class UserThread : public Thread {
 public:
     typedef struct Info {
         UserThread* thread_;
+        UserThread* joiner_;
 
         size_t retval_;
         bool is_retval_ready_;
@@ -30,8 +31,6 @@ public:
 
     UserProcess *getUserProcess() const;
     void exit(size_t retval);
-    bool setJoiner(UserThread* joiner);
-    UserThread* getJoiner();
 
     void requestCancellation();
 
@@ -47,8 +46,6 @@ public:
 
 private:
     UserProcess* user_process_;
-    UserThread* joiner_;
-    Mutex joiner_lock_;
 
     size_t virtual_page_;
 

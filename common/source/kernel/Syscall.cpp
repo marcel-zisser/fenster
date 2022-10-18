@@ -316,11 +316,15 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     size_t return_value = -1;
     UserThread *joinee_thread;
     UserThread::Info *joinee_thread_info;
+    UserThread::Info *current_thread_info;
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     current_process->getThreadMapLock().acquire();
 
     joinee_thread_info = current_process->getUserThreadInfo(thread);
+    current_thread_info = current_process->getUserThreadInfo(currentThread->getTID());
+
+
     if (!joinee_thread_info)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process\n", thread);
@@ -334,13 +338,13 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
         goto error_exit;
     }
 
-    if(((UserThread*)currentThread)->getJoiner() == joinee_thread)
+    if(joinee_thread && current_thread_info->joiner_ == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread is attempting to join the current thread\n");
         goto error_exit;
     }
 
-    if(joinee_thread->getJoiner() != nullptr)
+    if(joinee_thread_info->joiner_ != nullptr)
     {
         debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread\n");
         goto error_exit;
@@ -348,7 +352,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     // TODO: check if joinee_thread is joinable
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
-    joinee_thread->setJoiner((UserThread*)currentThread);
+    joinee_thread_info->joiner_ =(UserThread*)currentThread;
 
     joinee_thread_info->retval_lock_.acquire();
     while(!joinee_thread_info->is_retval_ready_)
