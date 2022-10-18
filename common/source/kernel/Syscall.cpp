@@ -60,6 +60,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pseudols:
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
+    case sc_sleep:
+      sleep(arg1);
+      break;
     case sc_pthread_create:
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
@@ -320,6 +323,17 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     current_process->getThreadMapLock().acquire();
 
+//    for (auto it = current_process->getThreadMap().begin(); it < current_process->getThreadMap().end(); ++it)
+//    {
+//        debug(SYSCALL, "id: %zu\n", it->first);
+//        debug(SYSCALL, "is retval ready: %zu\n", it->second->is_retval_ready_);
+//        debug(SYSCALL, "retval: %zu\n", it->second->retval_);
+//        debug(SYSCALL, "thread: %p\n", it->second->thread_);
+//
+//    }
+
+    debug(SYSCALL, "%p\n", ((UserThread*)currentThread)->getJoiner() );
+
     joinee_thread_info = current_process->getUserThreadInfo(thread);
     if (!joinee_thread_info)
     {
@@ -367,4 +381,22 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 error_exit:
     current_process->getThreadMapLock().release();
     return return_value;
+}
+
+size_t Syscall::sleep(size_t seconds) {
+
+    unsigned long start_time = getCurrentTime();
+
+    while (getCurrentTime() - start_time < seconds*1000000)
+        Scheduler::instance()->yield();
+
+    return 0;
+}
+
+unsigned long Syscall::getCurrentTime() {
+    unsigned a, d;
+    asm volatile("rdtsc" : "=a" (a), "=d" (d));
+    unsigned long current_time = ((unsigned long)a) | (((unsigned long)d) << 32);
+
+    return current_time;
 }

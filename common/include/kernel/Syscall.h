@@ -30,6 +30,11 @@ class Syscall
   static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
   static void pthread_exit(size_t retval);
   static size_t pthread_join(size_t thread, void **value_ptr);
+  static size_t sleep(size_t seconds);
+
+private:
+    // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
+    static unsigned long getCurrentTime();
 
 };
 
