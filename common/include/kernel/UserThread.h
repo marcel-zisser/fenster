@@ -21,6 +21,8 @@ public:
     bool setJoiner(UserThread* joiner);
     UserThread* getJoiner() { return joiner_; }
 
+    size_t getVirtualPage() const;
+
     void requestCancellation();
 
     bool isCancelQueued() const;

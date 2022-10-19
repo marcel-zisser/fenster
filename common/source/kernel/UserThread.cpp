@@ -176,3 +176,7 @@ void UserThread::exit(size_t* retval) {
 
   this->kill();
 }
+
+size_t UserThread::getVirtualPage() const {
+  return virtual_page_;
+}

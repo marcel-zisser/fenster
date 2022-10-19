@@ -378,6 +378,7 @@ int Syscall::execv(const char* path, char *const argv[]){
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     //TODO: kill remaining threads and clean up
 
+
     current_process->setFilename(path);
     current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
 
@@ -387,12 +388,14 @@ int Syscall::execv(const char* path, char *const argv[]){
 
     currentThread->loader_ = current_process->getLoader();
     ArchThreads::atomic_set(currentThread->user_registers_->rip, (pointer)currentThread->loader_->getEntryFunction());
+    //ArchThreads::atomic_set(currentThread->user_registers_->rsp, (pointer) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)));
+    //ArchThreads::atomic_set(currentThread->user_registers_->rbp, (pointer) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)));
     ArchThreads::setAddressSpace(currentThread, currentThread->loader_->arch_memory_);
 
     delete old_loader;
-    debug(SYSCALL, "[EXEC]Getting entry function %p\n", (pointer)currentThread->loader_->getEntryFunction());
-    currentThread->switch_to_userspace_ = 1;
-    //TODO: figure out if we should close old FD
 
+    //currentThread->switch_to_userspace_ = 1;
+    //TODO: figure out if we should close old FD
+    debug(SYSCALL, "END %p\n", currentThread->loader_->getEntryFunction());
     return -1;
 }

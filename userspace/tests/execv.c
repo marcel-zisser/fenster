@@ -11,7 +11,7 @@ int main(){
 
   char *const argv[] = {"/usr/pthreadCreate.sweb", "first", "second", "third", "1", "2", "3"};
 
-  printf("Starting simple execv...\n");
+  printf("Starting simple execv... %p\n", argv);
   execv("/usr/pthreadCreate.sweb", argv);
 
   printf("This should never be printed!\n");
