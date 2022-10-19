@@ -3,6 +3,8 @@
 #include "types.h"
 #include "fs/FileSystemInfo.h"
 
+class UserProcess;
+
 #define STACK_CANARY ((uint32)0xDEADDEAD ^ (uint32)(size_t)this)
 
 enum ThreadState
@@ -39,6 +41,7 @@ class Thread
      * @return Thread instance
      */
     Thread(FileSystemInfo* working_dir, ustl::string name, Thread::TYPE type, size_t tid = 0);
+    Thread(Thread &parent_thread, UserProcess* user_process);
 
     virtual ~Thread();
 

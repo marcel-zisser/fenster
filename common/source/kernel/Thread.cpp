@@ -10,6 +10,7 @@
 #include "backtrace.h"
 #include "KernelMemoryManager.h"
 #include "Stabs2DebugInfo.h"
+#include "UserProcess.h"
 
 #define BACKTRACE_MAX_FRAMES 20
 
@@ -38,6 +39,16 @@ Thread::Thread(FileSystemInfo *working_dir, ustl::string name, Thread::TYPE type
   ArchThreads::createKernelRegisters(kernel_registers_, (void*) (type == Thread::USER_THREAD ? 0 : threadStartHack), getKernelStackStartPointer());
   kernel_stack_[2047] = STACK_CANARY;
   kernel_stack_[0] = STACK_CANARY;
+}
+
+Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
+    kernel_registers_ (nullptr), user_registers_(nullptr), switch_to_userspace_(1), loader_(nullptr),
+    next_thread_in_lock_waiters_list_(nullptr), lock_waiting_on_(nullptr),holding_lock_list_(nullptr),
+    state_(Running), tid_(user_process->getPid()), my_terminal_(parent_thread.my_terminal_),
+    working_dir_(user_process->getFsInfo()), name_(parent_thread.name_)
+    {
+
+
 }
 
 Thread::~Thread()
@@ -204,3 +215,4 @@ void Thread::putToSleep()
         Scheduler::instance()->yield();
     }
 }
+

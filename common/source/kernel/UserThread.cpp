@@ -51,12 +51,12 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 }
 
 UserThread::UserThread(UserThread &user_thread, UserProcess *user_process) :
-            Thread(user_process->getFsInfo(), user_thread.name_, Thread::USER_THREAD, user_process->generateNextTid()),
+            Thread(user_thread, user_process),
             joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_") {
 
-    loader_ = user_process->getLoader();
+    //loader_ = user_process->getLoader();
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a child process to associate with");
 
