@@ -9,10 +9,10 @@
 
 int main(){
 
-  char *const argv[] = {"/usr/pthreadCreate.sweb", "first", "second", "third", "1", "2", "3"};
+  char *const argv[] = {"/usr/simplePrint.sweb", "first", "second", "third", "1", "2", "3"};
 
   printf("Starting simple execv... %p\n", argv);
-  execv("/usr/pthreadCreate.sweb", argv);
+  execv("/usr/simplePrint.sweb", argv);
 
   printf("This should never be printed!\n");
   return 0;

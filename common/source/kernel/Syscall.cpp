@@ -10,6 +10,7 @@
 #include "UserThread.h"
 #include "Loader.h"
 #include "ArchThreads.h"
+#include "PageManager.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -387,15 +388,20 @@ int Syscall::execv(const char* path, char *const argv[]){
     current_process->getLoader()->loadExecutableAndInitProcess();
 
     currentThread->loader_ = current_process->getLoader();
-    ArchThreads::atomic_set(currentThread->user_registers_->rip, (pointer)currentThread->loader_->getEntryFunction());
-    //ArchThreads::atomic_set(currentThread->user_registers_->rsp, (pointer) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)));
-    //ArchThreads::atomic_set(currentThread->user_registers_->rbp, (pointer) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)));
-    ArchThreads::setAddressSpace(currentThread, currentThread->loader_->arch_memory_);
+    size_t page_for_stack = PageManager::instance()->allocPPN();
+    bool vpn_mapped = currentThread->loader_->arch_memory_.mapPage(((UserThread*)currentThread)->getVirtualPage(), page_for_stack, 1);
+    assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
+    ArchThreads::createUserRegisters(currentThread->user_registers_, currentThread->loader_->getEntryFunction(),
+                                   (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)),
+                                   currentThread->getKernelStackStartPointer());
+
+
+    ArchThreads::setAddressSpace(((UserThread*)currentThread), currentThread->loader_->arch_memory_);
 
     delete old_loader;
 
     //currentThread->switch_to_userspace_ = 1;
     //TODO: figure out if we should close old FD
-    debug(SYSCALL, "END %p\n", currentThread->loader_->getEntryFunction());
+    debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return -1;
 }
