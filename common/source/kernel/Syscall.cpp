@@ -103,7 +103,7 @@ void Syscall::exit(size_t exit_code)
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   ustl::map<size_t, UserThread::Info*>::iterator iterator;
 
-//  current_process->getThreadMapLock().acquire();
+  current_process->getThreadMapLock().acquire();
   for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
   {
       if(iterator->second->thread_ != currentThread)
@@ -111,7 +111,7 @@ void Syscall::exit(size_t exit_code)
           iterator->second->thread_->kill();
       }
   }
-//  current_process->getThreadMapLock().release();
+  current_process->getThreadMapLock().release();
   pthread_exit(currentThread->getTID());
 }
 
@@ -285,7 +285,10 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
         ScopeLock lock(currentUserThread->getCancelStateLock());
-        *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+        if (oldstate && (pointer)oldstate <= USER_BREAK)
+        {
+            *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+        }
         currentUserThread->setCancelState(CancelState(state));
         return 0;
     }
@@ -303,17 +306,15 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
     debug(PTHREAD, "Setting cancel type to %ld\n", type);
 
-    if((pointer)oldtype > USER_BREAK)
-    {
-        return -1;
-    }
-
     auto currentUserThread = ((UserThread*)currentThread);
 
     if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
     {
         ScopeLock lock(currentUserThread->getCancelTypeLock());
-        *oldtype = static_cast<size_t>(currentUserThread->getCancelState());
+        if (oldtype && (pointer)oldtype <= USER_BREAK)
+        {
+            *oldtype = static_cast<size_t>(currentUserThread->getCancelType());
+        }
         currentUserThread->setCancelType(CancelType(type));
         return 0;
     }
