@@ -103,7 +103,7 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
 void Syscall::exit(size_t exit_code)
 {
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd\n", exit_code);
-  currentThread->kill();
+  ((UserThread*)currentThread)->preDestructor();
 }
 
 size_t Syscall::write(size_t fd, pointer buffer, size_t size)
@@ -262,7 +262,7 @@ size_t Syscall::pthread_cancel(size_t thread)
  */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
-    debug(PTHREAD, "Setting cancel state to %d\n", state);
+    debug(PTHREAD, "Setting cancel state to %ld\n", state);
 
     if((pointer)oldstate > USER_BREAK)
     {
@@ -290,7 +290,7 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
  */
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
-    debug(PTHREAD, "Setting cancel type to %d\n", type);
+    debug(PTHREAD, "Setting cancel type to %ld\n", type);
 
     if((pointer)oldtype > USER_BREAK)
     {

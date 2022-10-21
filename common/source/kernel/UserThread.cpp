@@ -32,20 +32,14 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 }
 
 UserThread::~UserThread() {
-  debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
 
-  //TODO: find a spot where and when to erase a certain pair from the map
-
-  //user_process_->getThreadMap().erase(getTID());
-  loader_->arch_memory_.unmapPage(virtual_page_);
-  user_process_->decreaseActiveThreads();
-
-  debug(USERTHREAD, "Destructor of Thread %ld. No active threads: %d\n", this->getTID(),
+  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. No active threads: %d\n", this->getTID(),
         this->user_process_->hasFinished());
 
   if (user_process_->hasFinished()) {
     delete user_process_;
   }
+  // Some Contents moved to Pre-Destructor
 }
 
 bool UserThread::setJoiner(UserThread *joiner)
@@ -133,6 +127,18 @@ Mutex &UserThread::getCancelTypeLock() {
     return cancel_type_lock_;
 }
 
+void UserThread::preDestructor(){
+  debug(USERTHREAD, "UserThread::Pre-Destructor\n");
+
+  user_process_->getVirtualPageLock().acquire();
+  loader_->arch_memory_.unmapPage(virtual_page_);
+  user_process_->getVirtualPageLock().release();
+  user_process_->decreaseActiveThreads();
+
+
+  this->kill();
+}
+
 void UserThread::exit(size_t* retval) {
   assert(currentThread == this && "You should not call exit on other threads");
 
@@ -142,16 +148,15 @@ void UserThread::exit(size_t* retval) {
   thread_info->second = retval;
   thread_info->first = nullptr;
 
-  debug(USERTHREAD, "Thread wrote into map: %p %zu\n" , &thread_info->second, thread_info->second);
+  //debug(USERTHREAD, "Thread wrote into map: %p %ln\n" , &thread_info->second, thread_info->second);
   user_process_->getThreadMapLock().release();
-
   if (joiner_)
   {
     debug(USERTHREAD, "joiner: %p\n" , joiner_);
     //TODO: Maybe a place for giving the cond. variable a signal
   }
-
-  this->kill();
+  debug(USERTHREAD, "Calling Pre-Destructor\n");
+  this->preDestructor();
 }
 
 size_t UserThread::getVirtualPage() const {
@@ -159,11 +164,11 @@ size_t UserThread::getVirtualPage() const {
 }
 
 void UserThread::initStackMemory(){
-
+  user_process_->getVirtualPageLock().acquire();
   size_t page_for_stack = PageManager::instance()->allocPPN();
 
   // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
-  user_process_->getVirtualPageLock().acquire();
+
   virtual_page_ = user_process_->getRandomVPN();
 
   //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
