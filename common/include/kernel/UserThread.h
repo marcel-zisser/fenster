@@ -22,6 +22,8 @@ public:
     UserThread* getJoiner() { return joiner_; }
 
     size_t getVirtualPage() const;
+    void initStackMemory();
+    void setThreadRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 
     void requestCancellation();
 

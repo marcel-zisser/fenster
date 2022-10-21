@@ -377,31 +377,36 @@ int Syscall::execv(const char* path, char *const argv[]){
     debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    //TODO: check if call is even valid before deleting anything
     //TODO: kill remaining threads and clean up
+
+
+    //Get old Resources which need to be cleared later
+    Loader* old_loader = current_process->getLoader();
+    size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
+    int32 old_fd = current_process->getFd();
 
 
     current_process->setFilename(path);
     current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
 
-    Loader* old_loader = current_process->getLoader();
+
     current_process->setLoader(new Loader(current_process->getFd()));
     current_process->getLoader()->loadExecutableAndInitProcess();
 
     currentThread->loader_ = current_process->getLoader();
-    size_t page_for_stack = PageManager::instance()->allocPPN();
-    bool vpn_mapped = currentThread->loader_->arch_memory_.mapPage(((UserThread*)currentThread)->getVirtualPage(), page_for_stack, 1);
-    assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-    ArchThreads::createUserRegisters(currentThread->user_registers_, currentThread->loader_->getEntryFunction(),
-                                   (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - ((UserThread*)currentThread)->getVirtualPage() - 1)),
-                                   currentThread->getKernelStackStartPointer());
 
+    ((UserThread*)currentThread)->initStackMemory();
 
-    ArchThreads::setAddressSpace(((UserThread*)currentThread), currentThread->loader_->arch_memory_);
+    //Clear Resources which are not needed anymore
+    if (old_fd > 0)
+      VfsSyscall::close(old_fd);
 
+    old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
 
     //currentThread->switch_to_userspace_ = 1;
     //TODO: figure out if we should close old FD
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
-    return -1;
+    return 0;
 }

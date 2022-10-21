@@ -19,36 +19,13 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
     loader_ = user_process_->getLoader();
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    size_t page_for_stack = PageManager::instance()->allocPPN();
+    this->initStackMemory();
 
-    // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
-    user_process_->getVirtualPageLock().acquire();
-    virtual_page_ = user_process_->getRandomVPN();
-
-    //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
-    bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page_, page_for_stack, 1);
-    user_process_->getVirtualPageLock().release();
-    assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-
-    if (pthread_wrapper == 0){
-        pthread_wrapper = loader_->getEntryFunction();
-    }
-
-    ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
-                                     (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page_ - 1)),
-                                     getKernelStackStartPointer());
-
-
-    ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
-
-    if (start_routine){
-      ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
-      ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
-    }
+    this->setThreadRegisters(start_routine, arg, pthread_wrapper);
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
+
     debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
     switch_to_userspace_ = 1;
@@ -179,4 +156,43 @@ void UserThread::exit(size_t* retval) {
 
 size_t UserThread::getVirtualPage() const {
   return virtual_page_;
+}
+
+void UserThread::initStackMemory(){
+
+  size_t page_for_stack = PageManager::instance()->allocPPN();
+
+  // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
+  user_process_->getVirtualPageLock().acquire();
+  virtual_page_ = user_process_->getRandomVPN();
+
+  //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page_, page_for_stack, 1);
+
+  assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
+
+
+  ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
+                                   (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page_ - 1)),
+                                   getKernelStackStartPointer());
+
+
+  ArchThreads::setAddressSpace(this, loader_->arch_memory_);
+
+  user_process_->getVirtualPageLock().release();
+}
+
+void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthread_wrapper) {
+
+  //TODO: Check Arguments
+
+  if (pthread_wrapper != 0){
+    ArchThreads::atomic_set(user_registers_->rip, (pointer)pthread_wrapper);
+  }
+
+  if (start_routine){
+    ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
+    ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
+  }
+
 }
