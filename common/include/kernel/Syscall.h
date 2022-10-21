@@ -30,6 +30,7 @@ class Syscall
   static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
   static void pthread_exit(size_t retval);
   static size_t pthread_join(size_t thread, void **value_ptr);
+  static size_t pthread_detach(size_t thread_id);
 
 };
 

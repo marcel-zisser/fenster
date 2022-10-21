@@ -45,6 +45,12 @@ public:
     void setCancelType(CancelType cancelType);
     Mutex &getCancelTypeLock();
 
+    bool isDetached() const;
+
+    void setDetached(bool detached);
+
+    Mutex &getDetachedLock();
+
 private:
     UserProcess* user_process_;
     UserThread* joiner_;
@@ -59,5 +65,8 @@ private:
 
     CancelType cancel_type_;
     Mutex cancel_type_lock_;
+
+    bool detached_;
+    Mutex detached_lock_;
 };
 

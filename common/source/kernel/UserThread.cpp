@@ -12,7 +12,8 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
             Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
             joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
-            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_")
+            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
+            detached_(false), detached_lock_("UserThread::detached_")
 {
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -175,13 +176,19 @@ void UserThread::exit(size_t retval) {
   auto thread_info = user_process_->getThreadMap().at(getTID());
   thread_info->thread_ = nullptr;
 
-  thread_info->retval_lock_.acquire();
-  thread_info->retval_ = retval;
-  debug(USERTHREAD, "Thread %zu wrote into map %zu\n" , getTID(), thread_info->retval_);
+  if (this->detached_)
+  {
+      user_process_->deleteFromMap(this->getTID());
+  } else
+  {
+      thread_info->retval_lock_.acquire();
+      thread_info->retval_ = retval;
+      debug(USERTHREAD, "Thread %zu wrote into map %zu\n" , getTID(), thread_info->retval_);
 
-  thread_info->is_retval_ready_ = true;
-  thread_info->retval_ready_.signal();
-  thread_info->retval_lock_.release();
+      thread_info->is_retval_ready_ = true;
+      thread_info->retval_ready_.signal();
+      thread_info->retval_lock_.release();
+  }
 
   user_process_->getThreadMapLock().release();
 
@@ -190,4 +197,16 @@ void UserThread::exit(size_t retval) {
 
 UserThread *UserThread::getJoiner() {
     return joiner_;
+}
+
+bool UserThread::isDetached() const {
+    return detached_;
+}
+
+void UserThread::setDetached(bool detached) {
+    detached_ = detached;
+}
+
+Mutex &UserThread::getDetachedLock() {
+    return detached_lock_;
 }
