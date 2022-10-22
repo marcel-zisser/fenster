@@ -78,6 +78,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pthread_join:
       return_value = pthread_join((size_t) arg1, (void**) arg2);
       break;
+    case sc_pthread_detach:
+      return_value = pthread_detach((size_t) arg1);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -96,7 +99,20 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
 void Syscall::exit(size_t exit_code)
 {
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd\n", exit_code);
-  currentThread->kill();
+
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+  ustl::map<size_t, UserThread::Info*>::iterator iterator;
+
+  current_process->getThreadMapLock().acquire();
+  for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
+  {
+      if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
+      {
+          iterator->second->thread_->kill();
+      }
+  }
+  current_process->getThreadMapLock().release();
+  pthread_exit(currentThread->getTID());
 }
 
 size_t Syscall::write(size_t fd, pointer buffer, size_t size)
@@ -269,7 +285,10 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
         ScopeLock lock(currentUserThread->getCancelStateLock());
-        *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+        if (oldstate && (pointer)oldstate <= USER_BREAK)
+        {
+            *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+        }
         currentUserThread->setCancelState(CancelState(state));
         return 0;
     }
@@ -287,17 +306,15 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
     debug(PTHREAD, "Setting cancel type to %ld\n", type);
 
-    if((pointer)oldtype > USER_BREAK)
-    {
-        return -1;
-    }
-
     auto currentUserThread = ((UserThread*)currentThread);
 
     if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
     {
         ScopeLock lock(currentUserThread->getCancelTypeLock());
-        *oldtype = static_cast<size_t>(currentUserThread->getCancelState());
+        if (oldtype && (pointer)oldtype <= USER_BREAK)
+        {
+            *oldtype = static_cast<size_t>(currentUserThread->getCancelType());
+        }
         currentUserThread->setCancelType(CancelType(type));
         return 0;
     }
@@ -350,6 +367,14 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
         goto error_exit;
     }
     // TODO: check if joinee_thread is joinable
+    joinee_thread->getDetachedLock().acquire();
+    if(joinee_thread->isDetached())
+    {
+        debug(SYSCALL, "Trying to join a detached thread\n");
+        joinee_thread->getDetachedLock().release();
+        goto error_exit;
+    }
+    joinee_thread->getDetachedLock().release();
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
     joinee_thread_info->joiner_ =(UserThread*)currentThread;
@@ -371,4 +396,27 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 error_exit:
     current_process->getThreadMapLock().release();
     return return_value;
+}
+
+size_t Syscall::pthread_detach(size_t thread_id) {
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+    current_process->getThreadMapLock().acquire();
+    auto detach_thread = current_process->getUserThreadInfo(thread_id)->thread_;
+    current_process->getThreadMapLock().release();
+
+    detach_thread->getDetachedLock().acquire();
+    if (detach_thread->isDetached())
+    {
+        debug(SYSCALL, "Error! Thread has already been detached!");
+        goto error_exit;
+    }
+
+    detach_thread->setDetached(true);
+    detach_thread->getDetachedLock().release();
+    return 0;
+
+    error_exit:
+        detach_thread->getDetachedLock().release();
+        return -1;
 }
