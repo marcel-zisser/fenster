@@ -106,7 +106,7 @@ void Syscall::exit(size_t exit_code)
   current_process->getThreadMapLock().acquire();
   for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
   {
-      if(iterator->second->thread_ != currentThread)
+      if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
       {
           iterator->second->thread_->kill();
       }

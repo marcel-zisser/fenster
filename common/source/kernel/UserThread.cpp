@@ -125,6 +125,7 @@ bool UserThread::isCancelQueued() const {
  * @return Current cancel state
  */
 CancelState UserThread::getCancelState() const {
+    assert(this->cancel_state_lock_.isHeldBy(currentThread) || "Accessing cancel state without locking it first!");
     return cancel_state_;
 }
 
@@ -133,6 +134,7 @@ CancelState UserThread::getCancelState() const {
  * @param cancelState New cancel state
  */
 void UserThread::setCancelState(CancelState cancelState) {
+    assert(this->cancel_state_lock_.isHeldBy(currentThread) || "Accessing cancel state without locking it first!");
     cancel_state_ = cancelState;
 }
 
@@ -141,6 +143,7 @@ void UserThread::setCancelState(CancelState cancelState) {
  * @return Current cancel type
  */
 CancelType UserThread::getCancelType() const {
+    assert(this->cancel_type_lock_.isHeldBy(currentThread) || "Accessing cancel type without locking it first!");
     return cancel_type_;
 }
 
@@ -149,6 +152,7 @@ CancelType UserThread::getCancelType() const {
  * @param cancelType New cancel type
  */
 void UserThread::setCancelType(CancelType cancelType) {
+    assert(this->cancel_type_lock_.isHeldBy(currentThread) || "Accessing cancel type without locking it first!");
     cancel_type_ = cancelType;
 }
 
