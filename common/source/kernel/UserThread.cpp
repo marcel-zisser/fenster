@@ -9,12 +9,11 @@
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
                        void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
-            joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
+            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
             detached_(false), detached_lock_("UserThread::detached_")
-{Fixed wrong behaviour when NULL is passed as 2nd argument of cancel
+{
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
 
@@ -77,22 +76,6 @@ UserThread::~UserThread() {
 UserThread::Info::Info(UserThread *thread) :
     thread_(thread), joiner_(nullptr), retval_(0), retval_lock_("UserThread::Info::retval_"),
     retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
-
-bool UserThread::setJoiner(UserThread *joiner)
-{
-    assert(joiner && "You are trying to set joiner to nullptr");
-
-    joiner_lock_.acquire();
-    if (joiner_ != nullptr)
-    {
-        joiner_lock_.release();
-        return false;
-    }
-    joiner_ = joiner;
-    joiner_lock_.release();
-
-    return true;
-}
 
 void UserThread::Run()
 {
@@ -197,10 +180,6 @@ void UserThread::exit(size_t retval) {
   user_process_->getThreadMapLock().release();
 
   kill();
-}
-
-UserThread *UserThread::getJoiner() {
-    return joiner_;
 }
 
 bool UserThread::isDetached() const {
