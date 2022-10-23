@@ -8,6 +8,10 @@
 #include "ProcessRegistry.h"
 #include "File.h"
 #include "UserThread.h"
+#include "Loader.h"
+#include "ArchThreads.h"
+#include "PageManager.h"
+
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -81,6 +85,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pthread_detach:
       return_value = pthread_detach((size_t) arg1);
       break;
+    case sc_execv:
+      return_value = execv((const char*)arg1, (char* const *)arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -108,7 +115,7 @@ void Syscall::exit(size_t exit_code)
   {
       if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
       {
-          iterator->second->thread_->kill();
+          iterator->second->thread_->preDestructor();
       }
   }
   current_process->getThreadMapLock().release();
@@ -273,7 +280,7 @@ size_t Syscall::pthread_cancel(size_t thread)
  */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
-    debug(PTHREAD, "Setting cancel state to %zu\n", state);
+    debug(PTHREAD, "Setting cancel state to %ld\n", state);
 
     if((pointer)oldstate > USER_BREAK)
     {
@@ -419,4 +426,42 @@ size_t Syscall::pthread_detach(size_t thread_id) {
     error_exit:
         detach_thread->getDetachedLock().release();
         return -1;
+}
+
+int Syscall::execv(const char* path, char *const argv[]){
+    debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
+
+    auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    //TODO: check if call is even valid before deleting anything
+    //TODO: kill remaining threads and clean up
+
+
+    //Get old Resources which need to be cleared later
+    Loader* old_loader = current_process->getLoader();
+    size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
+    int32 old_fd = current_process->getFd();
+
+
+    current_process->setFilename(path);
+    current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
+
+
+    current_process->setLoader(new Loader(current_process->getFd()));
+    current_process->getLoader()->loadExecutableAndInitProcess();
+
+    currentThread->loader_ = current_process->getLoader();
+
+    ((UserThread*)currentThread)->initStackMemory();
+
+    //Clear Resources which are not needed anymore
+    if (old_fd > 0)
+      VfsSyscall::close(old_fd);
+
+    old_loader->arch_memory_.unmapPage(old_page);
+    delete old_loader;
+
+    //currentThread->switch_to_userspace_ = 1;
+    //TODO: figure out if we should close old FD
+    debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+    return 0;
 }

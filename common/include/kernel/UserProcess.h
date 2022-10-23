@@ -45,7 +45,10 @@ class UserProcess
     Mutex &getThreadMapLock();
     Mutex &getVirtualPageLock();
 
-
+    void setFd(int32 fd);
+    void setLoader(Loader *loader);
+    void setFilename(const ustl::string &filename);
+    void setActiveThreads(size_t activeThreads);
 
 private:
     size_t pid_;

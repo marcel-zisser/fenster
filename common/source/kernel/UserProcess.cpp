@@ -14,7 +14,6 @@
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
-
     if (user_process->fd_ >= 0)
         user_process->loader_ = new Loader(user_process->fd_);
 
@@ -195,6 +194,24 @@ UserThread *UserProcess::getFirstUserThread() {
     thread_map_lock_.release();
 
     return first_thread;
+}
+
+void UserProcess::setFd(int32 fd) {
+  fd_ = fd;
+}
+
+void UserProcess::setLoader(Loader *loader) {
+  loader_ = loader;
+}
+
+void UserProcess::setFilename(const ustl::string &filename) {
+  filename_ = filename;
+}
+
+void UserProcess::setActiveThreads(size_t activeThreads) {
+  active_threads_lock_.acquire();
+  active_threads_ = activeThreads;
+  active_threads_lock_.release();
 }
 
 

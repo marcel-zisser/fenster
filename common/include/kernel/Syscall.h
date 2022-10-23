@@ -32,5 +32,7 @@ class Syscall
   static size_t pthread_join(size_t thread, void **value_ptr);
   static size_t pthread_detach(size_t thread_id);
 
+  static int execv(const char* path, char *const argv[]);
+
 };
 
