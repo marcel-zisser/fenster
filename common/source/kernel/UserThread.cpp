@@ -134,6 +134,12 @@ void UserThread::preDestructor(){
   user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
+
+  //TODO: Find a way to delete ThreadInfo (not only in join)
+  /*user_process_->getThreadMapLock().acquire();
+  user_process_->deleteFromMap(this->getTID());
+  user_process_->getThreadMapLock().release();*/
+
   user_process_->decreaseActiveThreads();
 
 
@@ -176,7 +182,10 @@ void UserThread::setDetached(bool detached) {
 }
 
 Mutex &UserThread::getDetachedLock() {
-    return detached_lock_;
+  return detached_lock_;
+
+}
+
 size_t UserThread::getVirtualPage() const {
   return virtual_page_;
 }

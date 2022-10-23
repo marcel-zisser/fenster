@@ -105,6 +105,7 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
 
 void Syscall::exit(size_t exit_code)
 {
+  //TODO: Find a way to lock thread creation here
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd\n", exit_code);
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
