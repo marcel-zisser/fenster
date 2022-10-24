@@ -16,6 +16,7 @@ public:
         UserThread* thread_;
         UserThread* joiner_;
 
+        size_t joiner_count;
         size_t retval_;
         bool is_retval_ready_;
         Mutex retval_lock_;

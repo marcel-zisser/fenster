@@ -47,7 +47,7 @@ UserThread::~UserThread() {
 }
 
 UserThread::Info::Info(UserThread *thread) :
-    thread_(thread), joiner_(nullptr), retval_(0), retval_lock_("UserThread::Info::retval_"),
+    thread_(thread), joiner_(nullptr), joiner_count(0), retval_(0), retval_lock_("UserThread::Info::retval_"),
     retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
 
 void UserThread::Run()

@@ -369,12 +369,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
         goto error_exit;
     }
 
-    if(joinee_thread_info->joiner_ != nullptr)
-    {
-        debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread\n");
-        goto error_exit;
-    }
-    // TODO: check if joinee_thread is joinable
+    // check if the thread is joinable
     joinee_thread->getDetachedLock().acquire();
     if(joinee_thread->isDetached())
     {
@@ -387,12 +382,20 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
     joinee_thread_info->joiner_ =(UserThread*)currentThread;
 
+    joinee_thread_info->joiner_count++;
     joinee_thread_info->retval_lock_.acquire();
     while(!joinee_thread_info->is_retval_ready_)
     {
       current_process->getThreadMapLock().release();
       joinee_thread_info->retval_ready_.wait();
       current_process->getThreadMapLock().acquire();
+    }
+
+    if(joinee_thread_info->joiner_ != (UserThread*)currentThread)
+    {
+      debug(SYSCALL, "There is already a thread that is attempting to join the joinee_thread\n");
+      joinee_thread_info->retval_lock_.release();
+      goto error_exit;
     }
 
     debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
@@ -402,6 +405,14 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     return_value = 0;
 
 error_exit:
+    joinee_thread_info->joiner_count--;
+
+    if(joinee_thread_info->joiner_count == 0)
+    {
+      debug(SYSCALL, "All threads wanting to join have exited\n");
+      current_process->deleteFromMap(thread);
+    }
+
     current_process->getThreadMapLock().release();
     return return_value;
 }
