@@ -1,7 +1,3 @@
-//
-// Created by ema265 on 10.10.22.
-//
-
 #include "stdio.h"
 #include "pthread.h"
 
