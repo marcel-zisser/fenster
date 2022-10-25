@@ -38,7 +38,9 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 UserThread::~UserThread() {
 
   debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. Number of active threads: %zu. No active threads: %d\n",
-        getTID(), user_process_->getThreadCounter(), user_process_->hasFinished());
+        getTID(), user_process_->getActiveThreads(), user_process_->hasFinished());
+
+  user_process_->decreaseActiveThreads();
 
   if (user_process_->hasFinished()) {
     delete user_process_;
@@ -136,14 +138,12 @@ void UserThread::preDestructor(){
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
 
-  user_process_->decreaseActiveThreads();
-
   this->kill();
 }
 
 void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
-  debug(SYSCALL, "Thread %zu is exiting", currentThread->getTID());
+  debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
   user_process_->getThreadMapLock().acquire();
 
@@ -159,7 +159,7 @@ void UserThread::exit(size_t retval) {
   }
   else if (user_process_->getUserThreadInfo(this->getTID())->joiner_count == 0)
   {
-    debug(USERTHREAD, "Store return value in the dead thread map");
+    debug(USERTHREAD, "Store return value in the dead thread map\n");
     user_process_->getDeadThreadMapLock().acquire();
     user_process_->getDeadThreadMap()[this->getTID()] = user_process_->getUserThreadInfo(this->getTID())->retval_;
     user_process_->getDeadThreadMapLock().release();

@@ -38,6 +38,7 @@ class UserProcess
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
+    size_t getActiveThreads();
     uint32 getRandomVPN();
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
