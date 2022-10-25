@@ -20,7 +20,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
     if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
-        delete user_process;
+        delete user_process; // TODO: should be deleted during cleanup thread
         return nullptr;
     }
 
