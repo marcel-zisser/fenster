@@ -35,14 +35,18 @@ class UserProcess
     size_t generateNextTid();
     UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
     bool hasFinished();
+    bool isInDeadThreadMap(const size_t thread_id);
     ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    ustl::map<size_t, size_t> &getDeadThreadMap();
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
     void deleteFromMap(size_t tid);
+    void deleteDeadThreadFromMap(size_t tid);
     uint32 getRandomVPN();
 
     Mutex &getThreadMapLock();
+    Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
 
     void setFd(int32 fd);
@@ -58,9 +62,11 @@ private:
     ustl::string filename_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
+    ustl::map<size_t, size_t> dead_thread_map_;
     size_t thread_counter_;
     size_t active_threads_ = 0;
     Mutex thread_map_lock_;
+    Mutex dead_thread_map_lock_;
     Mutex thread_counter_lock_;
     Mutex active_threads_lock_;
     Mutex virtual_page_lock_;

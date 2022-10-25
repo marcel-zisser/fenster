@@ -135,11 +135,6 @@ void UserThread::preDestructor(){
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
 
-  //TODO: Find a way to delete ThreadInfo (not only in join)
-  /*user_process_->getThreadMapLock().acquire();
-  user_process_->deleteFromMap(this->getTID());
-  user_process_->getThreadMapLock().release();*/
-
   user_process_->decreaseActiveThreads();
 
 
@@ -148,6 +143,7 @@ void UserThread::preDestructor(){
 
 void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
+  debug(SYSCALL, "Thread %zu is exiting", currentThread->getTID());
 
   user_process_->getThreadMapLock().acquire();
 
@@ -156,15 +152,28 @@ void UserThread::exit(size_t retval) {
 
   if (this->detached_)
   {
-      user_process_->deleteFromMap(this->getTID());
-  } else
+      debug(USERTHREAD, "Broadcast to wake up the waiting threads");
+      thread_info->retval_lock_.acquire();
+      thread_info->retval_ready_.broadcast();
+      thread_info->retval_lock_.release();
+  }
+  else if (user_process_->getUserThreadInfo(this->getTID())->joiner_count == 0)
+  {
+    debug(USERTHREAD, "Store return value in the dead thread map");
+    user_process_->getDeadThreadMapLock().acquire();
+    user_process_->getDeadThreadMap()[this->getTID()] = user_process_->getUserThreadInfo(this->getTID())->retval_;
+    user_process_->getDeadThreadMapLock().release();
+
+    user_process_->deleteFromMap(this->getTID());
+  }
+  else
   {
       thread_info->retval_lock_.acquire();
       thread_info->retval_ = retval;
-      debug(USERTHREAD, "Thread %zu wrote into map %zu\n" , getTID(), thread_info->retval_);
+      debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
 
       thread_info->is_retval_ready_ = true;
-      thread_info->retval_ready_.signal();
+      thread_info->retval_ready_.broadcast();
       thread_info->retval_lock_.release();
   }
 

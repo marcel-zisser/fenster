@@ -30,9 +30,12 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename), thread_counter_(0),
-        thread_map_lock_("UserProcess::thread_map_"), thread_counter_lock_("UserProcess::thread_counter_"),
-        active_threads_lock_("UserProcess::active_threads_"), virtual_page_lock_("UserThread::virtual_page_") {}
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename),
+        thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        thread_counter_lock_("UserProcess::thread_counter_"),
+        active_threads_lock_("UserProcess::active_threads_"),
+        virtual_page_lock_("UserThread::virtual_page_") {}
 
 UserProcess::~UserProcess()
 {
@@ -74,6 +77,10 @@ FileSystemInfo *UserProcess::getFsInfo() const {
 
 ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
   return thread_map_;
+}
+
+ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
+  return dead_thread_map_;
 }
 
 size_t UserProcess::generateNextTid()
@@ -125,6 +132,14 @@ bool UserProcess::hasFinished() {
   return retval;
 }
 
+bool UserProcess::isInDeadThreadMap(const size_t thread_id) {
+  assert(dead_thread_map_lock_.isHeldBy(currentThread));
+
+  if (dead_thread_map_.count(thread_id))
+    return true;
+  return false;
+}
+
 UserThread::Info* UserProcess::getUserThreadInfo(const size_t thread_id)
 {
     assert(thread_map_lock_.isHeldBy(currentThread));
@@ -152,6 +167,10 @@ Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;
 }
 
+Mutex &UserProcess::getDeadThreadMapLock() {
+  return dead_thread_map_lock_;
+}
+
 Mutex &UserProcess::getVirtualPageLock() {
   return virtual_page_lock_;
 }
@@ -162,7 +181,7 @@ void UserProcess::decreaseActiveThreads(){
   active_threads_lock_.release();
 }
 
-void UserProcess::increaseActiveThreads(){
+void UserProcess::increaseActiveThreads() {
   active_threads_lock_.acquire();
   active_threads_++;
   active_threads_lock_.release();
@@ -170,6 +189,10 @@ void UserProcess::increaseActiveThreads(){
 
 void UserProcess::deleteFromMap(size_t tid){
   delete thread_map_[tid];
+}
+
+void UserProcess::deleteDeadThreadFromMap(size_t tid) {
+   dead_thread_map_.erase(tid);
 }
 
 uint32 UserProcess::getRandomVPN()
