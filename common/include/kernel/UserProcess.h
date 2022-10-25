@@ -25,34 +25,39 @@ class UserProcess
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
+    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
+
+    // Getters
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadCounter() const;
-    void decreaseActiveThreads();
-    void increaseActiveThreads();
-    size_t generateNextTid();
-    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
-    bool hasFinished();
-    bool isInDeadThreadMap(const size_t thread_id);
     ustl::map<size_t, UserThread::Info*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
-    void deleteFromMap(size_t tid);
-    void deleteDeadThreadFromMap(size_t tid);
     uint32 getRandomVPN();
-
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
 
+    // Setters
     void setFd(int32 fd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
     void setActiveThreads(size_t activeThreads);
+
+    void decreaseActiveThreads();
+    void increaseActiveThreads();
+    void deleteFromMap(size_t tid);
+    void deleteDeadThreadFromMap(size_t tid);
+
+    size_t generateNextTid();
+
+    bool hasFinished();
+    bool isInDeadThreadMap(const size_t thread_id);
 
 private:
     size_t pid_;
