@@ -29,7 +29,7 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
 
-    this->user_process_->increaseActiveThreads();
+    user_process_->increaseActiveThreads();
     debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
 
     switch_to_userspace_ = 1;
@@ -37,11 +37,12 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
 UserThread::~UserThread() {
 
-  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. No active threads: %d\n", this->getTID(),
-        this->user_process_->hasFinished());
+  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. Number of active threads: %zu. No active threads: %d\n",
+        getTID(), user_process_->getThreadCounter(), user_process_->hasFinished());
 
   if (user_process_->hasFinished()) {
     delete user_process_;
+    user_process_= nullptr;
   }
   // Some Contents moved to Pre-Destructor
 }
@@ -135,13 +136,7 @@ void UserThread::preDestructor(){
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
 
-  //TODO: Find a way to delete ThreadInfo (not only in join)
-  /*user_process_->getThreadMapLock().acquire();
-  user_process_->deleteFromMap(this->getTID());
-  user_process_->getThreadMapLock().release();*/
-
   user_process_->decreaseActiveThreads();
-
 
   this->kill();
 }

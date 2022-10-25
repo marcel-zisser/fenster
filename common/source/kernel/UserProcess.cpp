@@ -41,12 +41,14 @@ UserProcess::~UserProcess()
 
   delete loader_;
   loader_ = nullptr;
+  debug(USERPROCESS, "Deleted loader\n");
 
   if (fd_ > 0)
     VfsSyscall::close(fd_);
 
   delete fs_info_;
-    fs_info_ = nullptr;
+  fs_info_ = nullptr;
+  debug(USERPROCESS, "Deleted file system info\n");
 
   // TODO: Remove deleted process from the process registry map
   ProcessRegistry::instance()->processExit();
