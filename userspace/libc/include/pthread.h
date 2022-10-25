@@ -2,6 +2,9 @@
 
 #include "types.h"
 
+#define PTHREAT_FUNCTION_CAST(x) ((void * (*)(void *))(x))
+#define PTHREAD_PARAMETER_CAST(x) ((void*)(x))
+
 #ifdef __cplusplus
 extern "C" {
 #endif
