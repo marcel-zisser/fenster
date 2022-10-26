@@ -4,8 +4,8 @@
 #include "stdio.h"
 #include "pthread.h"
 
-#define THREADCOUNT 300
-#define ROUNDS 100
+#define THREADCOUNT 100
+#define ROUNDS 1
 
 int wait = 1;
 
@@ -15,6 +15,8 @@ void basicIPTest(){
 
 size_t basicRetvalTest(){
   size_t retval = 50;
+  pthread_t test;
+  pthread_create(&test, 0, (void*(*)(void*))&basicIPTest, 0);
   return retval;
 }
 
@@ -37,7 +39,7 @@ int main(){
       printf("Returned Thread ID %d\n", (int)threads[i]);
     }
   }
-
+  getchar();
 
   return 0;
 }
