@@ -1,4 +1,5 @@
 #include "pthread.h"
+#include "stdio.h"
 
 void* thread(void* value) {
     static long count = 200;
@@ -17,4 +18,5 @@ int main(void)
 {
     pthread_t thread_id;
     pthread_create(&thread_id, 0, &thread, 0);
+    getchar();
 }

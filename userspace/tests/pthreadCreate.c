@@ -4,18 +4,40 @@
 #include "stdio.h"
 #include "pthread.h"
 
-size_t basicIPTest(){
+#define THREADCOUNT 300
+#define ROUNDS 100
+
+int wait = 1;
+
+void basicIPTest(){
   printf("Instruction-Pointer set correctly\n");
+}
+
+size_t basicRetvalTest(){
   size_t retval = 50;
   return retval;
 }
 
+void busyWaitOnThreads(){
+  while(wait){
+
+  }
+  printf("Returning\n");
+}
+
 int main(){
-  pthread_t thread;
+  pthread_t threads[THREADCOUNT];
 
-  pthread_create(&thread, 0, (void*(*)(void*))&basicIPTest, 0);
+  for (int rounds = 0; rounds < ROUNDS; rounds++ ){
+    for (int i = 0; i < THREADCOUNT; i++){
+      pthread_create(&threads[i], 0, (void*(*)(void*))&basicRetvalTest, 0);
+    }
 
-  printf("Returned Thread ID %ld\n", thread);
+    for (int i = 0; i < THREADCOUNT; i++){
+      printf("Returned Thread ID %d\n", (int)threads[i]);
+    }
+  }
+
 
   return 0;
 }

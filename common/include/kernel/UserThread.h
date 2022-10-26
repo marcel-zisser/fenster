@@ -2,6 +2,7 @@
 
 #include "Thread.h"
 #include "Mutex.h"
+#include "Condition.h"
 
 class UserProcess;
 
@@ -11,17 +12,33 @@ enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 class UserThread : public Thread {
 
 public:
+    typedef struct Info {
+        UserThread* thread_;
+        UserThread* joiner_;
+
+        size_t joiner_count;
+        size_t retval_;
+        bool is_retval_ready_;
+        Mutex retval_lock_;
+        Condition retval_ready_;
+
+        Info(UserThread* thread);
+    } Info;
+
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
                void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, uint32 terminal_number = 0);
 
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
+    void preDestructor();
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
     void exit(size_t retval);
-    bool setJoiner(UserThread* joiner);
-    UserThread* getJoiner();
+
+    size_t getVirtualPage() const;
+    void initStackMemory();
+    void setThreadRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 
     void requestCancellation();
 
@@ -35,11 +52,16 @@ public:
     void setCancelType(CancelType cancelType);
     Mutex &getCancelTypeLock();
 
+    bool isDetached() const;
+
+    void setDetached(bool detached);
+
+    Mutex &getDetachedLock();
+
 private:
     UserProcess* user_process_;
 
-    UserThread* joiner_;
-    Mutex joiner_lock_;
+    size_t virtual_page_;
 
     bool cancel_queued_;
 
@@ -49,15 +71,7 @@ private:
     CancelType cancel_type_;
     Mutex cancel_type_lock_;
 
-public:
-    typedef struct Info {
-        UserThread* thread_;
-        Mutex thread_pointer_lock_;
-
-        size_t retval_;
-        Mutex retval_lock_;
-
-        Info(UserThread* thread);
-    } Info;
+    bool detached_;
+    Mutex detached_lock_;
 };
 

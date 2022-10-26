@@ -14,43 +14,46 @@
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
+    if (user_process->fd_ >= 0)
+        user_process->loader_ = new Loader(user_process->fd_);
 
-    user_process->loader_ = Loader::createLoader(user_process->fd_);
-    if (!user_process->loader_)
+    if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
-        delete user_process;
+        delete user_process; // TODO: should be deleted during cleanup thread
         return nullptr;
     }
 
-    user_process->createNewUserThread(nullptr, nullptr, nullptr);
+    user_process->createNewUserThread(0, 0, 0);
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
     return user_process;
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename),
-        thread_map_lock_("UserProcess::thread_map_"),
-        thread_counter_(0), thread_counter_lock_("UserProcess::thread_counter_") {}
+        thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        thread_counter_lock_("UserProcess::thread_counter_"),
+        active_threads_lock_("UserProcess::active_threads_"),
+        virtual_page_lock_("UserThread::virtual_page_") {}
 
 UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
-    auto *child_process = new UserProcess(parent_process);
+  auto *child_process = new UserProcess(parent_process);
 
-    auto *calling_thread = new UserThread(*(UserThread*)currentThread, child_process);
-    child_process->thread_map_lock_.acquire();
-    child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
-    child_process->thread_map_lock_.release();
+  auto *calling_thread = new UserThread(*(UserThread*)currentThread, child_process);
+  child_process->thread_map_lock_.acquire();
+  child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
+  child_process->thread_map_lock_.release();
 
-    debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), calling_thread->getTID());
-    ProcessRegistry::instance()->processStart();
-    return child_process;
+  debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), calling_thread->getTID());
+  ProcessRegistry::instance()->processStart();
+  return child_process;
 }
-
 UserProcess::UserProcess(UserProcess &parent_process) :
-    pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
-    fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
-    thread_map_lock_("ChildUserProcess::thread_map_"),
-    thread_counter_(0), thread_counter_lock_("ChildUserProcess::thread_counter_"){}
+        pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
+        fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
+        thread_map_lock_("ChildUserProcess::thread_map_"),
+        thread_counter_(0), thread_counter_lock_("ChildUserProcess::thread_counter_"){}
 
 UserProcess::~UserProcess()
 {
@@ -59,12 +62,14 @@ UserProcess::~UserProcess()
 
   delete loader_;
   loader_ = nullptr;
+  debug(USERPROCESS, "Deleted loader\n");
 
   if (fd_ > 0)
     VfsSyscall::close(fd_);
 
   delete fs_info_;
-    fs_info_ = nullptr;
+  fs_info_ = nullptr;
+  debug(USERPROCESS, "Deleted file system info\n");
 
   // TODO: Remove deleted process from the process registry map
   ProcessRegistry::instance()->processExit();
@@ -75,6 +80,7 @@ size_t UserProcess::getPid() const {
 }
 
 size_t UserProcess::getThreadCounter() const {
+
   return thread_counter_;
 }
 
@@ -94,19 +100,23 @@ ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
   return thread_map_;
 }
 
+ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
+  return dead_thread_map_;
+}
+
 size_t UserProcess::generateNextTid()
 {
   size_t new_threadID;
-  size_t temp_counter;
 
   thread_map_lock_.acquire();
   thread_counter_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  for (temp_counter = 0; thread_map_.count(pid_ + thread_counter_ + temp_counter) != 0; temp_counter++){}
+  while (thread_map_.count(pid_ + thread_counter_) != 0){
+    thread_counter_++;
+  }
 
   thread_map_lock_.release();
-  new_threadID = pid_ + thread_counter_ + temp_counter;
-  thread_counter_++;
+  new_threadID = pid_ + thread_counter_;
   thread_counter_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
@@ -123,37 +133,54 @@ UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, voi
   thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld\n", getPid(), new_thread->getTID());
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads_);
 
   return new_thread;
 }
 
 bool UserProcess::hasFinished() {
   bool retval;
-  thread_counter_lock_.acquire();
-  if (thread_counter_ == 0){
+
+  active_threads_lock_.acquire();
+
+  if (active_threads_ == 0){
     retval = true;
   } else {
     retval = false;
   }
-  thread_counter_lock_.release();
+
+  active_threads_lock_.release();
   return retval;
 }
 
-UserThread* UserProcess::returnUserThreadIfInMap(const size_t thread_id)
+bool UserProcess::isInDeadThreadMap(const size_t thread_id) {
+  assert(dead_thread_map_lock_.isHeldBy(currentThread));
+
+  if (dead_thread_map_.count(thread_id))
+    return true;
+  return false;
+}
+
+UserThread::Info* UserProcess::getUserThreadInfo(const size_t thread_id)
 {
-    thread_map_lock_.acquire();
+    assert(thread_map_lock_.isHeldBy(currentThread));
+
     UserThread::Info *thread_info = nullptr;
     if (thread_map_.count(thread_id))
         thread_info = thread_map_.at(thread_id);
-    thread_map_lock_.release();
 
-    if(!thread_info) {
-        return nullptr;
-    }
+    return thread_info;
+}
 
-    ScopeLock thread_pointer_lock(thread_info->thread_pointer_lock_);
-    return thread_info->thread_;
+UserThread* UserProcess::getUserThread(const size_t thread_id)
+{
+  auto thread_info = getUserThreadInfo(thread_id);
+  return thread_info ? thread_info->thread_ : nullptr;
+}
+
+void* UserProcess::getUserReturn(__attribute__((unused)) const size_t thread_id)
+{
+  return 0;
 }
 
 
@@ -161,10 +188,47 @@ Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;
 }
 
-void UserProcess::decreaseThreadCounter(){
-  thread_counter_lock_.acquire();
-  thread_counter_--;
-  thread_counter_lock_.release();
+Mutex &UserProcess::getDeadThreadMapLock() {
+  return dead_thread_map_lock_;
+}
+
+Mutex &UserProcess::getVirtualPageLock() {
+  return virtual_page_lock_;
+}
+
+void UserProcess::decreaseActiveThreads(){
+  active_threads_lock_.acquire();
+  active_threads_--;
+  active_threads_lock_.release();
+}
+
+void UserProcess::increaseActiveThreads() {
+  active_threads_lock_.acquire();
+  active_threads_++;
+  active_threads_lock_.release();
+}
+
+void UserProcess::deleteFromMap(size_t tid){
+  delete thread_map_[tid];
+}
+
+void UserProcess::deleteDeadThreadFromMap(size_t tid) {
+   dead_thread_map_.erase(tid);
+}
+
+uint32 UserProcess::getRandomVPN()
+{
+  static uint32 prime = 5000011;
+  static uint32 rand = 31337;
+  static uint32 expos = 1;
+
+  do{
+    expos = expos * prime;
+    rand = rand + expos;
+    rand = rand % (USER_BREAK / PAGE_SIZE -1);
+
+  } while(loader_->arch_memory_.isPageMapped(rand));
+  return rand;
 }
 
 UserThread *UserProcess::getFirstUserThread() {
@@ -176,10 +240,28 @@ UserThread *UserProcess::getFirstUserThread() {
     return first_thread;
 }
 
+void UserProcess::setFd(int32 fd) {
+  fd_ = fd;
+}
 
+void UserProcess::setLoader(Loader *loader) {
+  loader_ = loader;
+}
 
+void UserProcess::setFilename(const ustl::string &filename) {
+  filename_ = filename;
+}
 
+void UserProcess::setActiveThreads(size_t activeThreads) {
+  active_threads_lock_.acquire();
+  active_threads_ = activeThreads;
+  active_threads_lock_.release();
+}
 
+size_t UserProcess::getActiveThreads() {
+  ScopeLock lock(active_threads_lock_);
+  return active_threads_;
+}
 
 
 
