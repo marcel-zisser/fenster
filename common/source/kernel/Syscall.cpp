@@ -475,8 +475,11 @@ int Syscall::execv(const char* path, char *const argv[]){
     current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
 
 
-    current_process->setLoader(new Loader(current_process->getFd()));
-    current_process->getLoader()->loadExecutableAndInitProcess();
+    current_process->setLoader( Loader::createLoader(current_process->getFd()));
+
+    if (!current_process->getLoader()) {
+      assert(false && "something wrong with loader"); // TODO: handle correctly
+    }
 
     currentThread->loader_ = current_process->getLoader();
 

@@ -36,10 +36,11 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 }
 
 UserThread::UserThread(UserThread &user_thread, UserProcess *user_process) :
-            Thread(user_thread, user_process),
-            joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
-            cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
-            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_") {
+            Thread(user_thread, user_process), virtual_page_(user_thread.virtual_page_),
+            cancel_queued_(false), cancel_state_(CancelState::CANCEL_ENABLE),
+            cancel_state_lock_("UserThread::cancel_state_"), cancel_type_(CancelType::CANCEL_DEFERRED),
+            cancel_type_lock_("UserThread::cancel_type_"), detached_(false),
+            detached_lock_("UserThread::detached_") {
 
     //loader_ = user_process->getLoader();
     user_process_ = user_process;
@@ -241,11 +242,12 @@ void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthrea
 
   //TODO: Check Arguments
 
-  if (pthread_wrapper != 0){
-    ArchThreads::atomic_set(user_registers_->rip, (pointer)pthread_wrapper);
+  if (pthread_wrapper != 0) {
+    ArchThreads::atomic_set(user_registers_->rip, (pointer) pthread_wrapper);
   }
 
-  if (start_routine){
-    ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
-    ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
+  if (start_routine) {
+    ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
+    ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
   }
+}

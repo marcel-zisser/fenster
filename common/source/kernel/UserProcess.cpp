@@ -14,10 +14,10 @@
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
-    if (user_process->fd_ >= 0)
-        user_process->loader_ = new Loader(user_process->fd_);
 
-    if (!user_process->loader_ || !user_process->loader_->loadExecutableAndInitProcess())
+    user_process->loader_ = Loader::createLoader(user_process->fd_);
+
+    if (!user_process->loader_)
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
         delete user_process; // TODO: should be deleted during cleanup thread
@@ -52,8 +52,11 @@ UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
-        thread_map_lock_("ChildUserProcess::thread_map_"),
-        thread_counter_(0), thread_counter_lock_("ChildUserProcess::thread_counter_"){}
+        thread_counter_(0), thread_map_lock_("ChildUserProcess::thread_map_"),
+        dead_thread_map_lock_("ChildUserProcess::dead_thread_map_lock"),
+        thread_counter_lock_("ChildUserProcess::thread_counter_"),
+        active_threads_lock_("ChildUserProcess::active_threads_lock"),
+        virtual_page_lock_("ChildUserProcess::virtual_page_lock_"){}
 
 UserProcess::~UserProcess()
 {
