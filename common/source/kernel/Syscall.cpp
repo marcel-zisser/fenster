@@ -131,7 +131,7 @@ void Syscall::exit(size_t exit_code)
     }
   }
   current_process->getThreadMapLock().release();
-  pthread_exit(currentThread->getTID());
+  pthread_exit(exit_code);
 }
 
 size_t Syscall::write(size_t fd, pointer buffer, size_t size)
@@ -442,13 +442,14 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
 error_exit:
     joinee_thread_info->joiner_count--;
-
-    if(joinee_thread_info->joiner_count == 0)
+    joinee_thread->getDetachedLock().acquire();
+    if(joinee_thread_info->joiner_count == 0 && !joinee_thread->isDetached())
     {
+        joinee_thread->getDetachedLock().release();
       debug(SYSCALL, "All threads wanting to join have exited\n");
       current_process->deleteFromMap(thread);
     }
-
+    joinee_thread->getDetachedLock().release();
     current_process->getThreadMapLock().release();
     return return_value;
 }
