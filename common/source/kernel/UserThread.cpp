@@ -132,13 +132,13 @@ Mutex &UserThread::getCancelTypeLock() {
 }
 
 void UserThread::preDestructor(){
-  debug(USERTHREAD, "UserThread::Pre-Destructor\n");
-
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
   user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
 
   this->kill();
+
 }
 
 void UserThread::exit(size_t retval) {
@@ -159,7 +159,7 @@ void UserThread::exit(size_t retval) {
   }
   else if (user_process_->getUserThreadInfo(this->getTID())->joiner_count == 0)
   {
-    debug(USERTHREAD, "Store return value in the dead thread map\n");
+    debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
     user_process_->getDeadThreadMapLock().acquire();
     user_process_->getDeadThreadMap()[this->getTID()] = user_process_->getUserThreadInfo(this->getTID())->retval_;
     user_process_->getDeadThreadMapLock().release();

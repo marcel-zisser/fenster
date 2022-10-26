@@ -106,18 +106,29 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
 void Syscall::exit(size_t exit_code)
 {
   //TODO: Find a way to lock thread creation here
-  debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd\n", exit_code);
+  debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  ustl::map<size_t, UserThread::Info*>::iterator iterator;
+  //ustl::map<size_t, UserThread::Info*>::iterator iterator;
 
   current_process->getThreadMapLock().acquire();
-  for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
+  /*for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
   {
       if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
       {
+          assert((currentThread != nullptr) && "Current Thread should never be null");
+          debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", iterator->second->thread_->getTID(), currentThread->getTID());
           iterator->second->thread_->preDestructor();
       }
+  }*/
+  debug(SYSCALL, "SIZE OF MAP %lu\n",current_process->getThreadMap().size());
+  for (auto thread_info : current_process->getThreadMap()){
+    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
+      assert((currentThread != nullptr) && "Current Thread should never be null");
+      //debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", thread_info.second->thread_->getTID(), currentThread->getTID());
+      debug(SYSCALL, "IN LOOP\n");
+      thread_info.second->thread_->preDestructor();
+    }
   }
   current_process->getThreadMapLock().release();
   pthread_exit(currentThread->getTID());

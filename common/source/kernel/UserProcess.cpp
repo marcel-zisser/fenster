@@ -97,10 +97,10 @@ size_t UserProcess::generateNextTid()
     thread_counter_++;
   }
 
-  thread_map_lock_.release();
+
   new_threadID = pid_ + thread_counter_;
   thread_counter_lock_.release();
-
+  thread_map_lock_.release();
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
 
   return new_threadID;
@@ -191,7 +191,10 @@ void UserProcess::increaseActiveThreads() {
 }
 
 void UserProcess::deleteFromMap(size_t tid){
+  debug(USERPROCESS, "DELETING FROM MAP %lu\n", tid);
   delete thread_map_[tid];
+  thread_map_.erase(tid);
+  debug(SYSCALL, "SIZE OF MAP %lu\n",this->getThreadMap().size());
 }
 
 void UserProcess::deleteDeadThreadFromMap(size_t tid) {

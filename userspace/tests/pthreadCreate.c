@@ -5,7 +5,7 @@
 #include "pthread.h"
 
 #define THREADCOUNT 300
-#define ROUNDS 100
+#define ROUNDS 10
 
 int wait = 1;
 
