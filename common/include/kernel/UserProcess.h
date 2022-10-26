@@ -3,6 +3,7 @@
 #include "umap.h"
 #include "Mutex.h"
 #include "UserThread.h"
+#include "syscall-definitions.h"
 
 class UserThread;
 
@@ -25,7 +26,7 @@ class UserProcess
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
-    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
+    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr);
 
     // Getters
     size_t getPid() const;

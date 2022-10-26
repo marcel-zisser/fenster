@@ -25,3 +25,25 @@
 #define sc_pthread_setcancelstate 1005
 #define sc_pthread_setcanceltype 1006
 #define sc_pthread_detach 1007
+
+struct sched_param {
+    int sched_priority;
+};
+
+typedef struct
+{
+    unsigned int detach_state;
+    unsigned int scope;
+    unsigned int inherit_scheduler;
+
+    struct sched_param sched_param;
+    int sched_policy;
+
+    unsigned int stacksize;
+    void* stackaddr;
+    unsigned int guardsize;
+
+    void (*exitfunc)(void *status);
+
+    unsigned int init;
+} thread_creation_attr;

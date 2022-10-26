@@ -1,6 +1,5 @@
 #include "pthread.h"
 #include "sys/syscall.h"
-#include "../../../common/include/kernel/syscall-definitions.h"
 
 /**
  * function stub

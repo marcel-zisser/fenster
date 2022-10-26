@@ -241,10 +241,18 @@ void Syscall::trace()
  */
 size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
+  UserThread* new_thread;
+  thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   // TODO: Check arguments for correctness
 
-  auto new_thread = current_process->createNewUserThread(start_routine, arg, pthread_wrapper);
+  if (attr) {
+      if ((pointer) attr_copy > USER_BREAK || !current_process->getLoader()->arch_memory_.checkAddressValid((pointer) attr_copy)) {
+          return -1;
+      }
+  }
+  new_thread = current_process->createNewUserThread(start_routine, arg, pthread_wrapper, attr_copy);
+
   Scheduler::instance()->addNewThread(new_thread);
 
   *thread = new_thread->getTID();

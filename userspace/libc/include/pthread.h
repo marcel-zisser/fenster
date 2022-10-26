@@ -1,6 +1,7 @@
 #pragma once
 
 #include "types.h"
+#include "../../../common/include/kernel/syscall-definitions.h"
 
 #define PTHREAT_FUNCTION_CAST(x) ((void * (*)(void *))(x))
 #define PTHREAD_PARAMETER_CAST(x) ((void*)(x))
@@ -28,31 +29,8 @@ typedef size_t pthread_t;
 #define SCHED_FIFO 1
 #define SCHED_RR 2
 
-// Typedefs for future use
-typedef size_t cpu_set_t;
-struct sched_param {
-    int sched_priority;
-};
-typedef size_t sigset_t;
 
-typedef struct
-{
-    unsigned int detach_state;
-    unsigned int scope;
-    unsigned int inherit_scheduler;
-
-    struct sched_param sched_param;
-    int sched_policy;
-
-    size_t stacksize;
-    void* stackaddr;
-    unsigned int guardsize;
-
-    void (*exitfunc)(void *status);
-
-    unsigned int init;
-} pthread_attr_t;
-
+typedef thread_creation_attr pthread_attr_t;
 
 //pthread mutex typedefs
 typedef unsigned int pthread_mutex_t;

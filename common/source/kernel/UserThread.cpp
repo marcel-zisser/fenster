@@ -8,7 +8,7 @@
 #include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
+                       void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
             Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
@@ -19,6 +19,11 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     loader_ = user_process_->getLoader();
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
+
+    if(attr)
+    {
+        applyCreationAttributes(attr);
+    }
 
     this->initStackMemory();
 
@@ -236,4 +241,9 @@ void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthrea
     ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
   }
 
+}
+
+void UserThread::applyCreationAttributes(thread_creation_attr* attr)
+{
+    this->detached_ = attr->detach_state;
 }

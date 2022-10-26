@@ -3,6 +3,7 @@
 #include "Thread.h"
 #include "Mutex.h"
 #include "Condition.h"
+#include "syscall-definitions.h"
 
 class UserProcess;
 
@@ -26,7 +27,7 @@ public:
     } Info;
 
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
-               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, uint32 terminal_number = 0);
+               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
     ~UserThread() override;
     void preDestructor();
     void Run() override; // not used
@@ -51,10 +52,10 @@ public:
     Mutex &getCancelTypeLock();
 
     bool isDetached() const;
-
     void setDetached(bool detached);
-
     Mutex &getDetachedLock();
+
+    void applyCreationAttributes(thread_creation_attr* attr);
 
 private:
     UserProcess* user_process_;

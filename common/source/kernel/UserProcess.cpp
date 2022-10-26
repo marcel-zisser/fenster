@@ -24,7 +24,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-    user_process->createNewUserThread(0, 0, 0);
+    user_process->createNewUserThread(0, 0, 0, 0);
     ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
     return user_process;
 }
@@ -106,10 +106,10 @@ size_t UserProcess::generateNextTid()
   return new_threadID;
 }
 
-UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper)
+UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
 {
   UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(),
-                                          this, start_routine, arg, pthread_wrapper);
+                                          this, start_routine, arg, pthread_wrapper, attr);
 
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
