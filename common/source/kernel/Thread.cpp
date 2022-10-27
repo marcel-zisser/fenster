@@ -44,7 +44,7 @@ Thread::Thread(FileSystemInfo *working_dir, ustl::string name, Thread::TYPE type
 Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
     kernel_registers_ (nullptr), user_registers_(nullptr), switch_to_userspace_(1), loader_(nullptr),
     next_thread_in_lock_waiters_list_(nullptr), lock_waiting_on_(nullptr),holding_lock_list_(nullptr),
-    state_(Running), tid_(user_process->getPid()), my_terminal_(parent_thread.my_terminal_),
+    state_(Running), tid_(0), my_terminal_(parent_thread.my_terminal_),
     working_dir_(user_process->getFsInfo()), name_(parent_thread.name_)
     {
 

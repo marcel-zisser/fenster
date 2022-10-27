@@ -103,7 +103,10 @@ size_t ProcessRegistry::generateNextPid()
 
   process_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  for (temp_counter = 0; process_map_.count(temp_counter) != 0; temp_counter++){}
+  // start the counter with 1 to avoid issues with fork
+  for (temp_counter = 1; process_map_.count(temp_counter) != 0; temp_counter++){
+    if ((temp_counter + 1) == 0) temp_counter++;
+  }
 
   process_map_lock_.release();
   new_processID = temp_counter;
@@ -127,7 +130,43 @@ void ProcessRegistry::createProcess(const char* path)
   process_map_lock_.acquire();
   process_map_[process->getPid()] = process;
   process_map_lock_.release();
+  debug(PROCESS_REG, "wtf\n");
 
   Scheduler::instance()->addNewThread( process->getFirstUserThread() );
   debug(PROCESS_REG, "added thread %s\n", path);
+}
+
+size_t ProcessRegistry::forkParentProcess(UserProcess* parent_process)
+{
+  // TODO: when would fork fail and return is -1? - add this case
+
+  UserProcess* child_process = UserProcess::createChildProcess(*parent_process);
+  auto* fork_calling_thread = (UserThread*)currentThread;
+
+  assert(fork_calling_thread != nullptr);
+
+  auto* first_thread = new UserThread(*fork_calling_thread, child_process);
+  child_process->getThreadMapLock().acquire();
+  child_process->getThreadMap()[first_thread->getTID()] = new UserThread::Info(first_thread);
+  child_process->getThreadMapLock().release();
+
+  debug(PROCESS_REG, "Forked user process %ld: %s\n", child_process->getPid(), child_process->getFilename().c_str());
+
+  child_process->increaseActiveThreads();
+
+  debug(USERPROCESS, "[FORKED PROCESS %ld] ADDED THE FIRST THREAD WITH ID: %ld ACTIVE THREADS: %ld\n",
+        child_process->getPid(), first_thread->getTID(), child_process->getActiveThreads());
+
+  child_process->setProcessInitializationFlag(true);
+
+  process_map_lock_.acquire();
+  process_map_[child_process->getPid()] = child_process;
+  process_map_lock_.release();
+
+  debug(PROCESS_REG, "Inserted forked user process %ld: %s, in the process map\n", child_process->getPid(),
+        child_process->getFilename().c_str());
+
+  Scheduler::instance()->addNewThread( child_process->getFirstUserThread() );
+
+  return child_process->getPid();
 }

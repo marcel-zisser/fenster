@@ -45,6 +45,7 @@ class UserProcess
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
+    void setProcessInitializationFlag(bool flag);
 
     // Setters
     void setFd(int32 fd);
@@ -68,6 +69,7 @@ private:
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
+    bool is_initialized_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;

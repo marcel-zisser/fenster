@@ -31,7 +31,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename),
-        thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
+        is_initialized_(false), thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
         thread_counter_lock_("UserProcess::thread_counter_"),
         active_threads_lock_("UserProcess::active_threads_"),
@@ -52,15 +52,19 @@ UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
-        thread_counter_(0), thread_map_lock_("ChildUserProcess::thread_map_"),
+        is_initialized_(false), thread_counter_(0), thread_map_lock_("ChildUserProcess::thread_map_"),
         dead_thread_map_lock_("ChildUserProcess::dead_thread_map_lock"),
         thread_counter_lock_("ChildUserProcess::thread_counter_"),
         active_threads_lock_("ChildUserProcess::active_threads_lock"),
-        virtual_page_lock_("ChildUserProcess::virtual_page_lock_"){}
+        virtual_page_lock_("ChildUserProcess::virtual_page_lock_") {
+
+  ProcessRegistry::instance()->processStart();
+
+}
 
 UserProcess::~UserProcess()
 {
-  assert(Scheduler::instance()->isCurrentlyCleaningUp());
+  assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
   delete loader_;
@@ -114,15 +118,16 @@ size_t UserProcess::generateNextTid()
   thread_map_lock_.acquire();
   thread_counter_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  while (thread_map_.count(pid_ + thread_counter_) != 0){
+  while (thread_map_.count(thread_counter_) != 0){
     thread_counter_++;
   }
 
   thread_map_lock_.release();
-  new_threadID = pid_ + thread_counter_;
-  thread_counter_lock_.release();
+  new_threadID = thread_counter_;
 
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
+
+  thread_counter_lock_.release();
 
   return new_threadID;
 }
@@ -237,7 +242,7 @@ uint32 UserProcess::getRandomVPN()
 UserThread *UserProcess::getFirstUserThread() {
 
     thread_map_lock_.acquire();
-    UserThread* first_thread = thread_map_[pid_]->thread_;
+    UserThread* first_thread = thread_map_[0]->thread_;
     thread_map_lock_.release();
 
     return first_thread;
@@ -264,6 +269,10 @@ void UserProcess::setActiveThreads(size_t activeThreads) {
 size_t UserProcess::getActiveThreads() {
   ScopeLock lock(active_threads_lock_);
   return active_threads_;
+}
+
+void UserProcess::setProcessInitializationFlag(bool flag) {
+  is_initialized_ = flag;
 }
 
 

@@ -33,7 +33,7 @@ Loader* Loader::createLoader(ssize_t fd)
     return nullptr;
   }
 
-  auto* loader = new Loader(fd);
+  Loader* loader = new Loader(fd);
 
   if (!loader->loadExecutableAndInitProcess()) {
     delete loader;

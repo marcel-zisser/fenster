@@ -43,6 +43,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_exit:
       exit(arg1);
       break;
+    case sc_fork:
+      return_value = fork();
+      break;
     case sc_write:
       return_value = write(arg1, arg2, arg3);
       break;
@@ -121,6 +124,17 @@ void Syscall::exit(size_t exit_code)
   }
   current_process->getThreadMapLock().release();
   pthread_exit(currentThread->getTID());
+}
+
+size_t Syscall::fork()
+{
+  UserProcess* parent_process = ((UserThread*)currentThread)->getUserProcess();
+  size_t child_process_pid = ProcessRegistry::instance()->forkParentProcess(parent_process);
+
+  // TODO: inspect how the assertion handles -1 since it is a size_t
+  assert(child_process_pid <= 0 && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
+
+  return child_process_pid;
 }
 
 size_t Syscall::write(size_t fd, pointer buffer, size_t size)
