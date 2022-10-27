@@ -26,10 +26,12 @@ void* joiner(void* joiner_id)
 int main(int argc, char **argv)
 {
   pthread_create(&joinee_id, NULL, PTHREAT_FUNCTION_CAST(joinee), PTHREAD_PARAMETER_CAST(0));
+  printf("Joinee ID: %zu", joinee_id);
 
   for(long joiner_id = 0; joiner_id < NUMBER_OF_JOINERS; ++joiner_id) {
     pthread_t useless;
     pthread_create(&useless, NULL, PTHREAT_FUNCTION_CAST(joiner), PTHREAD_PARAMETER_CAST(joiner_id));
+    printf("Joiner ID: %zu", joinee_id);
   }
 
   printf("Main exiting\n");
