@@ -443,12 +443,18 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
     return_value = 0;
 
+
 exit_and_delete:
-    if(joinee_thread_info->joiner_count == 1)
+    joinee_thread_info->joiner_count--;
+    if(joinee_thread_info->joiner_count == 0)
     {
       debug(SYSCALL, "All threads wanting to join have exited\n");
       current_process->deleteFromMap(thread);
+
     }
+  current_process->getThreadMapLock().release();
+  return return_value;
+
 exit:
     joinee_thread_info->joiner_count--;
     current_process->getThreadMapLock().release();
