@@ -7,8 +7,8 @@
 
 class UserProcess;
 
-enum class CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
-enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+enum class __attribute__ ((__packed__)) CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class __attribute__ ((__packed__))CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 
 class UserThread : public Thread {
 
