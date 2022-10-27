@@ -180,6 +180,8 @@ void UserThread::exit(size_t retval) {
   user_process_->getThreadMapLock().release();
 
   this->preDestructor();
+
+  assert(0 && "END OF PTHREAD EXIT - This should never happen");
 }
 
 bool UserThread::isDetached() const {

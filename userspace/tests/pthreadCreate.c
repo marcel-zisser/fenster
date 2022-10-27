@@ -4,13 +4,14 @@
 #include "stdio.h"
 #include "pthread.h"
 
-#define THREADCOUNT 100
+#define THREADCOUNT 300
 #define ROUNDS 1
 
 int wait = 1;
 
 void basicIPTest(){
   printf("Instruction-Pointer set correctly\n");
+  pthread_exit(0);
 }
 
 size_t basicRetvalTest(){
