@@ -425,6 +425,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if(!joinee_thread_info->is_retval_ready_ && joinee_thread->isDetached()) // thread was detached
     {
       debug(SYSCALL, "The joinee thread %zu has been detached\n", joinee_thread->getTID());
+      joinee_thread_info->retval_lock_.release();
       goto exit_and_delete;
     }
 
