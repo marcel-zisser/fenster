@@ -3,11 +3,12 @@
 #include "Thread.h"
 #include "Mutex.h"
 #include "Condition.h"
+#include "syscall-definitions.h"
 
 class UserProcess;
 
-enum class CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
-enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+enum class __attribute__ ((__packed__)) CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class __attribute__ ((__packed__))CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 
 class UserThread : public Thread {
 
@@ -26,8 +27,7 @@ public:
     } Info;
 
     UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
-               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, uint32 terminal_number = 0);
-
+               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
     void preDestructor();
@@ -53,10 +53,10 @@ public:
     Mutex &getCancelTypeLock();
 
     bool isDetached() const;
-
     void setDetached(bool detached);
-
     Mutex &getDetachedLock();
+
+    void applyCreationAttributes(thread_creation_attr* attr);
 
 private:
     UserProcess* user_process_;

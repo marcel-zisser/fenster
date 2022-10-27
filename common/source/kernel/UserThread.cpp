@@ -8,7 +8,7 @@
 #include "assert.h"
 
 UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
+                       void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
             Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
@@ -19,6 +19,11 @@ UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemIn
 
     loader_ = user_process_->getLoader();
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
+
+    if(attr)
+    {
+        applyCreationAttributes(attr);
+    }
 
     this->initStackMemory();
 
@@ -147,8 +152,7 @@ Mutex &UserThread::getCancelTypeLock() {
 }
 
 void UserThread::preDestructor(){
-  debug(USERTHREAD, "UserThread::Pre-Destructor\n");
-
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
   user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.unmapPage(virtual_page_);
   user_process_->getVirtualPageLock().release();
@@ -172,11 +176,11 @@ void UserThread::exit(size_t retval) {
       thread_info->retval_ready_.broadcast();
       thread_info->retval_lock_.release();
   }
-  else if (user_process_->getUserThreadInfo(this->getTID())->joiner_count == 0)
+  else if (thread_info->joiner_count == 0 && !thread_info->joiner_)
   {
-    debug(USERTHREAD, "Store return value in the dead thread map\n");
+    debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
     user_process_->getDeadThreadMapLock().acquire();
-    user_process_->getDeadThreadMap()[this->getTID()] = user_process_->getUserThreadInfo(this->getTID())->retval_;
+    user_process_->getDeadThreadMap()[this->getTID()] = thread_info->retval_;
     user_process_->getDeadThreadMapLock().release();
 
     user_process_->deleteFromMap(this->getTID());
@@ -195,6 +199,8 @@ void UserThread::exit(size_t retval) {
   user_process_->getThreadMapLock().release();
 
   this->preDestructor();
+
+  assert(0 && "END OF PTHREAD EXIT - This should never happen");
 }
 
 bool UserThread::isDetached() const {
@@ -250,4 +256,9 @@ void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthrea
     ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
     ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
   }
+}
+
+void UserThread::applyCreationAttributes(thread_creation_attr* attr)
+{
+    this->detached_ = attr->detach_state;
 }

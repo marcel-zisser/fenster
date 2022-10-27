@@ -3,6 +3,7 @@
 #include "umap.h"
 #include "Mutex.h"
 #include "UserThread.h"
+#include "syscall-definitions.h"
 
 class UserThread;
 
@@ -27,7 +28,7 @@ class UserProcess
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
     static UserProcess* createChildProcess(UserProcess &parent_process);
     UserThread* copyUserThread(void* start_routine, void* arg, void* pthread_wrapper);
-    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
+    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr);
 
     // Getters
     size_t getPid() const;
