@@ -195,14 +195,32 @@ void UserProcess::increaseActiveThreads() {
 }
 
 void UserProcess::deleteFromMap(size_t tid){
-  debug(USERPROCESS, "DELETING FROM MAP %lu\n", tid);
-  delete thread_map_[tid];
-  thread_map_.erase(tid);
-  debug(SYSCALL, "SIZE OF MAP %lu\n",this->getThreadMap().size());
+  assert(thread_map_lock_.isHeldBy(currentThread));
+
+  if (thread_map_.count(tid)) {
+    debug(USERPROCESS, "DELETING FROM MAP %lu\n", tid);
+    delete thread_map_[tid];
+    thread_map_.erase(tid);
+    debug(SYSCALL, "SIZE OF MAP %lu\n", this->getThreadMap().size());
+    return;
+  }
+
+  debug(USERPROCESS, "The thread %zu is not in the thread map\n", tid);
+  assert(false && "You are trying to delete a thread that is not in the thread map");
 }
 
 void UserProcess::deleteDeadThreadFromMap(size_t tid) {
-   dead_thread_map_.erase(tid);
+  assert(dead_thread_map_lock_.isHeldBy(currentThread));
+
+  if (dead_thread_map_.count(tid)) {
+    debug(USERPROCESS, "DELETING FROM DEAD THREAD MAP %lu\n", tid);
+    dead_thread_map_.erase(tid);
+    debug(SYSCALL, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
+    return;
+  }
+
+  debug(USERPROCESS, "The thread %zu is not in the dead thread map\n", tid);
+  assert(false && "You are trying to delete a thread that is not in the dead thread thread map");
 }
 
 uint32 UserProcess::getRandomVPN()

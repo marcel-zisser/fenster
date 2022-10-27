@@ -162,7 +162,7 @@ void UserThread::exit(size_t retval) {
       thread_info->retval_ready_.broadcast();
       thread_info->retval_lock_.release();
   }
-  else if (user_process_->getUserThreadInfo(this->getTID())->joiner_count == 0)
+  else if (thread_info->joiner_count == 0 && !thread_info->joiner_)
   {
     debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
     user_process_->getDeadThreadMapLock().acquire();
