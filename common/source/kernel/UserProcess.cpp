@@ -99,6 +99,7 @@ size_t UserProcess::generateNextTid()
 
 
   new_threadID = pid_ + thread_counter_;
+  thread_map_[new_threadID] = new UserThread::Info((UserThread*)-1);
   thread_counter_lock_.release();
   thread_map_lock_.release();
   debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
@@ -112,10 +113,13 @@ UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, voi
                                           this, start_routine, arg, pthread_wrapper, attr);
 
   thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  //thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  thread_map_[new_thread->getTID()]->thread_ = new_thread;
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads_);
+  thread_counter_lock_.acquire();
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), active_threads_, thread_counter_);
+  thread_counter_lock_.release();
 
   return new_thread;
 }
