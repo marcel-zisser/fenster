@@ -509,8 +509,7 @@ int Syscall::execv(const char* path, char *const argv[]){
     old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
 
-    //currentThread->switch_to_userspace_ = 1;
-    //TODO: figure out if we should close old FD
-    debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+    currentThread->switch_to_userspace_ = 1;
+    Scheduler::instance()->yield();
     return 0;
 }
