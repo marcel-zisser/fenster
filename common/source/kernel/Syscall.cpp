@@ -411,7 +411,8 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     joinee_thread->getDetachedLock().release();
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
-    joinee_thread_info->joiner_ =(UserThread*)currentThread;
+    if (!joinee_thread_info->joiner_ )
+      joinee_thread_info->joiner_ = (UserThread*)currentThread;
 
     joinee_thread_info->retval_lock_.acquire();
     if(!joinee_thread_info->is_retval_ready_)
@@ -442,14 +443,11 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     return_value = 0;
 
 exit_and_delete:
-    joinee_thread->getDetachedLock().acquire();
     if(joinee_thread_info->joiner_count == 1)
     {
-      joinee_thread->getDetachedLock().release();
       debug(SYSCALL, "All threads wanting to join have exited\n");
       current_process->deleteFromMap(thread);
     }
-    joinee_thread->getDetachedLock().release();
 exit:
     joinee_thread_info->joiner_count--;
     current_process->getThreadMapLock().release();
