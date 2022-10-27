@@ -9,7 +9,7 @@
 
 int main(){
 
-  char *const argv[] = {"/usr/simplePrint.sweb", "first", "second", "third", "1", "2", "3"};
+  char *const argv[] = {"/usr/simplePrint.sweb", "first", "second", "third", "1", "2", "3", NULL};
 
   printf("Starting simple execv... %p\n", argv);
   execv("/usr/simplePrint.sweb", argv);

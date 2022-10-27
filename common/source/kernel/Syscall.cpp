@@ -477,10 +477,62 @@ size_t Syscall::pthread_detach(size_t thread_id) {
         return -1;
 }
 
-int Syscall::execv(const char* path, char *const argv[]){
+int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
     debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
+    ustl::string local_path;
+    ustl::string temp_arg;
+    size_t i = 0;
+    size_t j = 0;
+
+    //Checks for the path
+    if ((path == nullptr) || (pointer)path > USER_BREAK){
+      return -1;
+    }
+    //Checking every single address of the path
+    for (i = 0; path[i] != '\0'; i++){
+      if ((pointer)&path[i] >= USER_BREAK || &path[i] == nullptr){
+        return -1;
+      }
+      local_path.push_back(path[i]);
+    }
+
+    //Checks for argv
+    if ((argv == nullptr) || (pointer)argv > USER_BREAK){
+      return -1;
+    }
+
+    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
+
+    auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
+    if (new_fd <= 0){
+      return -1;
+    }
+    auto new_loader = new Loader(new_fd);
+
+    current_process->getVirtualPageLock().acquire();
+    size_t page_for_stack = PageManager::instance()->allocPPN();
+
+    auto virtual_page = current_process->getRandomVPN();
+    bool vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
+    assert(vpn_mapped && "Virtual page was already mapped!");
+    auto page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
+    debug(SYSCALL, "Page-Start: %p", page_start);
+    current_process->getVirtualPageLock().release();
+
+    //Checking every single address of every argument
+    for (i = 0; argv[i]; i++){
+      temp_arg = "";
+      for (j = 0; argv[i][j] != '\0'; j++){
+        if ((pointer)&argv[i][j] >= USER_BREAK || &argv[i][j] == nullptr){
+          return -1;
+        }
+        temp_arg.push_back(argv[i][j]);
+      }
+      //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
+    }
+
     //TODO: check if call is even valid before deleting anything
     //TODO: kill remaining threads and clean up
 
@@ -491,11 +543,11 @@ int Syscall::execv(const char* path, char *const argv[]){
     int32 old_fd = current_process->getFd();
 
 
-    current_process->setFilename(path);
-    current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
+    current_process->setFilename(local_path);
+    current_process->setFd(new_fd);
 
 
-    current_process->setLoader(new Loader(current_process->getFd()));
+    current_process->setLoader(new_loader);
     current_process->getLoader()->loadExecutableAndInitProcess();
 
     currentThread->loader_ = current_process->getLoader();
@@ -509,7 +561,8 @@ int Syscall::execv(const char* path, char *const argv[]){
     old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
 
-    currentThread->switch_to_userspace_ = 1;
-    Scheduler::instance()->yield();
+    //currentThread->switch_to_userspace_ = 1;
+    //TODO: figure out if we should close old FD
+    debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;
 }
