@@ -266,7 +266,7 @@ size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__(
 
   Scheduler::instance()->addNewThread(new_thread);
 
-  if (thread && (pointer) attr_copy <= USER_BREAK && current_process->getLoader()->arch_memory_.checkAddressValid((pointer) attr_copy))
+  if (thread && (pointer) thread <= USER_BREAK && current_process->getLoader()->arch_memory_.checkAddressValid((pointer) thread))
   {
     *thread = new_thread->getTID();
   }
