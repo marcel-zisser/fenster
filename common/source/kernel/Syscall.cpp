@@ -383,21 +383,21 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (!joinee_thread_info)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process\n", thread);
-      goto exit_and_delete;
+      goto exit;
     }
     joinee_thread = joinee_thread_info->thread_;
 
     if (currentThread->getTID() == thread)
     {
         debug(SYSCALL, "Deadlock: current thread %zu is attempting to join itself\n", thread);
-        goto exit_and_delete;
+        goto exit;
     }
 
     if (joinee_thread && current_thread_info->joiner_ == joinee_thread)
     {
         debug(SYSCALL, "Deadlock: joinee_thread %zu is attempting to join the current thread %zu\n",
               thread, currentThread->getTID());
-        goto exit_and_delete;
+        goto exit;
     }
 
     // check if the thread is joinable
@@ -405,6 +405,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (joinee_thread->isDetached())
     {
         debug(SYSCALL, "Trying to join a detached thread\n");
+        joinee_thread->getDetachedLock().release();
         goto exit;
     }
     joinee_thread->getDetachedLock().release();
@@ -448,9 +449,9 @@ exit_and_delete:
       debug(SYSCALL, "All threads wanting to join have exited\n");
       current_process->deleteFromMap(thread);
     }
+    joinee_thread->getDetachedLock().release();
 exit:
     joinee_thread_info->joiner_count--;
-    joinee_thread->getDetachedLock().release();
     current_process->getThreadMapLock().release();
     return return_value;
 }
