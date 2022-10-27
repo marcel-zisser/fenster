@@ -18,16 +18,16 @@ void increaseGlobal()
 
 int main()
 {
-    pthread_t threadList[10];
+    pthread_t threadList[300];
     pthread_spin_init(&lock, PTHREAD_PROCESS_PRIVATE);
     void* retVal;
 
-    for(int i = 0; i < 10; i++)
+    for(int i = 0; i < 300; i++)
     {
         pthread_create(&threadList[i], NULL, (void*(*)(void*))&increaseGlobal, NULL);
     }
 
-    for(int i = 0; i < 10; i++)
+    for(int i = 0; i < 300; i++)
     {
         printf("Join retVal: %d\n", pthread_join(threadList[i], &retVal));
     }

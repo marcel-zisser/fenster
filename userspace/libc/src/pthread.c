@@ -194,9 +194,9 @@ int pthread_spin_lock(pthread_spinlock_t *lock)
     {
         asm("xchg %0,%1"
                 : "=r" (old_val)
-                : "m" (*lock), "0" (old_val)
+                : "m" (lock->lock_status), "0" (old_val)
                 : "memory");
-    } while(lock->lock_status == 1);
+    } while(old_val == 1);
 
     return 0;
 }

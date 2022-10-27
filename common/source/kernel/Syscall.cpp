@@ -366,28 +366,32 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     UserThread::Info *current_thread_info;
 
     // check if the thread is in the dead thread map
+    current_process->getThreadMapLock().acquire();
     current_process->getDeadThreadMapLock().acquire();
     if (current_process->isInDeadThreadMap(thread))
     {
-      debug(SYSCALL, "Thread %zu is in the dead thread map", thread);
+      debug(SYSCALL, "Thread %zu is in the dead thread map\n", thread);
       *value_ptr = (void*)current_process->getDeadThreadMap()[thread];
       current_process->deleteDeadThreadFromMap(thread);
       current_process->getDeadThreadMapLock().release();
+      current_process->getThreadMapLock().release();
       return 0;
     }
     current_process->getDeadThreadMapLock().release();
 
-    current_process->getThreadMapLock().acquire();
     joinee_thread_info = current_process->getUserThreadInfo(thread);
     current_thread_info = current_process->getUserThreadInfo(currentThread->getTID());
-    joinee_thread_info->joiner_count++;
+
 
     // check basic join error conditions
     if (!joinee_thread_info)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process\n", thread);
-      goto exit;
+      current_process->getThreadMapLock().release();
+      return -1;
     }
+
+    joinee_thread_info->joiner_count++;
     joinee_thread = joinee_thread_info->thread_;
 
     if (currentThread->getTID() == thread)
