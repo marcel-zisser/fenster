@@ -114,10 +114,12 @@ FileSystemInfo *UserProcess::getFsInfo() const {
 }
 
 ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
+  assert(thread_map_lock_.isHeldBy(currentThread));
   return thread_map_;
 }
 
 ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
+  assert(dead_thread_map_lock_.isHeldBy(currentThread));
   return dead_thread_map_;
 }
 
@@ -230,12 +232,13 @@ void UserProcess::increaseActiveThreads() {
 
 void UserProcess::deleteFromMap(size_t tid){
   assert(thread_map_lock_.isHeldBy(currentThread));
+  assert(thread_map_[tid]->retval_lock_.isFree() && "The retval_ lock must be released before being deleted")
 
   if (thread_map_.count(tid)) {
-    debug(USERPROCESS, "DELETING FROM MAP %lu\n", tid);
+    debug(USERPROCESS, "Deleting thread %lu from the thread map\n", tid);
     delete thread_map_[tid];
     thread_map_.erase(tid);
-    debug(SYSCALL, "SIZE OF MAP %lu\n", this->getThreadMap().size());
+//    debug(USERPROCESS, "Size of the thread_map %lu\n", this->getThreadMap().size());
     return;
   }
 
