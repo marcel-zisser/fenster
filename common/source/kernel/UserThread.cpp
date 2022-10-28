@@ -177,15 +177,19 @@ void UserThread::exit(size_t retval) {
   else if (thread_info->joiner_count == 0 && !thread_info->joiner_)
   {
     debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
+
+    thread_info->retval_lock_.acquire();
     user_process_->getDeadThreadMapLock().acquire();
+
     user_process_->getDeadThreadMap()[this->getTID()] = thread_info->retval_;
+
     user_process_->getDeadThreadMapLock().release();
+    thread_info->retval_lock_.release();
 
     user_process_->deleteFromMap(this->getTID());
   }
   else
   {
-      thread_info->retval_lock_.acquire();
       thread_info->retval_ = retval;
       debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
 
@@ -195,7 +199,6 @@ void UserThread::exit(size_t retval) {
   }
 
   user_process_->getThreadMapLock().release();
-
   this->preDestructor();
 
   assert(0 && "END OF PTHREAD EXIT - This should never happen");
