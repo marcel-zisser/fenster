@@ -38,6 +38,7 @@ class Loader
 
   private:
     Loader(ssize_t fd);
+    Loader(Loader &parent_loader);
 
     /**
      *reads ELF-headers from the executable

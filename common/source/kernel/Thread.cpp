@@ -52,6 +52,8 @@ Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
     // after the fork, 0 is returned to the child process (set zero in rax)
     user_registers_->rax = 0;
 
+    // TODO: check if further registers need to get copied
+
     // https://wenboshen.org/posts/2016-04-16-kernel-fork.html - explains why we need a fresh empty kernel stack
     debug(THREAD, "Thread ctor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
     ArchThreads::createKernelRegisters(kernel_registers_, (void*) (0), getKernelStackStartPointer());

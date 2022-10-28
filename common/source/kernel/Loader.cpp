@@ -19,6 +19,10 @@ Loader::Loader(ssize_t fd) : fd_(fd), hdr_(0), phdrs_(), program_binary_lock_("L
 {
 }
 
+/*Loader::Loader(Loader &parent_loader) {
+
+}*/
+
 Loader::~Loader()
 {
   delete userspace_debug_info_;
@@ -319,4 +323,5 @@ bool Loader::prepareHeaders()
   }
   return phdrs_.size() > 0;
 }
+
 
