@@ -47,11 +47,9 @@ UserThread::UserThread(UserThread &user_thread, UserProcess *user_process) :
             cancel_type_lock_("UserThread::cancel_type_"), detached_(false),
             detached_lock_("UserThread::detached_") {
 
-    //loader_ = user_process->getLoader();
+    loader_ = user_process->getLoader();
     user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a child process to associate with");
-
-    // TODO: initialize loader using child process
 
 }
 

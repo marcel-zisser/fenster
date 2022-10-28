@@ -36,9 +36,11 @@ class Loader
 
     ArchMemory arch_memory_;
 
+    static Loader* copyLoader(Loader &parent_loader, ssize_t fd);
+
   private:
     Loader(ssize_t fd);
-    Loader(Loader &parent_loader);
+    Loader(Loader &parent_loader, size_t fd);
 
     /**
      *reads ELF-headers from the executable

@@ -15,14 +15,13 @@
 #include "File.h"
 #include "FileDescriptor.h"
 
-Loader::Loader(ssize_t fd) : fd_(fd), hdr_(0), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"), userspace_debug_info_(0)
-{
-}
+Loader::Loader(ssize_t fd) : fd_(fd), hdr_(0), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
+                              userspace_debug_info_(0) {}
 
-/*Loader::Loader(Loader &parent_loader) {
-
-}*/
-
+Loader::Loader(Loader &parent_loader, size_t fd) : fd_(fd), hdr_(new Elf::Ehdr(*parent_loader.hdr_)),
+                                                    phdrs_(parent_loader.phdrs_),
+                                                    program_binary_lock_("Loader::program_binary_lock_"),
+                                                    userspace_debug_info_(0) {}
 Loader::~Loader()
 {
   delete userspace_debug_info_;
@@ -38,6 +37,22 @@ Loader* Loader::createLoader(ssize_t fd)
   }
 
   Loader* loader = new Loader(fd);
+
+  if (!loader->loadExecutableAndInitProcess()) {
+    delete loader;
+    return nullptr;
+  }
+
+  return loader;
+}
+
+Loader* Loader::copyLoader(Loader &parent_loader, ssize_t fd)
+{
+  if (fd < 0) {
+    return nullptr;
+  }
+
+  Loader* loader = new Loader(parent_loader, fd);
 
   if (!loader->loadExecutableAndInitProcess()) {
     delete loader;

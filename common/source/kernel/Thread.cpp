@@ -47,18 +47,18 @@ Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
     state_(Running), tid_(0), my_terminal_(parent_thread.my_terminal_),
     working_dir_(user_process->getFsInfo()), name_(parent_thread.name_)
     {
-    // user space registers are copied from the parent
-    user_registers_ = new ArchThreadRegisters(*parent_thread.user_registers_);
-    // after the fork, 0 is returned to the child process (set zero in rax)
-    user_registers_->rax = 0;
+      // https://wenboshen.org/posts/2016-04-16-kernel-fork.html - explains why we need a fresh empty kernel stack
+      debug(THREAD, "Thread ctor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
+      ArchThreads::createKernelRegisters(kernel_registers_, (void*) (0), getKernelStackStartPointer());
 
-    // TODO: check if further registers need to get copied
+      // user space registers are copied from the parent
+      user_registers_ = new ArchThreadRegisters(*parent_thread.user_registers_);
+      // after the fork, 0 is returned to the child process (set zero in rax)
+      user_registers_->rax = 0;
 
-    // https://wenboshen.org/posts/2016-04-16-kernel-fork.html - explains why we need a fresh empty kernel stack
-    debug(THREAD, "Thread ctor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
-    ArchThreads::createKernelRegisters(kernel_registers_, (void*) (0), getKernelStackStartPointer());
-    kernel_stack_[2047] = STACK_CANARY;
-    kernel_stack_[0] = STACK_CANARY;
+      // TODO: check if further registers need to get copied
+      kernel_stack_[2047] = STACK_CANARY;
+      kernel_stack_[0] = STACK_CANARY;
 }
 
 Thread::~Thread()

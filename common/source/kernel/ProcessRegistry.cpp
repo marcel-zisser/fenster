@@ -141,21 +141,8 @@ size_t ProcessRegistry::forkParentProcess(UserProcess* parent_process)
   // TODO: when would fork fail and return is -1? - add this case
 
   UserProcess* child_process = UserProcess::createChildProcess(*parent_process);
-  auto* fork_calling_thread = (UserThread*)currentThread;
-
-  assert(fork_calling_thread != nullptr);
-
-  auto* first_thread = new UserThread(*fork_calling_thread, child_process);
-  child_process->getThreadMapLock().acquire();
-  child_process->getThreadMap()[first_thread->getTID()] = new UserThread::Info(first_thread);
-  child_process->getThreadMapLock().release();
 
   debug(PROCESS_REG, "Forked user process %ld: %s\n", child_process->getPid(), child_process->getFilename().c_str());
-
-  child_process->increaseActiveThreads();
-
-  debug(USERPROCESS, "[FORKED PROCESS %ld] ADDED THE FIRST THREAD WITH ID: %ld ACTIVE THREADS: %ld\n",
-        child_process->getPid(), first_thread->getTID(), child_process->getActiveThreads());
 
   child_process->setProcessInitializationFlag(true);
 

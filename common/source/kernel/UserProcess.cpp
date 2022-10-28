@@ -40,17 +40,28 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
   auto *child_process = new UserProcess(parent_process);
 
+  if (child_process->getLoader() == nullptr)
+  {
+    debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", child_process->filename_.c_str());
+    delete child_process; // TODO: should be deleted during cleanup thread
+    return nullptr;
+  }
+
+  ProcessRegistry::instance()->processStart();
+
   auto *calling_thread = new UserThread(*(UserThread*)currentThread, child_process);
   child_process->thread_map_lock_.acquire();
   child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
   child_process->thread_map_lock_.release();
+
+  child_process->increaseActiveThreads();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), calling_thread->getTID());
   ProcessRegistry::instance()->processStart();
   return child_process;
 }
 UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(generateNextTid()), fd_(parent_process.fd_), loader_(parent_process.loader_),
+        pid_(generateNextTid()), fd_(parent_process.fd_),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
         is_initialized_(false), thread_counter_(0), thread_map_lock_("ChildUserProcess::thread_map_"),
         dead_thread_map_lock_("ChildUserProcess::dead_thread_map_lock"),
@@ -58,8 +69,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         active_threads_lock_("ChildUserProcess::active_threads_lock"),
         virtual_page_lock_("ChildUserProcess::virtual_page_lock_") {
 
-  ProcessRegistry::instance()->processStart();
-
+  loader_ = Loader::copyLoader(*parent_process.getLoader(), fd_);
 }
 
 UserProcess::~UserProcess()

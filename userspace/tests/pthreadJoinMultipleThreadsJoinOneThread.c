@@ -1,7 +1,7 @@
 #include "stdio.h"
 #include "pthread.h"
 
-#define NUMBER_OF_JOINERS 4
+#define NUMBER_OF_JOINERS 30
 
 pthread_t joinee_id;
 
