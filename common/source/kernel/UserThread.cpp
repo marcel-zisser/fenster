@@ -190,10 +190,12 @@ void UserThread::exit(size_t retval) {
   }
   else
   {
-      thread_info->retval_ = retval;
-      debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+    thread_info->retval_lock_.acquire();
 
+      thread_info->retval_ = retval;
       thread_info->is_retval_ready_ = true;
+    debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+
       thread_info->retval_ready_.broadcast();
       thread_info->retval_lock_.release();
   }
