@@ -3,7 +3,7 @@
 #include "types.h"
 #include "../../../common/include/kernel/syscall-definitions.h"
 
-#define PTHREAT_FUNCTION_CAST(x) ((void * (*)(void *))(x))
+#define PTHREAD_FUNCTION_CAST(x) ((void * (*)(void *))(x))
 #define PTHREAD_PARAMETER_CAST(x) ((void*)(x))
 
 #ifdef __cplusplus
