@@ -252,6 +252,10 @@ void Syscall::trace()
  */
 size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
+  if (thread && (pointer)thread <= USER_BREAK) {
+    volatile size_t handle_page_fault_before_locking = *thread;
+  }
+
   UserThread* new_thread;
   thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
@@ -303,6 +307,10 @@ size_t Syscall::pthread_cancel(size_t thread)
  */
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
+    if (oldstate && (pointer) oldstate <= USER_BREAK) {
+      volatile size_t handle_page_fault_before_locking = *oldstate;
+    }
+
     debug(PTHREAD, "Setting cancel state to %ld\n", state);
 
     if((pointer)oldstate > USER_BREAK)
@@ -334,6 +342,10 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
  */
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
+    if (oldtype && (pointer) oldtype <= USER_BREAK) {
+      volatile size_t handle_page_fault_before_locking = *oldtype;
+    }
+
     debug(PTHREAD, "Setting cancel type to %ld\n", type);
 
     auto currentUserThread = ((UserThread*)currentThread);
@@ -359,6 +371,10 @@ void Syscall::pthread_exit(size_t retval)
 
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 {
+  if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
+    volatile void *handle_page_fault_before_locking = *value_ptr;
+  }
+
   UserThread *current_thread = ((UserThread*)currentThread);
   UserThread *joinee_thread;
 
@@ -449,7 +465,9 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
 
     debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
-    *value_ptr = (void*)joinee_thread_info->retval_;
+    if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
+      *value_ptr = (void *) joinee_thread_info->retval_;
+    }
     return_value = 0;
     goto exit_after_join;
 
