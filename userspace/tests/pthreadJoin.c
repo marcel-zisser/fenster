@@ -68,11 +68,14 @@ void* joiner(void* joiner_count)
   size_t default_val = 17;
   void* join_return = (void*)default_val;
 
+  // the first joiner should join successfully, the others MUST fail
   int ret = pthread_join(joinee_id, &join_return);
-  if(ret != 0)
+  int expected_ret = (joiner_count == 0) ? 0 : -1;
+  if(ret != expected_ret)
   {
-    printf("%s: Joiner %ld: pthread_join failed\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count);
-    assert(ret == 0);
+    printf("%s: Joiner %ld: pthread_join %sfailed\n",
+           MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count, (joiner_count == 0) ? "" : "successfully ");
+    assert(ret == expected_ret);
   }
 
   printf("%s: Joiner %ld: recieved return value %ld (default was %zu)\n",
@@ -103,15 +106,15 @@ void multipleThreadsJoinOneThread()
     printf("%s: Joiner %lu has been created with ID: %zu\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, joiner_count, joiner_ids[joiner_count]);
   }
 
-  for(long joiner_count = 0; joiner_count < NUMBER_OF_JOINERS; ++joiner_count) {
-    size_t join_return;
+  size_t join_return;
+  for(size_t joiner_count = 0; joiner_count < NUMBER_OF_JOINERS; ++joiner_count) {
     ret = pthread_join(joiner_ids[joiner_count], PTHREAD_PARAMETER_CAST(&join_return));
     if(ret != 0)
     {
       printf("%s: pthread_join failed\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST);
       assert(ret == 0);
     }
-    printf("%s: Joiner %lu with ID %zu has been joined with return: %zu\n",
+    printf("%s: Joiner %zu with ID %zu has been joined with return: %zu\n",
            MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, joiner_count, joiner_ids[joiner_count], join_return);
   }
 }
