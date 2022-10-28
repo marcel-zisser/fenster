@@ -232,7 +232,7 @@ void UserProcess::increaseActiveThreads() {
 
 void UserProcess::deleteFromMap(size_t tid){
   assert(thread_map_lock_.isHeldBy(currentThread));
-  assert(thread_map_[tid]->retval_lock_.heldBy() && "The retval_ lock must be released before being deleted");
+  assert(!thread_map_[tid]->retval_lock_.heldBy() && "The retval_ lock must be released before being deleted");
 
   if (thread_map_.count(tid)) {
     debug(USERPROCESS, "Deleting thread %lu from the thread map\n", tid);
