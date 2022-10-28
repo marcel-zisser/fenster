@@ -253,7 +253,7 @@ void Syscall::trace()
 size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   if (thread && (pointer)thread <= USER_BREAK) {
-    volatile size_t handle_page_fault_before_locking = *thread;
+    __attribute__((unused)) volatile size_t handle_page_fault_before_locking = *thread;
   }
 
   UserThread* new_thread;
@@ -308,7 +308,7 @@ size_t Syscall::pthread_cancel(size_t thread)
 size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 {
     if (oldstate && (pointer) oldstate <= USER_BREAK) {
-      volatile size_t handle_page_fault_before_locking = *oldstate;
+      __attribute__((unused)) volatile size_t handle_page_fault_before_locking = *oldstate;
     }
 
     debug(PTHREAD, "Setting cancel state to %ld\n", state);
@@ -343,7 +343,7 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 {
     if (oldtype && (pointer) oldtype <= USER_BREAK) {
-      volatile size_t handle_page_fault_before_locking = *oldtype;
+      __attribute__((unused)) volatile size_t handle_page_fault_before_locking = *oldtype;
     }
 
     debug(PTHREAD, "Setting cancel type to %ld\n", type);
@@ -372,7 +372,7 @@ void Syscall::pthread_exit(size_t retval)
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 {
   if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
-    volatile void *handle_page_fault_before_locking = *value_ptr;
+    __attribute__((unused)) volatile void *handle_page_fault_before_locking = *value_ptr;
   }
 
   UserThread *current_thread = ((UserThread*)currentThread);
