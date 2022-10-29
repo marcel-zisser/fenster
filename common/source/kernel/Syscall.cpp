@@ -478,18 +478,18 @@ size_t Syscall::pthread_detach(size_t thread_id) {
 }
 
 int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
-    debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
+    debug(SYSCALL, "EXECV starting\n");
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     ustl::string local_path;
     ustl::string temp_arg;
     size_t i = 0;
-    size_t j = 0;
+    //size_t j = 0;
 
-    //Checks for the path
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
     }
+
     //Checking every single address of the path
     for (i = 0; path[i] != '\0'; i++){
       if ((pointer)&path[i] >= USER_BREAK || &path[i] == nullptr){
@@ -498,10 +498,11 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       local_path.push_back(path[i]);
     }
 
+    /*
     //Checks for argv
     if ((argv == nullptr) || (pointer)argv > USER_BREAK){
       return -1;
-    }
+    }*/
 
     auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
     Loader* new_loader = nullptr;
@@ -512,12 +513,12 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     if (!new_loader || !new_loader->loadExecutableAndInitProcess())
     {
-      debug(USERPROCESS, "Error: loading failed.\n");
+      debug(SYSCALL, "Error in execv: loading failed.\n");
       return -1;
     }
-    //TODO: if arguments are just NULL -> continue / fail if no NULL is at the end of the arglist / continues to run (DELETES NO THREADS) if arguments fail (NO NULL AT END)
+
     //TODO: Map a page for the arguments here (or use the reserved one if we have one)
-    current_process->getVirtualPageLock().acquire();
+    /*current_process->getVirtualPageLock().acquire();
     size_t page_for_stack = PageManager::instance()->allocPPN();
 
     auto virtual_page = current_process->getRandomVPN();
@@ -537,10 +538,10 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         temp_arg.push_back(argv[i][j]);
       }
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
-    }
+    }*/
 
     //TODO: check if call is even valid before deleting anything
-    //TODO: kill remaining threads and clean up
+    //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
 
 
     //Get old Resources which need to be cleared later
@@ -548,14 +549,24 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
     int32 old_fd = current_process->getFd();
 
+    //Killing remaining Threads
+    current_process->getThreadMapLock().acquire();
+    debug(SYSCALL, "SIZE OF MAP %lu\n",current_process->getThreadMap().size());
+    for (auto thread_info : current_process->getThreadMap()){
+      if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
+        assert((currentThread != nullptr) && "Current Thread should never be null");
+        //debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", thread_info.second->thread_->getTID(), currentThread->getTID());
+        thread_info.second->thread_->preDestructor();
+      }
+    }
 
+    //TODO: FIGURE OUT PROBLEM WITH DESTRUCTION (DELETING FROM MAP AND UNMAPPING PROBLEM)
+    current_process->getThreadMapLock().release();
+
+    //Setting new values (Process & Thread)
     current_process->setFilename(local_path);
     current_process->setFd(new_fd);
-
-
     current_process->setLoader(new_loader);
-    current_process->getLoader()->loadExecutableAndInitProcess();
-
     currentThread->loader_ = current_process->getLoader();
 
     ((UserThread*)currentThread)->initStackMemory();
