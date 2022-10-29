@@ -503,14 +503,20 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       return -1;
     }
 
-    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
-
     auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
-    if (new_fd <= 0){
+    Loader* new_loader = nullptr;
+
+    if (new_fd >= 0){
+      new_loader = new Loader(new_fd);
+    }
+
+    if (!new_loader || !new_loader->loadExecutableAndInitProcess())
+    {
+      debug(USERPROCESS, "Error: loading failed.\n");
       return -1;
     }
-    auto new_loader = new Loader(new_fd);
-
+    //TODO: if arguments are just NULL -> continue / fail if no NULL is at the end of the arglist / continues to run (DELETES NO THREADS) if arguments fail (NO NULL AT END)
+    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
     current_process->getVirtualPageLock().acquire();
     size_t page_for_stack = PageManager::instance()->allocPPN();
 
@@ -561,8 +567,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
 
-    //currentThread->switch_to_userspace_ = 1;
-    //TODO: figure out if we should close old FD
+
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;
 }
