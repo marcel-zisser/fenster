@@ -40,7 +40,7 @@ class Thread
      * @param name Thread's name
      * @return Thread instance
      */
-    Thread(FileSystemInfo* working_dir, ustl::string name, Thread::TYPE type, size_t tid = 0);
+    Thread(FileSystemInfo* working_dir, ustl::string name, Thread::TYPE type, size_t tid = 0, Loader* loader = 0);
     Thread(Thread &parent_thread, UserProcess* user_process);
 
     virtual ~Thread();

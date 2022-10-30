@@ -5,6 +5,8 @@
 #include "offsets.h"
 #include "assert.h"
 #include "Thread.h"
+#include "UserThread.h"
+#include "Loader.h"
 #include "kstring.h"
 
 extern PageMapLevel4Entry kernel_page_map_level_4[];
@@ -22,6 +24,7 @@ void ArchThreads::initialise()
           "orq $0x200, %%rax\n"
           "movq %%rax, %%cr4\n" : : : "rax");
 }
+
 void ArchThreads::setAddressSpace(Thread *thread, ArchMemory& arch_memory)
 {
   assert(arch_memory.page_map_level_4_);
@@ -35,6 +38,13 @@ void ArchThreads::setAddressSpace(Thread *thread, ArchMemory& arch_memory)
                        ::[new_cr3]"r"(arch_memory.page_map_level_4_ * PAGE_SIZE));
   }
 }
+//
+//void ArchThreads::copyPageContents(UserThread* child_thread, UserThread* parent_thread)
+//{
+//  auto child_page = child_thread->getUserStackStartPointer();
+//  auto parent_page = parent_thread->getUserStackStartPointer();
+//  memcpy(child_page, parent_thread->loader_->arch_memory_., PAGE_SIZE);
+//}
 
 void ArchThreads::createBaseThreadRegisters(ArchThreadRegisters *&info, void* start_function, void* stack)
 {
@@ -78,6 +88,18 @@ void ArchThreads::createUserRegisters(ArchThreadRegisters *&info, void* start_fu
   info->ss      = USER_SS;
   info->rsp0    = (size_t)kernel_stack;
   assert(info->cr3);
+}
+
+void ArchThreads::copyUserRegisters(ArchThreadRegisters*& new_registers, ArchThreadRegisters* old_registers, void* kernel_stack)
+{
+  new_registers = new ArchThreadRegisters{*old_registers};
+  pointer pml4 = (pointer)VIRTUAL_TO_PHYSICAL_BOOT(((pointer)ArchMemory::getRootOfKernelPagingStructure()));
+
+  new_registers->cr3   = pml4;
+  new_registers->rsp0  = (size_t)kernel_stack;
+  new_registers->rax   = 0;
+
+  assert(new_registers->cr3);
 }
 
 void ArchThreads::changeInstructionPointer(ArchThreadRegisters *info, void* function)

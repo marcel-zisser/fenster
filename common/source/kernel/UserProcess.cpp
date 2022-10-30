@@ -15,61 +15,90 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
 
-    user_process->loader_ = Loader::createLoader(user_process->fd_);
-
-    if (!user_process->loader_)
+    if (!user_process->is_initialized_)
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
         delete user_process; // TODO: should be deleted during cleanup thread
         return nullptr;
     }
 
-    user_process->createNewUserThread(0, 0, 0, 0);
-    ProcessRegistry::instance()->processStart(); //should also be called if you fork a process
+    user_process->createUserThread(0, 0, 0, 0);
     return user_process;
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), fs_info_(fs_info), filename_(filename),
-        is_initialized_(false), thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
+        fs_info_(fs_info), filename_(filename), is_initialized_(true),
+        thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
         thread_counter_lock_("UserProcess::thread_counter_"),
         active_threads_lock_("UserProcess::active_threads_"),
-        virtual_page_lock_("UserThread::virtual_page_") {}
+        virtual_page_lock_("UserThread::stack_virtual_page_") {
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+}
 
-UserProcess *UserProcess::createChildProcess(UserProcess &parent_process) {
-  auto *child_process = new UserProcess(parent_process);
+UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
+{
+  UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
 
-  if (child_process->getLoader() == nullptr)
+  thread_map_lock_.acquire();
+  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  thread_map_lock_.release();
+
+  increaseActiveThreads();
+
+  thread_counter_lock_.acquire();
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), active_threads_, thread_counter_);
+  thread_counter_lock_.release();
+
+  return new_thread;
+}
+
+UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
+  auto* child_process = new UserProcess(*parent_process);
+
+  if (!child_process->is_initialized_)
   {
     debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", child_process->filename_.c_str());
-    delete child_process; // TODO: should be deleted during cleanup thread
+    delete child_process;
     return nullptr;
   }
 
-  ProcessRegistry::instance()->processStart();
+  auto* child_thread = child_process->copyUserThread((UserThread*)currentThread);
 
-  auto *calling_thread = new UserThread(*(UserThread*)currentThread, child_process);
-  child_process->thread_map_lock_.acquire();
-  child_process->thread_map_[calling_thread->getTID()] = new UserThread::Info(calling_thread);
-  child_process->thread_map_lock_.release();
-
-  child_process->increaseActiveThreads();
-
-  debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), calling_thread->getTID());
-  ProcessRegistry::instance()->processStart();
+  debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), child_thread->getTID());
   return child_process;
 }
 UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(generateNextTid()), fd_(parent_process.fd_),
+        pid_(generateNextTid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)), loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
-        is_initialized_(false), thread_counter_(0), thread_map_lock_("ChildUserProcess::thread_map_"),
-        dead_thread_map_lock_("ChildUserProcess::dead_thread_map_lock"),
-        thread_counter_lock_("ChildUserProcess::thread_counter_"),
-        active_threads_lock_("ChildUserProcess::active_threads_lock"),
-        virtual_page_lock_("ChildUserProcess::virtual_page_lock_") {
+        is_initialized_(true), thread_counter_(0),
+        thread_map_lock_(parent_process.thread_map_lock_.getName()),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
+        thread_counter_lock_(parent_process.thread_counter_lock_.getName()),
+        active_threads_lock_(parent_process.active_threads_lock_.getName()),
+        virtual_page_lock_(parent_process.virtual_page_lock_.getName())
+{
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+}
 
-  loader_ = Loader::copyLoader(*parent_process.getLoader(), fd_);
+UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
+{
+  UserThread* child_thread = new UserThread(*parent_thread, this);
+  increaseActiveThreads();
+
+  thread_map_lock_.acquire();
+  thread_map_[child_thread->getTID()] = new UserThread::Info(child_thread);
+  thread_map_lock_.release();
+
+  thread_counter_lock_.acquire();
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
+        getPid(), child_thread->getTID(), active_threads_, thread_counter_);
+  thread_counter_lock_.release();
+
+  return child_thread;
 }
 
 UserProcess::~UserProcess()
@@ -89,7 +118,8 @@ UserProcess::~UserProcess()
   debug(USERPROCESS, "Deleted file system info\n");
 
   // TODO: Remove deleted process from the process registry map
-  ProcessRegistry::instance()->processExit();
+  if (is_initialized_)
+    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
 }
 
 size_t UserProcess::getPid() const {
@@ -97,7 +127,6 @@ size_t UserProcess::getPid() const {
 }
 
 size_t UserProcess::getThreadCounter() const {
-
   return thread_counter_;
 }
 
@@ -142,22 +171,6 @@ size_t UserProcess::generateNextTid()
   thread_counter_lock_.release();
 
   return new_threadID;
-}
-
-UserThread* UserProcess::createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
-{
-  UserThread* new_thread = new UserThread(getFilename(), generateNextTid(), getFsInfo(),
-                                          this, start_routine, arg, pthread_wrapper, attr);
-
-  thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
-  thread_map_lock_.release();
-
-  thread_counter_lock_.acquire();
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), active_threads_, thread_counter_);
-  thread_counter_lock_.release();
-
-  return new_thread;
 }
 
 bool UserProcess::hasFinished() {
@@ -278,7 +291,7 @@ uint32 UserProcess::getRandomVPN()
 UserThread *UserProcess::getFirstUserThread() {
 
     thread_map_lock_.acquire();
-    UserThread* first_thread = thread_map_[0]->thread_;
+    UserThread* first_thread = thread_map_.begin()->second->thread_;
     thread_map_lock_.release();
 
     return first_thread;
@@ -305,10 +318,6 @@ void UserProcess::setActiveThreads(size_t activeThreads) {
 size_t UserProcess::getActiveThreads() {
   ScopeLock lock(active_threads_lock_);
   return active_threads_;
-}
-
-void UserProcess::setProcessInitializationFlag(bool flag) {
-  is_initialized_ = flag;
 }
 
 

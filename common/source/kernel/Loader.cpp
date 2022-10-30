@@ -15,13 +15,12 @@
 #include "File.h"
 #include "FileDescriptor.h"
 
-Loader::Loader(ssize_t fd) : fd_(fd), hdr_(0), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
-                              userspace_debug_info_(0) {}
+Loader::Loader(ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
+                              userspace_debug_info_(nullptr) {}
 
-Loader::Loader(Loader &parent_loader, size_t fd) : fd_(fd), hdr_(new Elf::Ehdr(*parent_loader.hdr_)),
-                                                    phdrs_(parent_loader.phdrs_),
-                                                    program_binary_lock_("Loader::program_binary_lock_"),
-                                                    userspace_debug_info_(0) {}
+Loader::Loader(Loader &parent_loader, ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(),
+                                        program_binary_lock_(parent_loader.program_binary_lock_.getName()),
+                                        userspace_debug_info_(parent_loader.userspace_debug_info_) {}
 Loader::~Loader()
 {
   delete userspace_debug_info_;
@@ -46,13 +45,9 @@ Loader* Loader::createLoader(ssize_t fd)
   return loader;
 }
 
-Loader* Loader::copyLoader(Loader &parent_loader, ssize_t fd)
+Loader* Loader::copyLoader(Loader *parent_loader, ssize_t fd)
 {
-  if (fd < 0) {
-    return nullptr;
-  }
-
-  Loader* loader = new Loader(parent_loader, fd);
+  auto* loader = new Loader(*parent_loader, fd);
 
   if (!loader->loadExecutableAndInitProcess()) {
     delete loader;

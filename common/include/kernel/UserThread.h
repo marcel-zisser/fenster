@@ -26,19 +26,21 @@ public:
         Info(UserThread* thread);
     } Info;
 
-    UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
-               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
+    UserThread(UserProcess* user_process, void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
     void preDestructor();
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
+    void* getUserStackStartPointer() const;
     void exit(size_t retval);
 
     size_t getVirtualPage() const;
-    void initStackMemory();
-    void setThreadRegisters(void* start_routine, void* arg, void* pthread_wrapper);
+    void createUserRegistersAndStack();
+    void copyUserRegistersAndStack(UserThread* parent_thread);
+    void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
+
 
     void requestCancellation();
 
@@ -61,7 +63,7 @@ public:
 private:
     UserProcess* user_process_;
 
-    size_t virtual_page_;
+    size_t stack_virtual_page_;
 
     bool cancel_queued_;
 

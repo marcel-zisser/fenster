@@ -7,50 +7,42 @@
 #include "offsets.h"
 #include "assert.h"
 
-UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid), cancel_queued_(false),
+UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
+            Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
+            user_process_(user_process), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
             detached_(false), detached_lock_("UserThread::detached_")
 {
-    user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
-
-    loader_ = user_process_->getLoader();
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    if(attr)
-    {
-        applyCreationAttributes(attr);
-    }
+    if (attr)
+      applyCreationAttributes(attr);
 
-    this->initStackMemory();
-
-    this->setThreadRegisters(start_routine, arg, pthread_wrapper);
+    createUserRegistersAndStack();
+    initializeStartRoutineRegisters(start_routine, arg, pthread_wrapper);
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
 
     debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
-
-    user_process_->increaseActiveThreads();
-    debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
+    debug(USERTHREAD, "ctor: Done loading %s\n", name_.c_str());
 
     switch_to_userspace_ = 1;
 }
 
-UserThread::UserThread(UserThread &user_thread, UserProcess *user_process) :
-            Thread(user_thread, user_process), virtual_page_(user_thread.virtual_page_),
-            cancel_queued_(false), cancel_state_(CancelState::CANCEL_ENABLE),
-            cancel_state_lock_("UserThread::cancel_state_"), cancel_type_(CancelType::CANCEL_DEFERRED),
-            cancel_type_lock_("UserThread::cancel_type_"), detached_(false),
-            detached_lock_("UserThread::detached_") {
+UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
+    Thread(parent_thread, child_process),
+    user_process_(child_process), stack_virtual_page_(parent_thread.stack_virtual_page_), cancel_queued_(false),
+    cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
+    cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
+    detached_(false), detached_lock_(parent_thread.detached_lock_.getName())
+{
+    assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
+    assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    loader_ = user_process->getLoader();
-    user_process_ = user_process;
-    assert((user_process_ != nullptr) && "A UserThread needs a child process to associate with");
-
+    copyUserRegistersAndStack(&parent_thread);
 }
 
 UserThread::~UserThread() {
@@ -152,7 +144,7 @@ Mutex &UserThread::getCancelTypeLock() {
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
   user_process_->getVirtualPageLock().acquire();
-  loader_->arch_memory_.unmapPage(virtual_page_);
+  loader_->arch_memory_.unmapPage(stack_virtual_page_);
   user_process_->getVirtualPageLock().release();
 
   this->kill();
@@ -220,26 +212,23 @@ Mutex &UserThread::getDetachedLock() {
 }
 
 size_t UserThread::getVirtualPage() const {
-  return virtual_page_;
+  return stack_virtual_page_;
 }
 
-void UserThread::initStackMemory(){
+void UserThread::createUserRegistersAndStack(){
   user_process_->getVirtualPageLock().acquire();
-  size_t page_for_stack = PageManager::instance()->allocPPN();
-
   // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
+  stack_virtual_page_ = user_process_->getRandomVPN();
+  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
-  virtual_page_ = user_process_->getRandomVPN();
-
-  //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,virtual_page_, (USER_BREAK / PAGE_SIZE));
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page_, page_for_stack, 1);
+  //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,stack_virtual_page_, (USER_BREAK / PAGE_SIZE));
+  bool vpn_mapped = loader_->arch_memory_.mapPage(stack_virtual_page_, stack_physical_page_, 1);
 
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
 
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
-                                   (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page_ - 1)),
-                                   getKernelStackStartPointer());
+                                   getUserStackStartPointer(), getKernelStackStartPointer());
 
 
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
@@ -247,7 +236,26 @@ void UserThread::initStackMemory(){
   user_process_->getVirtualPageLock().release();
 }
 
-void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthread_wrapper) {
+void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
+
+  user_process_->getVirtualPageLock().acquire();
+
+  stack_virtual_page_ = parent_thread->getVirtualPage();
+  assert(!loader_->arch_memory_.isPageMapped(stack_virtual_page_));
+
+  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+  bool vpn_mapped = loader_->arch_memory_.mapPage(stack_virtual_page_, stack_physical_page_, 1);
+  assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
+
+  ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
+  ArchThreads::setAddressSpace(this, loader_->arch_memory_);
+//  ArchThreads::copyPageContents(this, parent_thread);
+
+  user_process_->getVirtualPageLock().release();
+}
+
+
+void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper) {
 
   //TODO: Check Arguments
 
@@ -263,5 +271,11 @@ void UserThread::setThreadRegisters(void* start_routine, void* arg, void* pthrea
 
 void UserThread::applyCreationAttributes(thread_creation_attr* attr)
 {
+    assert(attr);
     this->detached_ = attr->detach_state;
+}
+
+void* UserThread::getUserStackStartPointer() const {
+  assert(user_process_->getVirtualPageLock().isHeldBy(currentThread));
+  return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - stack_virtual_page_ - 1));
 }

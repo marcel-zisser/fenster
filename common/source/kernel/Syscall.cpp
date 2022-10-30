@@ -140,12 +140,12 @@ void Syscall::exit(size_t exit_code)
 size_t Syscall::fork()
 {
   UserProcess* parent_process = ((UserThread*)currentThread)->getUserProcess();
-  size_t child_process_pid = ProcessRegistry::instance()->forkParentProcess(parent_process);
+  size_t child_process_id = ProcessRegistry::instance()->forkProcess(parent_process);
 
-  // TODO: inspect how the assertion handles -1 since it is a size_t
-  assert(child_process_pid <= 0 && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
+  // TODO: remove as assert later, the fork sould be allowed to fail, i think
+  assert(child_process_id == -1U && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
 
-  return child_process_pid;
+  return child_process_id;
 }
 
 size_t Syscall::write(size_t fd, pointer buffer, size_t size)
@@ -280,7 +280,7 @@ size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__(
           return -1;
       }
   }
-  new_thread = current_process->createNewUserThread(start_routine, arg, pthread_wrapper, attr_copy);
+  new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attr_copy);
 
   Scheduler::instance()->addNewThread(new_thread);
 
@@ -552,7 +552,7 @@ int Syscall::execv(const char* path, char *const argv[]){
 
     currentThread->loader_ = current_process->getLoader();
 
-    ((UserThread*)currentThread)->initStackMemory();
+  ((UserThread *) currentThread)->createUserRegistersAndStack();
 
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
