@@ -20,7 +20,7 @@ Loader::Loader(ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(), program_binary_lo
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(),
                                         program_binary_lock_(parent_loader.program_binary_lock_.getName()),
-                                        userspace_debug_info_(parent_loader.userspace_debug_info_) {}
+                                        userspace_debug_info_(nullptr) {}
 Loader::~Loader()
 {
   delete userspace_debug_info_;
