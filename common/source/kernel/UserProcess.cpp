@@ -31,7 +31,6 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        thread_counter_lock_("UserProcess::thread_counter_"),
         virtual_page_lock_("UserThread::stack_virtual_page_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -47,9 +46,7 @@ UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* 
 
   increaseActiveThreads();
 
-  thread_counter_lock_.acquire();
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), active_threads_, thread_counter_);
-  thread_counter_lock_.release();
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), getActiveThreadCount(), getThreadCount());
 
   return new_thread;
 }
@@ -75,7 +72,6 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         is_initialized_(true), thread_counter_(0),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        thread_counter_lock_(parent_process.thread_counter_lock_.getName()),
         virtual_page_lock_(parent_process.virtual_page_lock_.getName())
 {
   if (!loader_ || !fs_info_)
@@ -91,10 +87,8 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   thread_map_[child_thread->getTID()] = new UserThread::Info(child_thread);
   thread_map_lock_.release();
 
-  thread_counter_lock_.acquire();
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
-        getPid(), child_thread->getTID(), active_threads_, thread_counter_);
-  thread_counter_lock_.release();
+        getPid(), child_thread->getTID(), getActiveThreadCount(), getThreadCount());
 
   return child_thread;
 }
@@ -124,8 +118,13 @@ size_t UserProcess::getPid() const {
   return pid_;
 }
 
-size_t UserProcess::getThreadCounter() const {
-  return thread_counter_;
+size_t UserProcess::incrementThreadCount()
+{
+  return ArchThreads::atomic_add(thread_counter_, 1);
+}
+
+size_t UserProcess::getThreadCount() {
+  return ArchThreads::atomic_add(thread_counter_, 0);
 }
 
 const ustl::string &UserProcess::getFilename() const {
@@ -155,18 +154,17 @@ size_t UserProcess::generateNextTid()
   size_t new_threadID;
 
   thread_map_lock_.acquire();
-  thread_counter_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  while (thread_map_.count(thread_counter_) != 0){
-    thread_counter_++;
-  }
+
+  size_t thread_id;
+  do
+    thread_id = incrementThreadCount();
+  while (thread_map_.count(thread_id) != 0);
 
   thread_map_lock_.release();
-  new_threadID = thread_counter_;
+  ArchThreads::atomic_set(new_threadID, thread_counter_);
 
-  debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid() ,thread_counter_);
-
-  thread_counter_lock_.release();
+  debug(USERPROCESS, "[PROCESS %ld] NEW THREAD COUNTER: %ld\n",this->getPid(), getThreadCount());
 
   return new_threadID;
 }

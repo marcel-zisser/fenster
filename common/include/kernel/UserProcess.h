@@ -36,7 +36,7 @@ class UserProcess
     const ustl::string &getFilename() const;
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
-    size_t getThreadCounter() const;
+    size_t getThreadCount();
     ustl::map<size_t, UserThread::Info*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
@@ -55,6 +55,7 @@ class UserProcess
 
     void decreaseActiveThreads();
     void increaseActiveThreads();
+    size_t incrementThreadCount();
     void deleteFromMap(size_t tid);
     void deleteDeadThreadFromMap(size_t tid);
 
@@ -75,7 +76,6 @@ private:
     size_t active_threads_ = 0;
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
-    Mutex thread_counter_lock_;
     Mutex virtual_page_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
