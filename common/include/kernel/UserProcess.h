@@ -52,7 +52,6 @@ class UserProcess
     void setFd(int32 fd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
-    void setActiveThreads(size_t activeThreads);
 
     void decreaseActiveThreads();
     void increaseActiveThreads();

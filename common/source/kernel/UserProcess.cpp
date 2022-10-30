@@ -309,12 +309,6 @@ void UserProcess::setFilename(const ustl::string &filename) {
   filename_ = filename;
 }
 
-void UserProcess::setActiveThreads(size_t activeThreads) {
-  active_threads_lock_.acquire();
-  active_threads_ = activeThreads;
-  active_threads_lock_.release();
-}
-
 size_t UserProcess::getActiveThreads() {
   ScopeLock lock(active_threads_lock_);
   return active_threads_;
