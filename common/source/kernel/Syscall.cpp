@@ -143,7 +143,7 @@ size_t Syscall::fork()
   size_t child_process_id = ProcessRegistry::instance()->forkProcess(parent_process);
 
   // TODO: remove as assert later, the fork sould be allowed to fail, i think
-  assert(child_process_id == -1U && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
+  assert(child_process_id != -1U && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
 
   return child_process_id;
 }
