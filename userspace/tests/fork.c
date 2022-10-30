@@ -15,14 +15,14 @@ void basicForkTest()
 {
   int id = fork();
   if (id == 0) {
-    printf("%s: Child Process Running", BASIC_FORK_TEST);
+    printf("%s: Child Process Running\n", BASIC_FORK_TEST);
     exit(id);
   }
   else if (id > 0) {
-    printf("%s: Parent Process Continuing", BASIC_FORK_TEST);
+    printf("%s: Parent Process Continuing\n", BASIC_FORK_TEST);
   }
   else {
-    printf("%s: Fork failed", BASIC_FORK_TEST);
+    printf("%s: Fork failed\n", BASIC_FORK_TEST);
   }
 }
 
