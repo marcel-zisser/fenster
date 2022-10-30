@@ -6,6 +6,7 @@
 #include "Console.h"
 #include "offsets.h"
 #include "assert.h"
+#include "ArchMemory.h"
 
 UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
             Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
@@ -249,7 +250,9 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
   ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-//  ArchThreads::copyPageContents(this, parent_thread);
+
+  uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->stack_virtual_page_).page_ppn;
+  memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page_), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
 
   user_process_->getVirtualPageLock().release();
 }
