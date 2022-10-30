@@ -48,8 +48,8 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
 
 UserThread::~UserThread() {
 
-  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. Number of active threads: %zu. No active threads: %d\n",
-        getTID(), user_process_->getActiveThreads(), user_process_->hasFinished());
+  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. No active threads: %d\n",
+        getTID(), user_process_->hasFinished());
 
   user_process_->decreaseActiveThreads();
 
