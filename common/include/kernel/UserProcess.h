@@ -59,8 +59,6 @@ class UserProcess
     void deleteDeadThreadFromMap(size_t tid);
 
     size_t generateNextTid();
-
-    bool hasFinished();
     bool isInDeadThreadMap(const size_t thread_id);
 
 private:

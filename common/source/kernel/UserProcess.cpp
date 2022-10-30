@@ -173,21 +173,6 @@ size_t UserProcess::generateNextTid()
   return new_threadID;
 }
 
-bool UserProcess::hasFinished() {
-  bool retval;
-
-  active_threads_lock_.acquire();
-
-  if (active_threads_ == 0){
-    retval = true;
-  } else {
-    retval = false;
-  }
-
-  active_threads_lock_.release();
-  return retval;
-}
-
 bool UserProcess::isInDeadThreadMap(const size_t thread_id) {
   assert(dead_thread_map_lock_.isHeldBy(currentThread));
 
