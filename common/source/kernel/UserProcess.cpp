@@ -252,5 +252,24 @@ size_t UserProcess::getActiveThreads() {
   return active_threads_;
 }
 
+void UserProcess::clearThreads(){
+  this->getThreadMapLock().acquire();
+  ustl::list<size_t> tid_list;
 
+  for (auto thread_info : this->getThreadMap()){
+    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
+      assert((currentThread != nullptr) && "Current Thread should never be null");
+      size_t tid = thread_info.second->thread_->getTID();
+      thread_info.second->thread_->preDestructor();
+      tid_list.push_back(tid);
+    }
+  }
+
+  for (size_t tid : tid_list){
+    debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
+    this->deleteFromMap(tid);
+  }
+
+  this->getThreadMapLock().release();
+}
 

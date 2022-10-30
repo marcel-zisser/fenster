@@ -144,7 +144,6 @@ void UserThread::preDestructor(){
   user_process_->getVirtualPageLock().release();
 
   this->kill();
-
 }
 
 void UserThread::exit(size_t retval) {

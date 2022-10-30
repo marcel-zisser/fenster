@@ -109,28 +109,8 @@ void Syscall::exit(size_t exit_code)
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  //ustl::map<size_t, UserThread::Info*>::iterator iterator;
 
-  current_process->getThreadMapLock().acquire();
-  /*for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
-  {
-      if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
-      {
-          assert((currentThread != nullptr) && "Current Thread should never be null");
-          debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", iterator->second->thread_->getTID(), currentThread->getTID());
-          iterator->second->thread_->preDestructor();
-      }
-  }*/
-  debug(SYSCALL, "SIZE OF MAP %lu\n",current_process->getThreadMap().size());
-  for (auto thread_info : current_process->getThreadMap()){
-    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
-      assert((currentThread != nullptr) && "Current Thread should never be null");
-      //debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", thread_info.second->thread_->getTID(), currentThread->getTID());
-      debug(SYSCALL, "IN LOOP\n");
-      thread_info.second->thread_->preDestructor();
-    }
-  }
-  current_process->getThreadMapLock().release();
+  current_process->clearThreads();
   pthread_exit(exit_code);
 }
 
@@ -540,7 +520,6 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
     }*/
 
-    //TODO: check if call is even valid before deleting anything
     //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
 
 
@@ -549,19 +528,8 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
     int32 old_fd = current_process->getFd();
 
-    //Killing remaining Threads
-    current_process->getThreadMapLock().acquire();
-    debug(SYSCALL, "SIZE OF MAP %lu\n",current_process->getThreadMap().size());
-    for (auto thread_info : current_process->getThreadMap()){
-      if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
-        assert((currentThread != nullptr) && "Current Thread should never be null");
-        //debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", thread_info.second->thread_->getTID(), currentThread->getTID());
-        thread_info.second->thread_->preDestructor();
-      }
-    }
-
-    //TODO: FIGURE OUT PROBLEM WITH DESTRUCTION (DELETING FROM MAP AND UNMAPPING PROBLEM)
-    current_process->getThreadMapLock().release();
+    //killing running threads
+    current_process->clearThreads();
 
     //Setting new values (Process & Thread)
     current_process->setFilename(local_path);

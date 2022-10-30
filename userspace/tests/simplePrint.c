@@ -5,6 +5,7 @@
 
 
 int main(){
-  printf("Reached new main function\n");
+  printf("Reached new main function - press key to exit\n");
+  //getchar();
   return 0;
 }
