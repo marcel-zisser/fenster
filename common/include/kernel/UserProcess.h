@@ -76,7 +76,6 @@ private:
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
     Mutex thread_counter_lock_;
-    Mutex active_threads_lock_;
     Mutex virtual_page_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);

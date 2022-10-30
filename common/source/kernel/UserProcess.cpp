@@ -32,7 +32,6 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         thread_counter_(0), thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
         thread_counter_lock_("UserProcess::thread_counter_"),
-        active_threads_lock_("UserProcess::active_threads_"),
         virtual_page_lock_("UserThread::stack_virtual_page_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -77,7 +76,6 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
         thread_counter_lock_(parent_process.thread_counter_lock_.getName()),
-        active_threads_lock_(parent_process.active_threads_lock_.getName()),
         virtual_page_lock_(parent_process.virtual_page_lock_.getName())
 {
   if (!loader_ || !fs_info_)
@@ -220,15 +218,12 @@ void UserProcess::decreaseActiveThreads(){
   ArchThreads::atomic_add(active_threads_, -1);
 }
 
-size_t UserProcess::getActiveThreadCount()
-{
-  return ArchThreads::atomic_add(active_threads_, 0);
+void UserProcess::increaseActiveThreads() {
+  ArchThreads::atomic_add(active_threads_, 1);
 }
 
-void UserProcess::increaseActiveThreads() {
-  active_threads_lock_.acquire();
-  active_threads_++;
-  active_threads_lock_.release();
+size_t UserProcess::getActiveThreadCount() {
+  return ArchThreads::atomic_add(active_threads_, 0);
 }
 
 void UserProcess::deleteFromMap(size_t tid){
