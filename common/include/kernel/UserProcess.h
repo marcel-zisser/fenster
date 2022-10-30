@@ -46,6 +46,7 @@ class UserProcess
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
+    size_t getActiveThreadCount();
 
     // Setters
     void setFd(int32 fd);

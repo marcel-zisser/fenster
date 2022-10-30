@@ -232,9 +232,12 @@ Mutex &UserProcess::getVirtualPageLock() {
 }
 
 void UserProcess::decreaseActiveThreads(){
-  active_threads_lock_.acquire();
-  active_threads_--;
-  active_threads_lock_.release();
+  ArchThreads::atomic_add(active_threads_, -1);
+}
+
+size_t UserProcess::getActiveThreadCount()
+{
+  return ArchThreads::atomic_add(active_threads_, 0);
 }
 
 void UserProcess::increaseActiveThreads() {
