@@ -71,7 +71,7 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
   return child_process;
 }
 UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(generateNextTid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)), loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        pid_(ProcessRegistry::instance()->generateNextPid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)), loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)), filename_(parent_process.filename_),
         is_initialized_(true), thread_counter_(0),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
