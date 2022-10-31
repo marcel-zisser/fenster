@@ -245,10 +245,26 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
+  }
+
+  if (attr && (pointer)attr <= USER_BREAK) {
+    *attr = *attr;
+  }
+
+  if (start_routine && (pointer)start_routine <= USER_BREAK) {
+    *(size_t*)start_routine = *(size_t*)start_routine;
+  }
+
+  if (arg && (pointer)arg <= USER_BREAK) {
+    *(size_t*)arg = *(size_t*)arg;
+  }
+
+  if (pthread_wrapper && (pointer)pthread_wrapper <= USER_BREAK) {
+    *(size_t*)pthread_wrapper = *(size_t*)pthread_wrapper;
   }
 
   UserThread* new_thread;
