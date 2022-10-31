@@ -46,15 +46,13 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
     copyUserRegistersAndStack(&parent_thread);
 }
 
-UserThread::~UserThread() {
-
-  user_process_->decreaseActiveThreads();
-
-  size_t active_thread_count = user_process_->getActiveThreadCount();
+UserThread::~UserThread()
+{
+  size_t previous_active_thread_count = user_process_->decreaseActiveThreads();
   debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. Number of active threads : %zu\n",
-        getTID(), active_thread_count);
+        getTID(), previous_active_thread_count-1);
 
-  if (active_thread_count == 0) {
+  if (previous_active_thread_count == 1) {
     delete user_process_;
     user_process_= nullptr;
   }
@@ -62,8 +60,8 @@ UserThread::~UserThread() {
 }
 
 UserThread::Info::Info(UserThread *thread) :
-    thread_(thread), joiner_(nullptr), joiner_count(0), retval_(0), retval_lock_("UserThread::Info::retval_"),
-    retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
+        thread_(thread), joiner_(nullptr), joiner_count_(0), retval_(0),
+        retval_ready_(&thread->getUserProcess()->getThreadMapLock(), "UserThread::Info::retval_ready_"){}
 
 void UserThread::Run()
 {
@@ -164,34 +162,25 @@ void UserThread::exit(size_t retval) {
   if (this->detached_)
   {
       debug(USERTHREAD, "Broadcast to wake up the waiting threads");
-      thread_info->retval_lock_.acquire();
       thread_info->retval_ready_.broadcast();
-      thread_info->retval_lock_.release();
   }
-  else if (thread_info->joiner_count == 0 && !thread_info->joiner_)
+  else if (thread_info->joiner_count_ == 0 && !thread_info->joiner_)
   {
     debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
 
-    thread_info->retval_lock_.acquire();
     user_process_->getDeadThreadMapLock().acquire();
-
     user_process_->getDeadThreadMap()[this->getTID()] = thread_info->retval_;
-
     user_process_->getDeadThreadMapLock().release();
-    thread_info->retval_lock_.release();
 
     user_process_->deleteFromMap(this->getTID());
   }
   else
   {
-    thread_info->retval_lock_.acquire();
-
       thread_info->retval_ = retval;
       thread_info->is_retval_ready_ = true;
-    debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+      debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
 
       thread_info->retval_ready_.broadcast();
-      thread_info->retval_lock_.release();
   }
 
   user_process_->getThreadMapLock().release();

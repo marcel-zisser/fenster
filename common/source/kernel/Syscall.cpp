@@ -402,11 +402,13 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     // check if the thread is in the dead thread map
     current_process->getThreadMapLock().acquire();
     current_process->getDeadThreadMapLock().acquire();
+
     if (current_process->isInDeadThreadMap(thread))
     {
       debug(SYSCALL, "Thread %zu is in the dead thread map\n", thread);
       *value_ptr = (void*)current_process->getDeadThreadMap()[thread];
       current_process->deleteDeadThreadFromMap(thread);
+
       current_process->getDeadThreadMapLock().release();
       current_process->getThreadMapLock().release();
       return 0;
@@ -421,10 +423,10 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     {
       debug(SYSCALL, "joinee_thread id %zu is not in the thread map of the current process\n", thread);
       current_process->getThreadMapLock().release();
-      return -1;
+      return return_value;
     }
 
-    joinee_thread_info->joiner_count++;
+    joinee_thread_info->joiner_count_++;
     joinee_thread = joinee_thread_info->thread_;
     assert(joinee_thread && "Joinee thread should NOT be null, in that case it should have been in the dead thread map");
 
@@ -457,12 +459,9 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (!joinee_thread_info->joiner_ )
       joinee_thread_info->joiner_ = (UserThread*)currentThread;
 
-    joinee_thread_info->retval_lock_.acquire();
     if(!joinee_thread_info->is_retval_ready_)
     {
-      current_process->getThreadMapLock().release();
       joinee_thread_info->retval_ready_.wait();
-      current_process->getThreadMapLock().acquire();
     }
 
     if(!joinee_thread_info->is_retval_ready_ && joinee_thread->isDetached()) // thread was detached
@@ -486,15 +485,13 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     goto exit_after_join;
 
 exit_before_join:
-    joinee_thread_info->joiner_count--;
+    joinee_thread_info->joiner_count_--;
     current_process->getThreadMapLock().release();
     return return_value;
 
 exit_after_join:
-  joinee_thread_info->retval_lock_.release();
-
-  joinee_thread_info->joiner_count--;
-  if(joinee_thread_info->joiner_count == 0)
+  joinee_thread_info->joiner_count_--;
+  if(joinee_thread_info->joiner_count_ == 0)
   {
     debug(SYSCALL, "All threads wanting to join have exited\n");
     current_process->deleteFromMap(thread);
