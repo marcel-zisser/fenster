@@ -39,15 +39,13 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
 {
   UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
+  size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
   thread_map_lock_.release();
 
-  increaseActiveThreads();
-
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n", getPid(), new_thread->getTID(), getActiveThreadCount(),
-        getThreadIDCount());
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads);
 
   return new_thread;
 }
@@ -82,14 +80,14 @@ UserProcess::UserProcess(UserProcess &parent_process) :
 UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
 {
   UserThread* child_thread = new UserThread(*parent_thread, this);
-  increaseActiveThreads();
+  size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
   thread_map_[child_thread->getTID()] = new UserThread::Info(child_thread);
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
-        getPid(), child_thread->getTID(), getActiveThreadCount(), getThreadIDCount());
+        getPid(), child_thread->getTID(), active_threads, getThreadIDCount());
 
   return child_thread;
 }
@@ -117,15 +115,6 @@ UserProcess::~UserProcess()
 
 size_t UserProcess::getPid() const {
   return pid_;
-}
-
-size_t UserProcess::incrementThreadIDCount()
-{
-  return ArchThreads::atomic_add(thread_id_counter_, 1);
-}
-
-size_t UserProcess::getThreadIDCount() {
-  return ArchThreads::atomic_add(thread_id_counter_, 0);
 }
 
 const ustl::string &UserProcess::getFilename() const {
@@ -211,12 +200,21 @@ Mutex &UserProcess::getVirtualPageLock() {
   return virtual_page_lock_;
 }
 
-size_t UserProcess::decreaseActiveThreads(){
-  return ArchThreads::atomic_add(active_threads_, -1);
+size_t UserProcess::incrementThreadIDCount() {
+  return ArchThreads::atomic_add(thread_id_counter_, 1);
+}
+
+size_t UserProcess::getThreadIDCount() {
+  return ArchThreads::atomic_add(thread_id_counter_, 0);
+}
+
+
+size_t UserProcess::decreaseActiveThreads() {
+  return ArchThreads::atomic_add(active_threads_, -1) - 1;
 }
 
 size_t UserProcess::increaseActiveThreads() {
-  return ArchThreads::atomic_add(active_threads_, 1);
+  return ArchThreads::atomic_add(active_threads_, 1) + 1;
 }
 
 size_t UserProcess::getActiveThreadCount() {

@@ -2,16 +2,22 @@
 #include "pthread.h"
 #include "assert.h"
 
+//---------------------------------------------------------------------------------------------------------------------
 #define BASIC_JOIN_TEST "Basic Join Test"
-#define MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST "Multiple Threads Join One Thread Test"
-
 void basicJoinTest();
 void* basicJoinTestThread();
 
+//---------------------------------------------------------------------------------------------------------------------
+#define MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST "Multiple Threads Join One Thread Test"
 void multipleThreadsJoinOneThread();
 void* joiner(void* joiner_count);
 void* joinee();
 
+#define NUMBER_OF_JOINERS 500
+pthread_t joiner_ids[NUMBER_OF_JOINERS];
+pthread_t joinee_id;
+
+//---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
   basicJoinTest();
@@ -50,10 +56,6 @@ void basicJoinTest()
 }
 
 //---------------------------------------------------------------------------------------------------------------------
-#define NUMBER_OF_JOINERS 5
-pthread_t joiner_ids[NUMBER_OF_JOINERS];
-pthread_t joinee_id;
-
 void* joinee()
 {
   printf("%s: Joinee: started\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST);
