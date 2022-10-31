@@ -287,7 +287,8 @@ void UserProcess::setFilename(const ustl::string &filename) {
 }
 
 void UserProcess::clearThreads(){
-  this->getThreadMapLock().acquire();
+  if (!getThreadMapLock().isHeldBy(currentThread))
+    this->getThreadMapLock().acquire();
   ustl::list<size_t> tid_list;
 
   for (auto thread_info : this->getThreadMap()){
