@@ -143,6 +143,7 @@ Mutex &UserThread::getCancelTypeLock() {
 
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
+
   user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.unmapPage(stack_virtual_page_);
   user_process_->getVirtualPageLock().release();

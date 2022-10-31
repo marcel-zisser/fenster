@@ -4,6 +4,7 @@
 #include "Mutex.h"
 #include "UserThread.h"
 #include "syscall-definitions.h"
+#include "ulist.h"
 
 class UserThread;
 
@@ -58,6 +59,8 @@ class UserProcess
     size_t incrementThreadIDCount();
     void deleteFromMap(size_t tid);
     void deleteDeadThreadFromMap(size_t tid);
+
+    void clearThreads();
 
     size_t generateNextTid();
     bool isInDeadThreadMap(const size_t thread_id);
