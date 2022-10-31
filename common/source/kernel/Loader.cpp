@@ -181,6 +181,7 @@ bool Loader::loadExecutableAndInitProcess()
 
 bool Loader::loadDebugInfoIfAvailable()
 {
+  userspace_debug_info_ = 0;
   assert(!userspace_debug_info_ && "You may not load User Debug Info twice!");
 
   debug(USERTRACE, "loadDebugInfoIfAvailable start\n");

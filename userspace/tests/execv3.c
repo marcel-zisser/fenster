@@ -20,11 +20,11 @@ int main(){
   printf("\nPress Key to start Testcase: Execv (Testing: exec killing running threads)\n");
   getchar();
   pthread_t threads[5];
-  pthread_create(&threads[0], NULL, PTHREAT_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
-  pthread_create(&threads[1], NULL, PTHREAT_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
-  pthread_create(&threads[2], NULL, PTHREAT_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
-  pthread_create(&threads[3], NULL, PTHREAT_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
-  pthread_create(&threads[4], NULL, PTHREAT_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
+  pthread_create(&threads[0], NULL, PTHREAD_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
+  pthread_create(&threads[1], NULL, PTHREAD_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
+  pthread_create(&threads[2], NULL, PTHREAD_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
+  pthread_create(&threads[3], NULL, PTHREAD_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
+  pthread_create(&threads[4], NULL, PTHREAD_FUNCTION_CAST(threadPrint), PTHREAD_PARAMETER_CAST(0));
   printf("Threads are now running - press key to call execv\n");
   getchar();
   execv("/usr/pthreadCreate1.sweb", NULL);
