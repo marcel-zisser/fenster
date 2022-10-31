@@ -216,7 +216,7 @@ uint32 UserProcess::getRandomVPN()
     rand = rand + expos;
     rand = rand % (USER_BREAK / PAGE_SIZE -1);
 
-  } while(loader_->arch_memory_.isPageMapped(rand));
+  } while(loader_->arch_memory_.isPageMapped(rand) || (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - rand - 1)) > (USER_BREAK / 2));
   return rand;
 }
 
