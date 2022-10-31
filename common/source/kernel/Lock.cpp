@@ -105,7 +105,7 @@ void Lock::checkForDeadLock()
     debug(LOCK, "Deadlock: Lock: %s (%p), held already by currentThread: %s (%p).\n",
           name_, this, currentThread->getName(), currentThread);
     printStatus();
-    assert(false && this->getName());
+    assert(false);
   }
   checkForCircularDeadLock(currentThread, this);
 }
