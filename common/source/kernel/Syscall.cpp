@@ -537,7 +537,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       new_loader = Loader::createLoader(new_fd);
     }
 
-    if (!new_loader || !new_loader->loadExecutableAndInitProcess())
+    if (!new_loader)
     {
       debug(SYSCALL, "Error in execv: loading failed.\n");
       return -1;
@@ -583,7 +583,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
 
-  ((UserThread *) currentThread)->createUserRegistersAndStack();
+    ((UserThread *) currentThread)->createUserRegistersAndStack();
 
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
