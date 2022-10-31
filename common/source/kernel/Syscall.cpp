@@ -112,28 +112,8 @@ void Syscall::exit(size_t exit_code)
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  //ustl::map<size_t, UserThread::Info*>::iterator iterator;
 
-  current_process->getThreadMapLock().acquire();
-  /*for(iterator = current_process->getThreadMap().begin(); iterator != current_process->getThreadMap().end(); iterator++)
-  {
-      if(iterator->second->thread_ && iterator->second->thread_ != currentThread)
-      {
-          assert((currentThread != nullptr) && "Current Thread should never be null");
-          debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", iterator->second->thread_->getTID(), currentThread->getTID());
-          iterator->second->thread_->preDestructor();
-      }
-  }*/
-  debug(SYSCALL, "SIZE OF MAP %lu\n",current_process->getThreadMap().size());
-  for (auto thread_info : current_process->getThreadMap()){
-    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
-      assert((currentThread != nullptr) && "Current Thread should never be null");
-      //debug(SYSCALL, "Calling PreDestructor of %zd current thread %zd\n", thread_info.second->thread_->getTID(), currentThread->getTID());
-      debug(SYSCALL, "IN LOOP\n");
-      thread_info.second->thread_->preDestructor();
-    }
-  }
-  current_process->getThreadMapLock().release();
+  current_process->clearThreads();
   pthread_exit(exit_code);
 }
 
@@ -523,12 +503,70 @@ size_t Syscall::pthread_detach(size_t thread_id) {
         return -1;
 }
 
-int Syscall::execv(const char* path, char *const argv[]){
-    debug(SYSCALL, "[EXEC]Arguments received %s %s %s %s %s\n", path, argv[0], argv[1], argv[2], argv[3]);
+int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
+    debug(SYSCALL, "EXECV starting\n");
 
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
-    //TODO: check if call is even valid before deleting anything
-    //TODO: kill remaining threads and clean up
+    ustl::string local_path;
+    ustl::string temp_arg;
+    size_t i = 0;
+    //size_t j = 0;
+
+    if ((path == nullptr) || (pointer)path > USER_BREAK){
+      return -1;
+    }
+
+    //Checking every single address of the path
+    for (i = 0; path[i] != '\0'; i++){
+      if ((pointer)&path[i] >= USER_BREAK || &path[i] == nullptr){
+        return -1;
+      }
+      local_path.push_back(path[i]);
+    }
+
+    /*
+    //Checks for argv
+    if ((argv == nullptr) || (pointer)argv > USER_BREAK){
+      return -1;
+    }*/
+
+    auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
+    Loader* new_loader = nullptr;
+
+    if (new_fd >= 0){
+      new_loader = Loader::createLoader(new_fd);
+    }
+
+    if (!new_loader)
+    {
+      debug(SYSCALL, "Error in execv: loading failed.\n");
+      return -1;
+    }
+
+    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
+    /*current_process->getVirtualPageLock().acquire();
+    size_t page_for_stack = PageManager::instance()->allocPPN();
+
+    auto virtual_page = current_process->getRandomVPN();
+    bool vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
+    assert(vpn_mapped && "Virtual page was already mapped!");
+    auto page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
+    debug(SYSCALL, "Page-Start: %p", page_start);
+    current_process->getVirtualPageLock().release();
+
+    //Checking every single address of every argument
+    for (i = 0; argv[i]; i++){
+      temp_arg = "";
+      for (j = 0; argv[i][j] != '\0'; j++){
+        if ((pointer)&argv[i][j] >= USER_BREAK || &argv[i][j] == nullptr){
+          return -1;
+        }
+        temp_arg.push_back(argv[i][j]);
+      }
+      //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
+    }*/
+
+    //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
 
 
     //Get old Resources which need to be cleared later
@@ -536,20 +574,16 @@ int Syscall::execv(const char* path, char *const argv[]){
     size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
     int32 old_fd = current_process->getFd();
 
+    //killing running threads
+    current_process->clearThreads();
 
-    current_process->setFilename(path);
-    current_process->setFd((VfsSyscall::open(path, O_RDONLY)));
-
-
-    current_process->setLoader( Loader::createLoader(current_process->getFd()));
-
-    if (!current_process->getLoader()) {
-      assert(false && "something wrong with loader"); // TODO: handle correctly
-    }
-
+    //Setting new values (Process & Thread)
+    current_process->setFilename(local_path);
+    current_process->setFd(new_fd);
+    current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
 
-  ((UserThread *) currentThread)->createUserRegistersAndStack();
+    ((UserThread *) currentThread)->createUserRegistersAndStack();
 
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
@@ -558,8 +592,7 @@ int Syscall::execv(const char* path, char *const argv[]){
     old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
 
-    //currentThread->switch_to_userspace_ = 1;
-    //TODO: figure out if we should close old FD
+
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;
 }

@@ -261,7 +261,7 @@ uint32 UserProcess::getRandomVPN()
     rand = rand + expos;
     rand = rand % (USER_BREAK / PAGE_SIZE -1);
 
-  } while(loader_->arch_memory_.isPageMapped(rand));
+  } while(loader_->arch_memory_.isPageMapped(rand) || (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - rand - 1)) > (USER_BREAK / 2));
   return rand;
 }
 
@@ -286,5 +286,24 @@ void UserProcess::setFilename(const ustl::string &filename) {
   filename_ = filename;
 }
 
+void UserProcess::clearThreads(){
+  this->getThreadMapLock().acquire();
+  ustl::list<size_t> tid_list;
 
+  for (auto thread_info : this->getThreadMap()){
+    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
+      assert((currentThread != nullptr) && "Current Thread should never be null");
+      size_t tid = thread_info.second->thread_->getTID();
+      thread_info.second->thread_->preDestructor();
+      tid_list.push_back(tid);
+    }
+  }
+
+  for (size_t tid : tid_list){
+    debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
+    this->deleteFromMap(tid);
+  }
+
+  this->getThreadMapLock().release();
+}
 
