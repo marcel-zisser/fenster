@@ -160,26 +160,27 @@ void UserThread::exit(size_t retval) {
   auto thread_info = user_process_->getThreadMap().at(getTID());
   thread_info->thread_ = nullptr;
 
-  if (this->detached_)
+  if (!thread_info->joiner_count_)
   {
-      debug(USERTHREAD, "Broadcast to wake up the waiting threads");
-      thread_info->retval_ready_.broadcast();
-  }
-  else if (thread_info->joiner_count_ == 0 && !thread_info->joiner_)
-  {
-    debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
+    assert(!thread_info->joiner_ && "There should be no joiner, when the joiner count is 0");
+    debug(USERTHREAD, "[%lu] Store return value %zu in the dead thread map\n", this->getTID(), retval);
 
-    user_process_->getDeadThreadMapLock().acquire();
-    user_process_->getDeadThreadMap()[this->getTID()] = thread_info->retval_;
-    user_process_->getDeadThreadMapLock().release();
+    if (!this->detached_) {
+      user_process_->getDeadThreadMapLock().acquire();
+      user_process_->getDeadThreadMap()[this->getTID()] = retval;
+      user_process_->getDeadThreadMapLock().release();
+    }
 
     user_process_->deleteFromMap(this->getTID());
   }
   else
   {
-      thread_info->retval_ = retval;
-      thread_info->is_retval_ready_ = true;
-      debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+      if (!this->detached_)
+      {
+        thread_info->retval_ = retval;
+        thread_info->is_retval_ready_ = true;
+        debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+      }
 
       thread_info->retval_ready_.broadcast();
   }
