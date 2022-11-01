@@ -65,7 +65,8 @@ uint32 Scheduler::schedule()
 
   if (((UserThread*)currentThread)->isCancelQueued() &&
       ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
-      ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS)
+      ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
+      currentThread->switch_to_userspace_)
   {
     debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
     currentThread->switch_to_userspace_ = 0;
