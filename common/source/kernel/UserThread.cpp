@@ -229,7 +229,6 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
-  // user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_stack_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
@@ -254,12 +253,10 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
   loader_->arch_memory_.getArchMemoryLock().release();
-//  user_process_->getVirtualPageLock().release();
 }
 
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
-//  user_process_->getVirtualPageLock().acquire();
   loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_stack_ = ustl::list<size_t>(parent_thread->virtual_pages_stack_);
   assert(!loader_->arch_memory_.isPageMapped(virtual_pages_stack_[0]));
@@ -274,8 +271,7 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
   uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->virtual_pages_stack_[0]).page_ppn;
   memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
 
-//  user_process_->getVirtualPageLock().release();
-  loader_->arch_memory_.getArchMemoryLock().acquire();
+  loader_->arch_memory_.getArchMemoryLock().release();
 }
 
 

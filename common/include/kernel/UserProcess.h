@@ -46,7 +46,6 @@ class UserProcess
     uint32 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
-    Mutex &getVirtualPageLock();
     size_t getActiveThreadCount();
 
     // Setters
@@ -83,7 +82,6 @@ private:
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
-    Mutex virtual_page_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

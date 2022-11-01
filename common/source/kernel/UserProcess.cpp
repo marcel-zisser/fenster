@@ -30,8 +30,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
         fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        virtual_page_lock_("UserThread::stack_virtual_page_") {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -70,8 +69,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)), fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_), is_initialized_(true),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        virtual_page_lock_(parent_process.virtual_page_lock_.getName())
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -194,10 +192,6 @@ Mutex &UserProcess::getThreadMapLock() {
 
 Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
-}
-
-Mutex &UserProcess::getVirtualPageLock() {
-  return virtual_page_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
