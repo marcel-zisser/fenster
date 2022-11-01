@@ -37,11 +37,11 @@ UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg
 }
 
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
-    Thread(parent_thread, child_process),
-    user_process_(child_process), virtual_pages_stack_(parent_thread.virtual_pages_stack_), cancel_queued_(false),
-    cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
-    cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
-    detached_(false), detached_lock_(parent_thread.detached_lock_.getName())
+        Thread(parent_thread, child_process),
+        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
+        cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
+        cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
+        detached_(false), detached_lock_(parent_thread.detached_lock_.getName())
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -147,16 +147,14 @@ Mutex &UserThread::getCancelTypeLock() {
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
-//  user_process_->getVirtualPageLock().acquire();
-loader_->arch_memory_.getArchMemoryLock().acquire();
+  loader_->arch_memory_.getArchMemoryLock().acquire();
 
-  for(auto vpn : virtual_pages_stack_)
+  for(auto vpn : virtual_pages_list_)
   {
     loader_->arch_memory_.unmapPage(vpn);
   }
+  virtual_pages_list_ = ustl::list<size_t>();
 
-  virtual_pages_stack_ = ustl::list<size_t>();
-  //  user_process_->getVirtualPageLock().release();
   loader_->arch_memory_.getArchMemoryLock().release();
   this->kill();
 }
@@ -214,7 +212,7 @@ Mutex &UserThread::getDetachedLock() {
 }
 
 ustl::list<size_t> &UserThread::getVirtualPagesList() {
-  return virtual_pages_stack_;
+  return virtual_pages_list_;
 }
 
 ustl::pair<size_t, size_t> &UserThread::getReservedVirtualPagesRange() {
@@ -230,23 +228,23 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
-  virtual_pages_stack_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
+  virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
   //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,stack_virtual_page_, (USER_BREAK / PAGE_SIZE));
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_stack_.back(), stack_physical_page_, 1);
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
   // Set reserved and guard ranges after vpn has for sure been mapped
-  reserved_virtual_pages_range_.first = virtual_pages_stack_.back() - 1;
-  reserved_virtual_pages_range_.second = virtual_pages_stack_.back() - num_reserved_pages;
-  guard_virtual_pages_range_.first = virtual_pages_stack_.back() - num_reserved_pages - 1;
-  guard_virtual_pages_range_.second = virtual_pages_stack_.back() - num_reserved_pages - num_guard_pages;
+  reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
+  reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;
+  guard_virtual_pages_range_.first = virtual_pages_list_.back() - num_reserved_pages - 1;
+  guard_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages - num_guard_pages;
 
   debug(USERTHREAD, "Reserved Range for thread %ld with VPN %ld: %ld-%ld\n",
-        getTID(), virtual_pages_stack_.back(), reserved_virtual_pages_range_.first, reserved_virtual_pages_range_.second);
+        getTID(), virtual_pages_list_.back(), reserved_virtual_pages_range_.first, reserved_virtual_pages_range_.second);
   debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
-        getTID(), virtual_pages_stack_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
+        getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
 
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
                                    getUserStackStartPointer(), getKernelStackStartPointer());
@@ -258,17 +256,17 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
-  virtual_pages_stack_ = ustl::list<size_t>(parent_thread->virtual_pages_stack_);
-  assert(!loader_->arch_memory_.isPageMapped(virtual_pages_stack_[0]));
+  virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
+  assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
 
   size_t stack_physical_page = PageManager::instance()->allocPPN();
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_stack_[0], stack_physical_page, 1);
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_[0], stack_physical_page, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
   ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-  uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->virtual_pages_stack_[0]).page_ppn;
+  uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->virtual_pages_list_[0]).page_ppn;
   memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
 
   loader_->arch_memory_.getArchMemoryLock().release();
@@ -297,5 +295,5 @@ void UserThread::applyCreationAttributes(thread_creation_attr* attr)
 
 void* UserThread::getUserStackStartPointer() const {
   assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
-  return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_stack_[0] - 1));
+  return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
 }

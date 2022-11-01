@@ -66,7 +66,7 @@ public:
 private:
     UserProcess* user_process_;
 
-    ustl::list<size_t> virtual_pages_stack_;
+    ustl::list<size_t> virtual_pages_list_;
     ustl::pair<size_t, size_t> reserved_virtual_pages_range_;
     ustl::pair<size_t, size_t> guard_virtual_pages_range_;
 
