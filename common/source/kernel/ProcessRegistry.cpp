@@ -135,8 +135,6 @@ void ProcessRegistry::createProcess(const char* path)
 
 size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 {
-  // TODO: when would fork fail and return is -1? - add this case
-
   UserProcess* child_process = UserProcess::copyUserProcess(parent_process);
   if (!child_process) {
     debug(PROCESS_REG, "Failed to fork userprocess %ld: %s\n", parent_process->getPid(), parent_process->getFilename().c_str());
