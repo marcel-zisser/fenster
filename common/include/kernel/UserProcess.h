@@ -48,6 +48,7 @@ class UserProcess
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
     size_t getActiveThreadCount();
+    UserProcess* getProcessRequestingWait();
 
     // Setters
     void setFd(int32 fd);
@@ -82,6 +83,7 @@ private:
     Mutex dead_thread_map_lock_;
     Mutex virtual_page_lock_;
 
+    UserProcess *process_requesting_wait;
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);
 };

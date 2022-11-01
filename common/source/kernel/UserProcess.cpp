@@ -31,7 +31,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        virtual_page_lock_("UserThread::stack_virtual_page_") {
+        virtual_page_lock_("UserThread::stack_virtual_page_"), process_requesting_wait(nullptr) {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -71,7 +71,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_), is_initialized_(true),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        virtual_page_lock_(parent_process.virtual_page_lock_.getName())
+        virtual_page_lock_(parent_process.virtual_page_lock_.getName()), process_requesting_wait(nullptr)
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -305,5 +305,9 @@ void UserProcess::clearThreads(){
   }
 
   this->getThreadMapLock().release();
+}
+
+UserProcess* UserProcess::getProcessRequestingWait() {
+  return process_requesting_wait;
 }
 
