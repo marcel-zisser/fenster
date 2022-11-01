@@ -236,7 +236,6 @@ size_t UserProcess::getActiveThreadCount() {
   return ArchThreads::atomic_add(active_threads_, 0);
 }
 
-
 void UserProcess::deleteFromMap(size_t tid){
   assert(thread_map_lock_.isHeldBy(currentThread));
 
@@ -258,7 +257,7 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
   if (dead_thread_map_.count(tid)) {
     debug(USERPROCESS, "DELETING FROM DEAD THREAD MAP %lu\n", tid);
     dead_thread_map_.erase(tid);
-    debug(SYSCALL, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
+    debug(USERPROCESS, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
     return;
   }
 
@@ -336,8 +335,4 @@ void UserProcess::clearThreads(){
 
   this->getThreadMapLock().release();
 }
-
-
-
-
 

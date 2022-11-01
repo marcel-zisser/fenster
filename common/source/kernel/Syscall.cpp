@@ -248,7 +248,7 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   current_process->getIsExitingLock().acquire();
@@ -260,6 +260,22 @@ size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__(
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
   }
+
+  if (attr && (pointer)attr <= USER_BREAK) {
+    *attr = *attr;
+  }
+
+  if (start_routine && (pointer)start_routine <= USER_BREAK) {
+    *(size_t*)start_routine = *(size_t*)start_routine;
+  }
+
+//  if (arg && (pointer)arg <= USER_BREAK) {
+//    *(size_t*)arg = *(size_t*)arg;
+//  }
+//
+//  if (pthread_wrapper && (pointer)pthread_wrapper <= USER_BREAK) {
+//    *(size_t*)pthread_wrapper = *(size_t*)pthread_wrapper;
+//  }
 
   UserThread* new_thread;
   thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
@@ -384,7 +400,8 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 
 void Syscall::pthread_exit(size_t retval)
 {
-    ((UserThread*)currentThread)->exit(retval);
+  debug(SYSCALL, "[%zu] pthread exit called with %zu\n", ((UserThread*)currentThread)->getTID(), retval);
+  ((UserThread*)currentThread)->exit(retval);
 }
 
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
