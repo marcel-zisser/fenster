@@ -153,7 +153,9 @@ void UserThread::preDestructor(){
   {
     loader_->arch_memory_.unmapPage(vpn);
   }
-  virtual_pages_list_ = ustl::list<size_t>();
+  virtual_pages_list_.clear();
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
   loader_->arch_memory_.getArchMemoryLock().release();
   this->kill();

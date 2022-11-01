@@ -594,10 +594,9 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     {
       old_loader->arch_memory_.unmapPage(vpn);
     }
-    old_pages = ustl::list<size_t>();
+    old_pages.clear();
     old_loader->arch_memory_.getArchMemoryLock().release();
     delete old_loader;
-
 
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;
