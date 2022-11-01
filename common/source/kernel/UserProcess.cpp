@@ -322,7 +322,7 @@ bool UserProcess::isReservedVPN(size_t vpn) const
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second->thread_;
-    if (vpn >= userThread->getReservedVirtualPagesRange().first && vpn >= userThread->getReservedVirtualPagesRange().second)
+    if (userThread && vpn >= userThread->getReservedVirtualPagesRange().first && vpn <= userThread->getReservedVirtualPagesRange().second)
     {
       return true;
     }
@@ -335,7 +335,7 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second->thread_;
-    if (vpn >= userThread->getGuardVirtualPagesRange().first && vpn >= userThread->getGuardVirtualPagesRange().second)
+    if (userThread && vpn >= userThread->getGuardVirtualPagesRange().first && vpn <= userThread->getGuardVirtualPagesRange().second)
     {
       return true;
     }
