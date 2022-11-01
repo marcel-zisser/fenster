@@ -312,16 +312,17 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
         return -1;
     }
 
-    auto currentUserThread = ((UserThread*)currentThread);
+    auto current_user_thread = ((UserThread*)currentThread);
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
-        ScopeLock lock(currentUserThread->getCancelStateLock());
+        current_user_thread->getCancelStateLock().acquire();
         if (oldstate && (pointer)oldstate <= USER_BREAK)
         {
-            *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+            *oldstate = static_cast<size_t>(current_user_thread->getCancelState());
         }
-        currentUserThread->setCancelState(CancelState(state));
+        current_user_thread->setCancelState(CancelState(state));
+        current_user_thread->getCancelStateLock().release();
         return 0;
     }
 
@@ -571,7 +572,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     //Get old Resources which need to be cleared later
     Loader* old_loader = current_process->getLoader();
-    size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
+    ustl::list<size_t> old_pages = ustl::list(((UserThread *)currentThread)->getVirtualPagesList());
     int32 old_fd = current_process->getFd();
 
     //killing running threads
@@ -588,10 +589,14 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
       VfsSyscall::close(old_fd);
-
-    old_loader->arch_memory_.unmapPage(old_page);
+    old_loader->arch_memory_.getArchMemoryLock().acquire();
+    for(auto vpn : old_pages)
+    {
+      old_loader->arch_memory_.unmapPage(vpn);
+    }
+    old_pages.clear();
+    old_loader->arch_memory_.getArchMemoryLock().release();
     delete old_loader;
-
 
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;

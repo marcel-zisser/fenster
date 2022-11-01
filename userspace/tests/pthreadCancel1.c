@@ -15,18 +15,6 @@ void fun()
     printf("[FUNCTION] Cancellation is now enabled. This text should never be shown.\n");
 }
 
-void async_fun()
-{
-    int oldtype;
-    pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &oldtype);
-
-    while(1)
-    {
-        oldtype++;
-    }
-
-}
-
 int main()
 {
     pthread_t thread;
