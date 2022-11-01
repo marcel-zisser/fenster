@@ -616,6 +616,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     Loader* old_loader = current_process->getLoader();
     size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
     int32 old_fd = current_process->getFd();
+    ArchThreadRegisters* old_user_registers = currentThread->user_registers_;
 
     //killing running threads
     current_process->clearThreads();
@@ -628,12 +629,16 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     ((UserThread *) currentThread)->createUserRegistersAndStack();
 
+
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
       VfsSyscall::close(old_fd);
 
+    delete old_user_registers;
+    old_user_registers = 0;
     old_loader->arch_memory_.unmapPage(old_page);
     delete old_loader;
+    old_loader = 0;
 
 
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
