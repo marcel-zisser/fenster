@@ -96,7 +96,7 @@ bool UserThread::isCancelQueued() const {
  * @return Current cancel state
  */
 CancelState UserThread::getCancelState() const {
-    assert(this->cancel_state_lock_.isHeldBy(currentThread) && "Accessing cancel state without locking it first!");
+    assert((!(Scheduler::instance()->isSchedulingEnabled()) || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state without locking it first!");
     return cancel_state_;
 }
 
@@ -105,7 +105,7 @@ CancelState UserThread::getCancelState() const {
  * @param cancelState New cancel state
  */
 void UserThread::setCancelState(CancelState cancelState) {
-    assert(this->cancel_state_lock_.isHeldBy(currentThread) && "Accessing cancel state without locking it first!");
+    assert((!(Scheduler::instance()->isSchedulingEnabled()) || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state without locking it first!");
     cancel_state_ = cancelState;
 }
 
