@@ -28,10 +28,11 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
-        fs_info_(fs_info), filename_(filename), is_initialized_(true),
+        fs_info_(fs_info), filename_(filename), is_initialized_(true), is_exiting_(false),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        virtual_page_lock_("UserThread::stack_virtual_page_") {
+        virtual_page_lock_("UserProcess::stack_virtual_page_"),
+        is_exiting_lock("UserProcess::is_exiting_"){
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -68,10 +69,11 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(ProcessRegistry::instance()->generateNextPid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)), fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_), is_initialized_(true),
+        filename_(parent_process.filename_), is_initialized_(true), is_exiting_(false),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        virtual_page_lock_(parent_process.virtual_page_lock_.getName())
+        virtual_page_lock_(parent_process.virtual_page_lock_.getName()),
+        is_exiting_lock(parent_process.is_exiting_lock.getName())
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -200,6 +202,19 @@ Mutex &UserProcess::getVirtualPageLock() {
   return virtual_page_lock_;
 }
 
+Mutex &UserProcess::getIsExitingLock() {
+  return is_exiting_lock;
+}
+
+bool UserProcess::isExiting() const {
+  assert(is_exiting_lock.isHeldBy(currentThread));
+  return is_exiting_;
+}
+
+void UserProcess::setIsExiting(bool isExiting) {
+  is_exiting_ = isExiting;
+}
+
 size_t UserProcess::incrementThreadIDCount() {
   return ArchThreads::atomic_add(thread_id_counter_, 1);
 }
@@ -220,6 +235,7 @@ size_t UserProcess::increaseActiveThreads() {
 size_t UserProcess::getActiveThreadCount() {
   return ArchThreads::atomic_add(active_threads_, 0);
 }
+
 
 void UserProcess::deleteFromMap(size_t tid){
   assert(thread_map_lock_.isHeldBy(currentThread));
@@ -288,9 +304,9 @@ void UserProcess::setFilename(const ustl::string &filename) {
 
 void UserProcess::clearThreads(){
   this->getThreadMapLock().acquire();
-  ustl::list<size_t> tid_list;
+  //ustl::list<size_t> tid_list;
 
-  for (auto thread_info : this->getThreadMap()){
+  /*for (auto thread_info : this->getThreadMap()){
     if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
       assert((currentThread != nullptr) && "Current Thread should never be null");
       size_t tid = thread_info.second->thread_->getTID();
@@ -302,8 +318,26 @@ void UserProcess::clearThreads(){
   for (size_t tid : tid_list){
     debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
     this->deleteFromMap(tid);
+  }*/
+
+  for (auto thread_info : this->getThreadMap()) {
+    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread *) currentThread)) {
+      thread_info.second->thread_->getCancelTypeLock().acquire();
+      thread_info.second->thread_->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
+      thread_info.second->thread_->getCancelTypeLock().release();
+
+      thread_info.second->thread_->getCancelStateLock().acquire();
+      thread_info.second->thread_->setCancelState(CancelState::CANCEL_ENABLE);
+      thread_info.second->thread_->getCancelStateLock().release();
+
+      thread_info.second->thread_->requestCancellation();
+    }
   }
 
   this->getThreadMapLock().release();
 }
+
+
+
+
 

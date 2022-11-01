@@ -170,7 +170,7 @@ void UserThread::exit(size_t retval) {
     debug(USERTHREAD, "[%lu]Store return value in the dead thread map\n", this->getTID());
 
     user_process_->getDeadThreadMapLock().acquire();
-    user_process_->getDeadThreadMap()[this->getTID()] = thread_info->retval_;
+    user_process_->getDeadThreadMap()[this->getTID()] = retval;
     user_process_->getDeadThreadMapLock().release();
 
     user_process_->deleteFromMap(this->getTID());

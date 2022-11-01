@@ -47,12 +47,17 @@ class UserProcess
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
+    Mutex &getIsExitingLock();
+
+    bool isExiting() const;
+
     size_t getActiveThreadCount();
 
     // Setters
     void setFd(int32 fd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
+    void setIsExiting(bool isExiting);
 
     size_t decreaseActiveThreads();
     size_t increaseActiveThreads();
@@ -72,6 +77,8 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
     bool is_initialized_;
+    bool is_exiting_;
+
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
@@ -81,6 +88,7 @@ private:
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
     Mutex virtual_page_lock_;
+    Mutex is_exiting_lock;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

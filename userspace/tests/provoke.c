@@ -3,6 +3,7 @@
 //
 #include "stdio.h"
 #include "pthread.h"
+#include "unistd.h"
 
 #define THREADCOUNT 100
 #define ROUNDS 1
@@ -17,7 +18,10 @@ void pthreadCreate3(){
 
 void callingExit(){
   //printf("Instruction-Pointer set correctly\n");
-  exit
+  while(wait == 1){
+
+  }
+  _exit(0);
 }
 
 void pthreadCreate1(){
@@ -27,7 +31,6 @@ void pthreadCreate1(){
 
   }
   pthread_create(&a, 0, (void*(*)(void*))&pthreadCreate3, 0);
-  pthread_exit(0);
 }
 
 
@@ -43,7 +46,7 @@ int main(){
     for (int i = 0; i < THREADCOUNT; i++){
       pthread_create(&threads[i], 0, (void*(*)(void*))&pthreadCreate1, 0);
     }
-    pthread_create(&threads[i], 0, (void*(*)(void*))&callingExit, 0);
+    pthread_create(&threads[0], 0, (void*(*)(void*))&callingExit, 0);
   }
   printf("Press Key to create");
   getchar();

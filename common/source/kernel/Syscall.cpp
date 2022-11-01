@@ -109,9 +109,13 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
 void Syscall::exit(size_t exit_code)
 {
   //TODO: Find a way to lock thread creation here
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getIsExitingLock().acquire();
+  current_process->setIsExiting(true);
+  current_process->getIsExitingLock().release();
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
-  auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
   current_process->clearThreads();
   pthread_exit(exit_code);
@@ -246,13 +250,19 @@ void Syscall::trace()
  */
 size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+  current_process->getIsExitingLock().acquire();
+  if (current_process->isExiting()){
+    return -1;
+  }
+  current_process->getIsExitingLock().release();
+
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
   }
 
   UserThread* new_thread;
   thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
-  auto current_process = ((UserThread*)currentThread)->getUserProcess();
   // TODO: Check arguments for correctness
 
   if (attr) {
@@ -268,6 +278,20 @@ size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__(
   {
     *thread = new_thread->getTID();
   }
+
+  current_process->getIsExitingLock().acquire();
+
+  if (current_process->isExiting()){
+    new_thread->getCancelTypeLock().acquire();
+    new_thread->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
+    new_thread->getCancelTypeLock().release();
+
+    new_thread->getCancelStateLock().acquire();
+    new_thread->setCancelState(CancelState::CANCEL_ENABLE);
+    new_thread->getCancelStateLock().release();
+  }
+  new_thread->requestCancellation();
+  current_process->getIsExitingLock().release();
 
   return 0;
 }
