@@ -43,7 +43,7 @@ class UserProcess
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
-    uint32 getRandomVPN();
+    uint32 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
@@ -64,6 +64,9 @@ class UserProcess
 
     size_t generateNextTid();
     bool isInDeadThreadMap(const size_t thread_id);
+
+    bool isReservedVPN(size_t vpn) const;
+    bool isGuadVPN(size_t vpn) const;
 
 private:
     size_t pid_;

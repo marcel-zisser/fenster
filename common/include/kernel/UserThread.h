@@ -4,11 +4,12 @@
 #include "Mutex.h"
 #include "Condition.h"
 #include "syscall-definitions.h"
+#include "ulist.h"
 
 class UserProcess;
 
-enum class __attribute__ ((__packed__)) CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
-enum class __attribute__ ((__packed__))CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+enum class CancelState: uint8 {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class CancelType: uint8 {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 
 class UserThread : public Thread {
 
@@ -25,7 +26,8 @@ public:
         Info(UserThread* thread);
     } Info;
 
-    UserThread(UserProcess* user_process, void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
+    UserThread(UserProcess* user_process, void* start_routine = nullptr, void* arg = nullptr,
+               void* pthread_wrapper = nullptr, thread_creation_attr* attr = nullptr, uint32 terminal_number = 0);
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
     void preDestructor();
@@ -35,11 +37,13 @@ public:
     void* getUserStackStartPointer() const;
     void exit(size_t retval);
 
-    size_t getVirtualPage() const;
-    void createUserRegistersAndStack();
+    ustl::list<size_t> &getVirtualPagesList();
+    ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
+    ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
+
+    void createUserRegistersAndStack(size_t stacksize = 20480, size_t guardsize = 4096);
     void copyUserRegistersAndStack(UserThread* parent_thread);
     void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
-
 
     void requestCancellation();
 
@@ -62,7 +66,9 @@ public:
 private:
     UserProcess* user_process_;
 
-    size_t stack_virtual_page_;
+    ustl::list<size_t> virtual_pages_stack_;
+    ustl::pair<size_t, size_t> reserved_virtual_pages_range_;
+    ustl::pair<size_t, size_t> guard_virtual_pages_range_;
 
     bool cancel_queued_;
 

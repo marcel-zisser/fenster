@@ -571,7 +571,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     //Get old Resources which need to be cleared later
     Loader* old_loader = current_process->getLoader();
-    size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
+    size_t old_page = ((UserThread *) currentThread)->getVirtualPagesList()[0];
     int32 old_fd = current_process->getFd();
 
     //killing running threads

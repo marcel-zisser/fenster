@@ -14,6 +14,8 @@
 #include <umemory.h>
 #include "File.h"
 #include "FileDescriptor.h"
+#include "UserThread.h"
+#include "UserProcess.h"
 
 Loader::Loader(ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
                               userspace_debug_info_(nullptr) {}
@@ -97,8 +99,7 @@ void Loader::loadPage(pointer virtual_address)
     }
   }
   program_binary_lock_.release();
-
-  if(!found_page_content)
+  if(!found_page_content && !((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
   {
     PageManager::instance()->freePPN(ppn);
     debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
