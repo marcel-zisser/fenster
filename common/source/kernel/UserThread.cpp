@@ -231,6 +231,8 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_list_.clear();
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
   virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
