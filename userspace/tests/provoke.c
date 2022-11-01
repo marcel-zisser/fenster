@@ -40,7 +40,7 @@ void pthreadCreate1(){
 int main(){
   pthread_t threads[THREADCOUNT];
 
-  printf("\nPress Key to start Testcase:: Pthread Create (Testing: Instruction-Pointer) (Threadcount 1)\n");
+  printf("\nPress Key to start Testcase:: Trying to call create while exiting\n");
   getchar();
   for (int rounds = 0; rounds < ROUNDS; rounds++ ){
     for (int i = 0; i < THREADCOUNT; i++){

@@ -305,8 +305,10 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     new_thread->getCancelStateLock().acquire();
     new_thread->setCancelState(CancelState::CANCEL_ENABLE);
     new_thread->getCancelStateLock().release();
+
+    new_thread->requestCancellation();
   }
-  new_thread->requestCancellation();
+
   current_process->getIsExitingLock().release();
 
   return 0;

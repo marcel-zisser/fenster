@@ -78,6 +78,7 @@ UserProcess* UserThread::getUserProcess() const {
  * If cancel type is async, thread exits immediately
  */
 void UserThread::requestCancellation() {
+    debug(USERTHREAD, "THREAD %lu REQUESTED CANCELLATION!\n", this->getTID());
     this->cancel_queued_ = true;
 }
 
