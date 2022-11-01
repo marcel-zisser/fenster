@@ -259,13 +259,13 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     *(size_t*)start_routine = *(size_t*)start_routine;
   }
 
-  if (arg && (pointer)arg <= USER_BREAK) {
-    *(size_t*)arg = *(size_t*)arg;
-  }
-
-  if (pthread_wrapper && (pointer)pthread_wrapper <= USER_BREAK) {
-    *(size_t*)pthread_wrapper = *(size_t*)pthread_wrapper;
-  }
+//  if (arg && (pointer)arg <= USER_BREAK) {
+//    *(size_t*)arg = *(size_t*)arg;
+//  }
+//
+//  if (pthread_wrapper && (pointer)pthread_wrapper <= USER_BREAK) {
+//    *(size_t*)pthread_wrapper = *(size_t*)pthread_wrapper;
+//  }
 
   UserThread* new_thread;
   thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
@@ -377,7 +377,8 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 
 void Syscall::pthread_exit(size_t retval)
 {
-    ((UserThread*)currentThread)->exit(retval);
+  debug(SYSCALL, "[%zu] pthread exit called with %zu\n", ((UserThread*)currentThread)->getTID(), retval);
+  ((UserThread*)currentThread)->exit(retval);
 }
 
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)

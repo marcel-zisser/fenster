@@ -242,7 +242,7 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
   if (dead_thread_map_.count(tid)) {
     debug(USERPROCESS, "DELETING FROM DEAD THREAD MAP %lu\n", tid);
     dead_thread_map_.erase(tid);
-    debug(SYSCALL, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
+    debug(USERPROCESS, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
     return;
   }
 
@@ -287,8 +287,6 @@ void UserProcess::setFilename(const ustl::string &filename) {
 }
 
 void UserProcess::clearThreads(){
-  if (!getThreadMapLock().isHeldBy(currentThread))
-    this->getThreadMapLock().acquire();
   ustl::list<size_t> tid_list;
 
   for (auto thread_info : this->getThreadMap()){
