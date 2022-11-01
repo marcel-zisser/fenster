@@ -312,16 +312,17 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
         return -1;
     }
 
-    auto currentUserThread = ((UserThread*)currentThread);
+    auto current_user_thread = ((UserThread*)currentThread);
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
-        ScopeLock lock(currentUserThread->getCancelStateLock());
+        current_user_thread->getCancelStateLock().acquire();
         if (oldstate && (pointer)oldstate <= USER_BREAK)
         {
-            *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+            *oldstate = static_cast<size_t>(current_user_thread->getCancelState());
         }
-        currentUserThread->setCancelState(CancelState(state));
+        current_user_thread->setCancelState(CancelState(state));
+        current_user_thread->getCancelStateLock().release();
         return 0;
     }
 

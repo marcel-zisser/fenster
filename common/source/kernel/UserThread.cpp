@@ -7,6 +7,7 @@
 #include "offsets.h"
 #include "assert.h"
 #include "ArchMemory.h"
+#include "ArchInterrupts.h"
 
 UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
             Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
@@ -96,7 +97,7 @@ bool UserThread::isCancelQueued() const {
  * @return Current cancel state
  */
 CancelState UserThread::getCancelState() const {
-    assert((!(Scheduler::instance()->isSchedulingEnabled()) || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state without locking it first!");
+    assert((!ArchInterrupts::testIFSet() || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state Getter without locking it first!");
     return cancel_state_;
 }
 
@@ -105,7 +106,7 @@ CancelState UserThread::getCancelState() const {
  * @param cancelState New cancel state
  */
 void UserThread::setCancelState(CancelState cancelState) {
-    assert((!(Scheduler::instance()->isSchedulingEnabled()) || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state without locking it first!");
+    assert(this->cancel_state_lock_.isHeldBy(currentThread) && "Accessing cancel state Setter without locking it first!");
     cancel_state_ = cancelState;
 }
 
@@ -114,7 +115,7 @@ void UserThread::setCancelState(CancelState cancelState) {
  * @return Current cancel type
  */
 CancelType UserThread::getCancelType() const {
-    assert(this->cancel_type_lock_.isHeldBy(currentThread) && "Accessing cancel type without locking it first!");
+    assert((!ArchInterrupts::testIFSet() || this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Getter without locking it first!");
     return cancel_type_;
 }
 
@@ -123,7 +124,7 @@ CancelType UserThread::getCancelType() const {
  * @param cancelType New cancel type
  */
 void UserThread::setCancelType(CancelType cancelType) {
-    assert(this->cancel_type_lock_.isHeldBy(currentThread) && "Accessing cancel type without locking it first!");
+    assert((this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Setter without locking it first!");
     cancel_type_ = cancelType;
 }
 
