@@ -34,6 +34,7 @@ class Syscall
   static size_t pthread_detach(size_t thread_id);
 
   static int execv(const char* path, char *const argv[]);
+  static size_t waitpid(size_t pid, pointer status, size_t options);
 
 };
 

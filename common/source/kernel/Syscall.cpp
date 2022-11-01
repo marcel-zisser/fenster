@@ -91,6 +91,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_execv:
       return_value = execv((const char*)arg1, (char* const *)arg2);
       break;
+    case sc_waitpid:
+      return_value = waitpid((size_t) arg1, (pointer) arg2, (size_t) arg3); // TODO: check if this casting is necessary
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -595,4 +598,9 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;
+}
+
+size_t Syscall::waitpid(size_t pid __attribute__((unused)), pointer status __attribute__((unused)), size_t options __attribute__((unused)))
+{
+  return 0;
 }
