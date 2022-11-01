@@ -110,10 +110,10 @@ void Syscall::exit(size_t exit_code)
 {
   //TODO: Find a way to lock thread creation here
 
+
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-
   current_process->clearThreads();
   pthread_exit(exit_code);
 }
