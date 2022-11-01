@@ -41,7 +41,7 @@ public:
     ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
     ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
 
-    void createUserRegistersAndStack(size_t stacksize = 20480, size_t guardsize = 4096);
+    void createUserRegistersAndStack(size_t stacksize = 20480, size_t guardsize = 4096, void* stack_addr = nullptr);
     void copyUserRegistersAndStack(UserThread* parent_thread);
     void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 

@@ -244,7 +244,7 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
   assert(false && "You are trying to delete a thread that is not in the dead thread thread map");
 }
 
-uint32 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
+uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
 {
   static uint64 prime = 5000011;
   static uint64 rand = 31337;
@@ -267,6 +267,29 @@ uint32 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     }
   } while(!found_page);
   return rand;
+}
+
+uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr)
+{
+  uint64 vpn = ((pointer)stack_addr / PAGE_SIZE);
+  debug(USERPROCESS, "Demanded page: %ld", vpn);
+  bool found_page = true;
+
+  for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
+  {
+    if (loader_->arch_memory_.isPageMapped(vpn + i) || isReservedVPN(vpn + i) || isGuadVPN(vpn + i))
+    {
+      found_page = false;
+      break;
+    }
+  }
+
+  if(found_page)
+  {
+    return vpn;
+  } else {
+    return getRandomVPN(num_stack_pages, num_guard_pages);
+  }
 }
 
 UserThread *UserProcess::getFirstUserThread() {

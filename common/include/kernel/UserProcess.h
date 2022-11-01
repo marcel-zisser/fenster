@@ -43,7 +43,9 @@ class UserProcess
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
-    uint32 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+    uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+    uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
+
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     size_t getActiveThreadCount();
