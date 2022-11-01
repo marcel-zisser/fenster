@@ -152,3 +152,41 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 
   return child_process->getPid();
 }
+
+size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, pointer status __attribute__((unused)), size_t options __attribute__((unused)))
+{
+  auto *current_process = wait_calling_thread->getUserProcess();
+
+  // check if the process on which wait is called is in the process map
+  process_map_lock_.acquire();
+
+  auto *child_process_to_wait = getProcessFromMap(pid);
+  if (child_process_to_wait == nullptr)
+  {
+    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
+                   "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
+    process_map_lock_.release();
+    return -1;
+  }
+
+  // check if process is waiting on itself
+  if (current_process == child_process_to_wait->getProcessRequestingWait())
+  {
+    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
+          wait_calling_thread->getTID(), current_process->getPid(), pid);
+
+    process_map_lock_.release();
+    return -1;
+  }
+
+}
+
+UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
+  assert(process_map_lock_.isHeldBy(currentThread));
+
+  if (process_map_.count(pid))
+    return process_map_[pid];
+  return nullptr;
+}
+
+

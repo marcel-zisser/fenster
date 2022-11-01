@@ -6,6 +6,7 @@
 #include "umap.h"
 
 class UserProcess;
+class UserThread;
 
 class ProcessRegistry : public Thread
 {
@@ -41,7 +42,10 @@ class ProcessRegistry : public Thread
     static ProcessRegistry* instance();
     void createProcess(const char* path);
     size_t forkProcess(UserProcess* parent_process);
+    size_t waitProcess(UserThread* wait_calling_thread, size_t pid, pointer status, size_t options);
     size_t generateNextPid();
+    UserProcess* getProcessFromMap(size_t pid);
+
 
   private:
 
