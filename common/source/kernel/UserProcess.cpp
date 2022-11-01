@@ -261,17 +261,17 @@ uint32 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     found_page = true;
     expos = expos * prime;
     rand = rand + expos;
-    rand = rand % (USER_BREAK / PAGE_SIZE - 1);
+    rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
 
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
-      if (loader_->arch_memory_.isPageMapped(rand + i))
+      if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
       {
         found_page = false;
         break;
       }
     }
-  } while(!found_page || rand < ((USER_BREAK / PAGE_SIZE) / 2));
+  } while(!found_page);
   return rand;
 }
 
@@ -322,7 +322,7 @@ bool UserProcess::isReservedVPN(size_t vpn) const
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second->thread_;
-    if (userThread && vpn >= userThread->getReservedVirtualPagesRange().first && vpn <= userThread->getReservedVirtualPagesRange().second)
+    if (userThread && vpn <= userThread->getReservedVirtualPagesRange().first && vpn >= userThread->getReservedVirtualPagesRange().second)
     {
       return true;
     }

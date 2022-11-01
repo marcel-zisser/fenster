@@ -588,12 +588,13 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
       VfsSyscall::close(old_fd);
-
+    old_loader->arch_memory_.getArchMemoryLock().acquire();
     for(auto vpn : old_pages)
     {
       old_loader->arch_memory_.unmapPage(vpn);
     }
     old_pages = ustl::list<size_t>();
+    old_loader->arch_memory_.getArchMemoryLock().release();
     delete old_loader;
 
 
