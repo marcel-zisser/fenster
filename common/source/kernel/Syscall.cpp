@@ -571,7 +571,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     //Get old Resources which need to be cleared later
     Loader* old_loader = current_process->getLoader();
-    size_t old_page = ((UserThread *) currentThread)->getVirtualPagesList()[0];
+    ustl::list<size_t> old_pages = ((UserThread *)currentThread)->getVirtualPagesList();
     int32 old_fd = current_process->getFd();
 
     //killing running threads
@@ -589,7 +589,11 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     if (old_fd > 0)
       VfsSyscall::close(old_fd);
 
-    old_loader->arch_memory_.unmapPage(old_page);
+    for(auto vpn : old_pages)
+    {
+      old_loader->arch_memory_.unmapPage(vpn);
+    }
+    old_pages = ustl::list<size_t>();
     delete old_loader;
 
 

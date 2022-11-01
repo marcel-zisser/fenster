@@ -111,6 +111,11 @@ void Loader::loadPage(pointer virtual_address)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
     PageManager::instance()->freePPN(ppn);
+  } else {
+    if (((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
+    {
+      ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
+    }
   }
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
 }

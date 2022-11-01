@@ -147,7 +147,11 @@ void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
   user_process_->getVirtualPageLock().acquire();
-  loader_->arch_memory_.unmapPage(virtual_pages_stack_[0]);
+  for(auto vpn : virtual_pages_stack_)
+  {
+    loader_->arch_memory_.unmapPage(vpn);
+  }
+  virtual_pages_stack_ = ustl::list<size_t>();
   user_process_->getVirtualPageLock().release();
 
   this->kill();
