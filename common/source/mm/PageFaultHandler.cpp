@@ -51,7 +51,7 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
   if (((UserThread*)currentThread)->isCancelQueued() &&
       ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
       ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
-      currentThread->switch_to_userspace_)
+      switch_to_us)
   {
     debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
     currentThread->switch_to_userspace_ = 0;

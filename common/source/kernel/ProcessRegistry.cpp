@@ -154,3 +154,9 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 
   return child_process->getPid();
 }
+
+void ProcessRegistry::removeFromProcessMap(size_t pid){
+  this->process_map_lock_.acquire();
+  this->process_map_.erase(pid);
+  this->process_map_lock_.release();
+}

@@ -110,7 +110,8 @@ UserProcess::~UserProcess()
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  // TODO: Remove deleted process from the process registry map
+  ProcessRegistry::instance()->removeFromProcessMap(this->getPid());
+
   if (is_initialized_)
     ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
 }
