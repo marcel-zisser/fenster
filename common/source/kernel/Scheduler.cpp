@@ -48,7 +48,7 @@ uint32 Scheduler::schedule()
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
-    if((*it)->loader_ ? (*(UserThread*)it).schedulable() : (*it)->schedulable())
+    if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
     {
         currentThread = *it;
         break;
