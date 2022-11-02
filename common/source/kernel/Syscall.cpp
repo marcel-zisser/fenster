@@ -553,7 +553,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     ustl::string local_path;
     ustl::string temp_arg;
     size_t i = 0;
-    size_t j = 0;
+    //size_t j = 0;
 
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
@@ -598,7 +598,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     current_process->getVirtualPageLock().release();*/
 
     //Checking every single address of every argument
-    for (i = 0; argv[i]; i++){
+    /*for (i = 0; argv[i]; i++){
       temp_arg = "";
       for (j = 0; argv[i][j] != '\0'; j++){
         if ((pointer)&argv[i][j] >= USER_BREAK || &argv[i][j] == nullptr){
@@ -608,7 +608,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       }
       debug(SYSCALL, "Temp arg %s Address %p\n", temp_arg.c_str(), argv[i]);
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
-    }
+    }*/
     /*debug(SYSCALL, "Temp arg printing\n");
     debug(SYSCALL, "Temp arg %p\n", argv[i] );
     if (argv[i-1][0] == NULL){
