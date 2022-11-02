@@ -4,8 +4,8 @@
 #include "stdio.h"
 
 
-int main(){
-  printf("Reached new main function - press key to exit\n");
+int main(int argc, char *argv[]){
+  printf("%d Arguments reached new main function - press key to exit\n", argc);
   //getchar();
   return 0;
 }

@@ -555,6 +555,8 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
     ustl::string local_path;
     ustl::string temp_arg;
+    ustl::list<ustl::string> arglist;
+    size_t bytecount = 0;
     size_t i = 0;
     size_t j = 0;
     size_t argc = 0;
@@ -612,8 +614,8 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
           VfsSyscall::close(new_fd);
         return -1;
       }
-      for (j = 0; argv[i][j] != '\0'; j++){
-        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || (pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr){
+      for (j = 0; argv[i][j] != '\0'; j++, bytecount++){
+        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || (pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || bytecount > PAGE_SIZE){
           delete new_loader;
           new_loader = nullptr;
           debug(USERPROCESS, "Deleted loader\n");
@@ -652,7 +654,12 @@ afterArg:
     currentThread->loader_ = current_process->getLoader();
 
     ((UserThread *) currentThread)->createUserRegistersAndStack();
-
+    if (argc > 0 && bytecount <= PAGE_SIZE){
+      debug(SYSCALL, "Setting ARGC %lu\n", argc);
+      //ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
+      ArchThreads::atomic_set(currentThreadRegisters->rdi, (pointer) &argc);
+      debug(SYSCALL, "Setting ARGC %lu\n", currentThreadRegisters->rdi);
+    }
 
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
