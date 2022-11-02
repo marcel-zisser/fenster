@@ -34,7 +34,7 @@ class Syscall
   static size_t pthread_detach(size_t thread_id);
 
   static int execv(const char* path, char *const argv[]);
-  static size_t sleep(size_t seconds);
+  static void sleep(size_t seconds);
 
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf

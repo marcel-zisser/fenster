@@ -26,8 +26,11 @@ class Scheduler
     bool isCurrentlyCleaningUp();
     void incTicks();
     uint32 getTicks();
+    size_t getCurrentRdtsc();
+    size_t getEndOfSleepRdtsc(size_t seconds);
 
-    /**
+
+  /**
      * NEVER EVER EVER CALL THIS METHOD OUTSIDE OF AN INTERRUPT CONTEXT
      * this is the method that decides which threads will be scheduled next
      * it is called by either the timer interrupt handler or the yield interrupt handler
@@ -66,6 +69,7 @@ class Scheduler
     size_t block_scheduling_;
 
     size_t ticks_;
+    size_t rdtsc_increment_per_second_;
 
     IdleThread idle_thread_;
     CleanupThread cleanup_thread_;

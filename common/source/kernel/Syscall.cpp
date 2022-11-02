@@ -507,22 +507,8 @@ size_t Syscall::pthread_detach(size_t thread_id) {
         return -1;
 }
 
-size_t Syscall::sleep(size_t seconds) {
-
-  unsigned long start_time = getCurrentTime();
-
-  while (getCurrentTime() - start_time < seconds*1000000)
-    Scheduler::instance()->yield();
-
-  return 0;
-}
-
-unsigned long Syscall::getCurrentTime() {
-  unsigned a, d;
-  asm volatile("rdtsc" : "=a" (a), "=d" (d));
-  unsigned long current_time = ((unsigned long)a) | (((unsigned long)d) << 32);
-
-  return current_time;
+void Syscall::sleep(size_t seconds) {
+  ((UserThread*)currentThread)->sleep(seconds);
 }
 
 int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){

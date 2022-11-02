@@ -14,7 +14,8 @@ UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg
             user_process_(user_process), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
             cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
-            detached_(false), detached_lock_("UserThread::detached_")
+            detached_(false), detached_lock_("UserThread::detached_"),
+            end_of_sleep_rdtsc_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -41,7 +42,8 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
         cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
         cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
-        detached_(false), detached_lock_(parent_thread.detached_lock_.getName())
+        detached_(false), detached_lock_(parent_thread.detached_lock_.getName()),
+        end_of_sleep_rdtsc_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -310,4 +312,18 @@ void UserThread::applyCreationAttributes(thread_creation_attr* attr)
 void* UserThread::getUserStackStartPointer() const {
   assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
+}
+
+void UserThread::sleep(size_t seconds) {
+  end_of_sleep_rdtsc_ = Scheduler::instance()->getEndOfSleepRdtsc(seconds);
+  Scheduler::instance()->yield();
+}
+
+bool UserThread::isSleeping() const {
+  return end_of_sleep_rdtsc_ > Scheduler::instance()->getCurrentRdtsc();
+}
+
+bool UserThread::schedulable()
+{
+  return Thread::schedulable() && !isSleeping();
 }

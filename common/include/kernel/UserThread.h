@@ -32,12 +32,16 @@ public:
     ~UserThread() override;
     void preDestructor();
     void Run() override; // not used
+    bool schedulable() override;
 
     UserProcess *getUserProcess() const;
     void* getUserStackStartPointer() const;
     void exit(size_t retval);
 
-    ustl::list<size_t> &getVirtualPagesList();
+    void sleep(size_t seconds);
+    bool isSleeping() const;
+
+  ustl::list<size_t> &getVirtualPagesList();
     ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
     ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
 
@@ -80,5 +84,7 @@ private:
 
     bool detached_;
     Mutex detached_lock_;
+
+    size_t end_of_sleep_rdtsc_;
 };
 

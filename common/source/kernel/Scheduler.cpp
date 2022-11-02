@@ -48,7 +48,7 @@ uint32 Scheduler::schedule()
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
-    if((*it)->schedulable())
+    if((*it)->loader_ ? (*(UserThread*)it).schedulable() : (*it)->schedulable())
     {
         currentThread = *it;
         break;
@@ -206,6 +206,17 @@ uint32 Scheduler::getTicks()
 void Scheduler::incTicks()
 {
   ++ticks_;
+}
+
+size_t Scheduler::getEndOfSleepRdtsc(size_t seconds)
+{
+  return getCurrentRdtsc() + rdtsc_increment_per_second_ * seconds;
+}
+
+size_t Scheduler::getCurrentRdtsc() {
+  size_t high = 0, low = 0;
+  asm volatile("rdtsc" : "=a" (low), "=d" (high));
+  return (low) | (high << 32);
 }
 
 void Scheduler::printStackTraces()
