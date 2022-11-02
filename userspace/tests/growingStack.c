@@ -4,6 +4,7 @@
 
 #include "stdio.h"
 #include "pthread.h"
+#include "assert.h"
 
 char fun()
 {
@@ -21,14 +22,13 @@ int main()
 {
   pthread_t thread;
   pthread_attr_t attr;
-  char retVal;
 
   pthread_attr_init(&attr);
   pthread_create(&thread, NULL, (void*(*)(void*))&fun, NULL);
 
-  pthread_join(thread, (void*)&retVal);
+  pthread_join(thread, NULL);
 
-  printf("RetVal of thread: %c", retVal);
+  assert(1 && "If we get here everything worked");
 
   return 0;
 }

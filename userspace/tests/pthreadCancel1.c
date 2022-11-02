@@ -4,27 +4,32 @@
 
 #include "pthread.h"
 #include "stdio.h"
+#include "assert.h"
+
+pthread_spinlock_t lock;
 
 void fun()
 {
-    int oldstate;
-    pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &oldstate);
-    printf("[FUNCTION] Cancellation is now disabled. Press a button to continue.\n");
-    getchar();
-    pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, &oldstate);
-    printf("[FUNCTION] Cancellation is now enabled. This text should never be shown.\n");
+  pthread_spin_lock(&lock);
+  pthread_spin_unlock(&lock);
+  printf("[FUNCTION] Cancellation is now enabled. This text should never be shown.\n");
+  assert(0 && "Should never reach this point, since it should be cancelled in the write syscall.");
 }
 
 int main()
 {
-    pthread_t thread;
-    void* retval;
+  pthread_t thread;
+  void* retval;
 
-    pthread_create(&thread, NULL, (void*(*)(void*))&fun, NULL);
-    printf("[MAIN] Cancellation will now be requested. Press a button to continue\n");
-    getchar();
-    pthread_cancel(thread);
+  pthread_spin_init(&lock, PTHREAD_PROCESS_PRIVATE);
 
-    pthread_join(thread, &retval);
-    printf("[MAIN] Return value from thread: %p\n", retval);
+  pthread_spin_lock(&lock);
+  pthread_create(&thread, NULL, (void*(*)(void*))&fun, NULL);
+  pthread_cancel(thread);
+  pthread_spin_unlock(&lock);
+
+  pthread_join(thread, &retval);
+  printf("[MAIN] Return value from thread: %p\n", retval);
+  pthread_spin_destroy(&lock);
+  assert(retval == PTHREAD_CANCELED);
 }
