@@ -61,7 +61,9 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   if (checkPageFaultIsValid(address, user, present, switch_to_us))
   {
+    currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
     currentThread->loader_->loadPage(address);
+    currentThread->loader_->arch_memory_.getArchMemoryLock().release();
   }
   else
   {

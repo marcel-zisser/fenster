@@ -28,7 +28,7 @@ class UserProcess
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
     static UserProcess* copyUserProcess(UserProcess* parent_process);
-    UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr);
+    UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr = nullptr);
     UserThread* copyUserThread(UserThread* parent_thread);
 
 
@@ -43,7 +43,9 @@ class UserProcess
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
-    uint32 getRandomVPN();
+    uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+    uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
+
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
@@ -68,6 +70,9 @@ class UserProcess
     size_t generateNextTid();
     bool isInDeadThreadMap(const size_t thread_id);
 
+    bool isReservedVPN(size_t vpn) const;
+    bool isGuadVPN(size_t vpn) const;
+
 private:
     size_t pid_;
     int32 fd_;
@@ -83,7 +88,6 @@ private:
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
-    Mutex virtual_page_lock_;
 
     Condition wait_to_die_;
 

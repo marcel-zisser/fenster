@@ -67,6 +67,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pseudols:
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
+    case sc_sleep:
+      sleep(arg1);
+      break;
     case sc_pthread_create:
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
@@ -247,23 +250,24 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
   }
 
-  UserThread* new_thread;
-  thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
-  auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  // TODO: Check arguments for correctness
-
-  if (attr) {
-      if ((pointer) attr_copy > USER_BREAK || !current_process->getLoader()->arch_memory_.checkAddressValid((pointer) attr_copy)) {
-          return -1;
-      }
+  if (attr && (pointer)attr <= USER_BREAK) {
+    *attr = *attr;
   }
-  new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attr_copy);
+
+  UserThread* new_thread;
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  if (attr && (pointer)attr <= USER_BREAK) {
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, (thread_creation_attr*)attr);
+  } else {
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
+  }
 
   Scheduler::instance()->addNewThread(new_thread);
 
@@ -310,21 +314,17 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 
     debug(PTHREAD, "Setting cancel state to %ld\n", state);
 
-    if((pointer)oldstate > USER_BREAK)
-    {
-        return -1;
-    }
-
-    auto currentUserThread = ((UserThread*)currentThread);
+    auto current_user_thread = ((UserThread*)currentThread);
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
-        ScopeLock lock(currentUserThread->getCancelStateLock());
+        current_user_thread->getCancelStateLock().acquire();
         if (oldstate && (pointer)oldstate <= USER_BREAK)
         {
-            *oldstate = static_cast<size_t>(currentUserThread->getCancelState());
+            *oldstate = static_cast<size_t>(current_user_thread->getCancelState());
         }
-        currentUserThread->setCancelState(CancelState(state));
+        current_user_thread->setCancelState(CancelState(state));
+        current_user_thread->getCancelStateLock().release();
         return 0;
     }
 
@@ -486,24 +486,21 @@ exit_after_join:
 size_t Syscall::pthread_detach(size_t thread_id) {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-    current_process->getThreadMapLock().acquire();
-    auto detach_thread = current_process->getUserThreadInfo(thread_id)->thread_;
-    current_process->getThreadMapLock().release();
+    ScopeLock mapLock(current_process->getThreadMapLock());
+    auto detach_thread = current_process->getUserThread(thread_id);
 
-    detach_thread->getDetachedLock().acquire();
-    if (detach_thread->isDetached())
-    {
-        debug(SYSCALL, "Error! Thread has already been detached!");
-        goto error_exit;
+    if (detach_thread){
+      detach_thread->getDetachedLock().acquire();
+      detach_thread->setDetached(true);
+      detach_thread->getDetachedLock().release();
+      return 0;
+    } else {
+      return -1;
     }
+}
 
-    detach_thread->setDetached(true);
-    detach_thread->getDetachedLock().release();
-    return 0;
-
-    error_exit:
-        detach_thread->getDetachedLock().release();
-        return -1;
+void Syscall::sleep(size_t seconds) {
+  ((UserThread*)currentThread)->sleep(seconds);
 }
 
 int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
@@ -574,7 +571,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     //Get old Resources which need to be cleared later
     Loader* old_loader = current_process->getLoader();
-    size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
+    ustl::list<size_t> old_pages = ustl::list(((UserThread *)currentThread)->getVirtualPagesList());
     int32 old_fd = current_process->getFd();
 
     //killing running threads
@@ -591,10 +588,14 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     //Clear Resources which are not needed anymore
     if (old_fd > 0)
       VfsSyscall::close(old_fd);
-
-    old_loader->arch_memory_.unmapPage(old_page);
+    old_loader->arch_memory_.getArchMemoryLock().acquire();
+    for(auto vpn : old_pages)
+    {
+      old_loader->arch_memory_.unmapPage(vpn);
+    }
+    old_pages.clear();
+    old_loader->arch_memory_.getArchMemoryLock().release();
     delete old_loader;
-
 
     debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
     return 0;

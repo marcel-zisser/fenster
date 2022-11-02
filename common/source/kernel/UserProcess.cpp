@@ -200,10 +200,6 @@ Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
 }
 
-Mutex &UserProcess::getVirtualPageLock() {
-  return virtual_page_lock_;
-}
-
 size_t UserProcess::incrementThreadIDCount() {
   return ArchThreads::atomic_add(thread_id_counter_, 1);
 }
@@ -254,19 +250,52 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
   assert(false && "You are trying to delete a thread that is not in the dead thread thread map");
 }
 
-uint32 UserProcess::getRandomVPN()
+uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
 {
-  static uint32 prime = 5000011;
-  static uint32 rand = 31337;
-  static uint32 expos = 1;
+  static uint64 prime = 5000011;
+  static uint64 rand = 31337;
+  static uint64 expos = 1;
 
+  bool found_page;
   do{
+    found_page = true;
     expos = expos * prime;
     rand = rand + expos;
-    rand = rand % (USER_BREAK / PAGE_SIZE -1);
+    rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
 
-  } while(loader_->arch_memory_.isPageMapped(rand) || (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - rand - 1)) > (USER_BREAK / 2));
+    for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
+    {
+      if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
+      {
+        found_page = false;
+        break;
+      }
+    }
+  } while(!found_page);
   return rand;
+}
+
+uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr)
+{
+  uint64 vpn = ((pointer)stack_addr / PAGE_SIZE);
+  debug(USERPROCESS, "Demanded page: %ld", vpn);
+  bool found_page = true;
+
+  for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
+  {
+    if (loader_->arch_memory_.isPageMapped(vpn + i) || isReservedVPN(vpn + i) || isGuadVPN(vpn + i))
+    {
+      found_page = false;
+      break;
+    }
+  }
+
+  if(found_page)
+  {
+    return vpn;
+  } else {
+    return getRandomVPN(num_stack_pages, num_guard_pages);
+  }
 }
 
 UserThread *UserProcess::getFirstUserThread() {
@@ -309,6 +338,32 @@ void UserProcess::clearThreads(){
   }
 
   this->getThreadMapLock().release();
+}
+
+bool UserProcess::isReservedVPN(size_t vpn) const
+{
+  for(auto thread_map_entry : thread_map_)
+  {
+    UserThread* userThread = thread_map_entry.second->thread_;
+    if (userThread && vpn <= userThread->getReservedVirtualPagesRange().first && vpn >= userThread->getReservedVirtualPagesRange().second)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool UserProcess::isGuadVPN(size_t vpn) const
+{
+  for(auto thread_map_entry : thread_map_)
+  {
+    UserThread* userThread = thread_map_entry.second->thread_;
+    if (userThread && vpn >= userThread->getGuardVirtualPagesRange().first && vpn <= userThread->getGuardVirtualPagesRange().second)
+    {
+      return true;
+    }
+  }
+  return false;
 }
 
 UserProcess* UserProcess::getProcessRequestingWait() {

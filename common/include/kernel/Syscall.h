@@ -25,7 +25,7 @@ class Syscall
 
   static void trace();
 
-  static size_t pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper);
+  static size_t pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper);
   static size_t pthread_cancel(size_t thread_id);
   static size_t pthread_setcancelstate(size_t state, size_t* oldstate);
   static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
@@ -35,6 +35,11 @@ class Syscall
 
   static int execv(const char* path, char *const argv[]);
   static size_t waitpid(size_t pid, pointer status, size_t options);
+  static void sleep(size_t seconds);
+
+private:
+    // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
+    static unsigned long getCurrentTime();
 
 };
 
