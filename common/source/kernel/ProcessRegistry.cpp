@@ -155,6 +155,8 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 
 size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, int *status, size_t options __attribute__((unused)))
 {
+  // TODO: figure out what to do with the last argument :(
+
   auto *current_process = wait_calling_thread->getUserProcess();
 
   // check if the process on which wait is called is in the process map
@@ -214,6 +216,7 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
     *status = retval;
     return pid;
   }
+  // if retval is not in the map, go to error_exit
 
   error_exit:
   process_map_lock_.release();
@@ -233,7 +236,7 @@ Mutex &ProcessRegistry::getProcessMapLock() {
 }
 
 bool ProcessRegistry::isRetValInMap(size_t pid) {
-  assert(process_map_lock_.isHeldBy(currentThread));
+  assert(process_map_lock_.isHeldBy(currentThread)); // TODO: this is a bit sus assertion - the lock is questionable??
 
   if (process_retval_map_.count(pid))
     return true;
