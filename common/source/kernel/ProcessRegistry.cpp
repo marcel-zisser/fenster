@@ -179,6 +179,16 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
     return -1;
   }
 
+  // check for the circular wait
+  auto *backtrack_process_wait = child_process_to_wait;
+
+  while (backtrack_process_wait->getProcessRequestingWait()) {
+    if (backtrack_process_wait->getProcessRequestingWait() == child_process_to_wait) {
+      debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
+      return -1;
+    }
+    backtrack_process_wait = process_map_.at(backtrack_process_wait->getProcessRequestingWait()->getPid());
+  }
 }
 
 UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
