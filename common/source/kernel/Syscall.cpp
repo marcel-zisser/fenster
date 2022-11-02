@@ -244,23 +244,27 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
   }
 
-  UserThread* new_thread;
-  thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
-  auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  // TODO: Check arguments for correctness
-
-  if (attr) {
-      if ((pointer) attr_copy > USER_BREAK || !current_process->getLoader()->arch_memory_.checkAddressValid((pointer) attr_copy)) {
-          return -1;
-      }
+  if (attr && (pointer)attr <= USER_BREAK) {
+    *attr = *attr;
   }
-  new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attr_copy);
+
+  UserThread* new_thread;
+  thread_creation_attr attr_copy;
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  if(attr && (pointer(attr) <= USER_BREAK))
+  {
+    attr_copy = *((thread_creation_attr*)attr);
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, &attr_copy);
+  } else {
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
+  }
 
   Scheduler::instance()->addNewThread(new_thread);
 
@@ -480,7 +484,7 @@ size_t Syscall::pthread_detach(size_t thread_id) {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
     ScopeLock mapLock(current_process->getThreadMapLock());
-    auto detach_thread = current_process->getUserThreadInfo(thread_id)->thread_;
+    auto detach_thread = current_process->getUserThread(thread_id);
 
     if (detach_thread){
       detach_thread->getDetachedLock().acquire();

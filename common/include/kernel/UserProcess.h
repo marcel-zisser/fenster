@@ -28,7 +28,7 @@ class UserProcess
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
     static UserProcess* copyUserProcess(UserProcess* parent_process);
-    UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr);
+    UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr = nullptr);
     UserThread* copyUserThread(UserThread* parent_thread);
 
 
