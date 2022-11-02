@@ -553,7 +553,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     ustl::string local_path;
     ustl::string temp_arg;
     size_t i = 0;
-    //size_t j = 0;
+    size_t j = 0;
 
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
@@ -594,8 +594,8 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     bool vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page was already mapped!");
     auto page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-    debug(SYSCALL, "Page-Start: %p", page_start);
-    current_process->getVirtualPageLock().release();
+
+    current_process->getVirtualPageLock().release();*/
 
     //Checking every single address of every argument
     for (i = 0; argv[i]; i++){
@@ -606,9 +606,14 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         }
         temp_arg.push_back(argv[i][j]);
       }
+      debug(SYSCALL, "Temp arg %s Address %p\n", temp_arg.c_str(), argv[i]);
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
+    }
+    /*debug(SYSCALL, "Temp arg printing\n");
+    debug(SYSCALL, "Temp arg %p\n", argv[i] );
+    if (argv[i-1][0] == NULL){
+      debug(SYSCALL, "NULL FOUND\n");
     }*/
-
     //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
 
 

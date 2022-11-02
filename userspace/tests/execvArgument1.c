@@ -8,7 +8,7 @@ int main(){
 
   printf("\nPress Key to start Testcase: Execv (Testing: basic exec call with arguments)\n");
   getchar();
-  char *const argv[] = {"/usr/simplePrint.sweb", "first", "second", "third", "1", "2", "3", NULL};
+  char *const argv[] = {"/usr/simplePrint.sweb", "first", "second", "third", "1", "2", "3", 0};
 
   printf("Starting simple execv... %p\n", argv);
   execv("/usr/simplePrint.sweb", argv);
