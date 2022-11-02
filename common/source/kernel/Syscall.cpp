@@ -557,6 +557,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     ustl::string temp_arg;
     size_t i = 0;
     size_t j = 0;
+    size_t argc = 0;
 
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
@@ -570,12 +571,6 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       local_path.push_back(path[i]);
     }
 
-    /*
-    //Checks for argv
-    if ((argv == nullptr) || (pointer)argv > USER_BREAK){
-      return -1;
-    }*/
-
     auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
     Loader* new_loader = nullptr;
 
@@ -587,6 +582,11 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     {
       debug(SYSCALL, "Error in execv: loading failed.\n");
       return -1;
+    }
+
+    //Checks for argv
+    if (argv == nullptr) {
+      goto afterArg;
     }
 
     //TODO: Map a page for the arguments here (or use the reserved one if we have one)
@@ -603,8 +603,17 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     //Checking every single address of every argument
     for (i = 0; argv[i]; i++){
       temp_arg = "";
+      if ((pointer)&argv[i][0] > USER_BREAK || &argv[i][0] == nullptr){
+        delete new_loader;
+        new_loader = nullptr;
+        debug(USERPROCESS, "Deleted loader\n");
+
+        if (new_fd > 0)
+          VfsSyscall::close(new_fd);
+        return -1;
+      }
       for (j = 0; argv[i][j] != '\0'; j++){
-        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr){
+        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || (pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr){
           delete new_loader;
           new_loader = nullptr;
           debug(USERPROCESS, "Deleted loader\n");
@@ -615,9 +624,10 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         }
         temp_arg.push_back(argv[i][j]);
       }
-      debug(SYSCALL, "Temp arg %s Address %p\n", temp_arg.c_str(), argv[i]);
+      debug(SYSCALL, "Temp arg %s Address %p I = %lu\n", temp_arg.c_str(), argv[i], i);
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
     }
+    argc = i;
     /*debug(SYSCALL, "Temp arg printing\n");
     debug(SYSCALL, "Temp arg %p\n", argv[i] );
     if (argv[i-1][0] == NULL){
@@ -625,7 +635,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     }*/
     //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
 
-
+afterArg:
     //Get old Resources which need to be cleared later
     Loader* old_loader = current_process->getLoader();
     size_t old_page = ((UserThread*)currentThread)->getVirtualPage();
