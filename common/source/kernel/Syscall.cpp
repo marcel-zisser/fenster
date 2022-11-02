@@ -307,11 +307,6 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 
     debug(PTHREAD, "Setting cancel state to %ld\n", state);
 
-    if((pointer)oldstate > USER_BREAK)
-    {
-        return -1;
-    }
-
     auto current_user_thread = ((UserThread*)currentThread);
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
@@ -484,24 +479,17 @@ exit_after_join:
 size_t Syscall::pthread_detach(size_t thread_id) {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-    current_process->getThreadMapLock().acquire();
+    ScopeLock mapLock(current_process->getThreadMapLock());
     auto detach_thread = current_process->getUserThreadInfo(thread_id)->thread_;
-    current_process->getThreadMapLock().release();
 
-    detach_thread->getDetachedLock().acquire();
-    if (detach_thread->isDetached())
-    {
-        debug(SYSCALL, "Error! Thread has already been detached!");
-        goto error_exit;
+    if (detach_thread){
+      detach_thread->getDetachedLock().acquire();
+      detach_thread->setDetached(true);
+      detach_thread->getDetachedLock().release();
+      return 0;
+    } else {
+      return -1;
     }
-
-    detach_thread->setDetached(true);
-    detach_thread->getDetachedLock().release();
-    return 0;
-
-    error_exit:
-        detach_thread->getDetachedLock().release();
-        return -1;
 }
 
 int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
