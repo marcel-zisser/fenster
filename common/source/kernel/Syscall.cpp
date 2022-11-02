@@ -439,7 +439,8 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
     joinee_thread_info = current_process->getUserThreadInfo(thread);
     current_thread_info = current_process->getUserThreadInfo(currentThread->getTID());
-
+    assert(joinee_thread_info && "joinee_thread_info zero");
+    assert(current_thread_info && "current_thread_info zero");
     // check basic join error conditions
     if (!joinee_thread_info)
     {
@@ -460,6 +461,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
     backtrack_thread_info = current_thread_info;
     while (backtrack_thread_info->joiner_) {
+      assert(backtrack_thread_info->joiner_ && "backtrack joiner zero");
       if (backtrack_thread_info->joiner_ == joinee_thread) {
         debug(SYSCALL, "Deadlock: the join will create a loop dadlock\n");
         goto exit_before_join;
@@ -481,6 +483,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (!joinee_thread_info->joiner_ )
       joinee_thread_info->joiner_ = (UserThread*)currentThread;
 
+    assert(joinee_thread_info && "joinee_thread_info before wait");
     if(!joinee_thread_info->is_retval_ready_)
     {
       joinee_thread_info->retval_ready_.wait();
@@ -498,9 +501,10 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
       goto exit_after_join;
     }
 
-
+    assert(joinee_thread_info && "joinee_thread_info zero before retval");
     debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
     if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
+      assert(value_ptr && "value pointer zero");
       *value_ptr = (void *) joinee_thread_info->retval_;
     }
     return_value = 0;
