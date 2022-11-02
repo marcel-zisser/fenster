@@ -153,7 +153,7 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   return child_process->getPid();
 }
 
-size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, pointer status __attribute__((unused)), size_t options __attribute__((unused)))
+size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, int *status, size_t options __attribute__((unused)))
 {
   auto *current_process = wait_calling_thread->getUserProcess();
 
@@ -162,6 +162,7 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
 
   auto *child_process_to_wait = getProcessFromMap(pid);
   auto *backtrack_process_wait = child_process_to_wait;
+  int retval = -1;
 
   if (child_process_to_wait == nullptr)
   {
@@ -204,6 +205,15 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   // wait for the child process to signal its termination - at this point child process is still running
   child_process_to_wait->getWaitCondition().wait();
 
+  // get process return value
+  if(isRetValInMap(pid))
+  {
+    retval = getProcessRetVal(pid);
+    process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
+                                      // TODO: check if I need to add lock for this map
+    *status = retval;
+    return pid;
+  }
 
   error_exit:
   process_map_lock_.release();
@@ -220,6 +230,18 @@ UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
 
 Mutex &ProcessRegistry::getProcessMapLock() {
   return process_map_lock_;
+}
+
+bool ProcessRegistry::isRetValInMap(size_t pid) {
+  assert(process_map_lock_.isHeldBy(currentThread));
+
+  if (process_retval_map_.count(pid))
+    return true;
+  return false;
+}
+
+int ProcessRegistry::getProcessRetVal(size_t pid) {
+  return process_retval_map_.at(pid);
 }
 
 
