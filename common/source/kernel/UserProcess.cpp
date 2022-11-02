@@ -311,3 +311,7 @@ UserProcess* UserProcess::getProcessRequestingWait() {
   return process_requesting_wait;
 }
 
+void UserProcess::setProcessRequestingWait(UserProcess *user_process) {
+  process_requesting_wait = user_process;
+}
+
