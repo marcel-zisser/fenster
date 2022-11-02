@@ -7,6 +7,8 @@
 #include "Loader.h"
 #include "Syscall.h"
 #include "ArchThreads.h"
+#include "UserThread.h"
+
 extern "C" void arch_contextSwitch();
 
 const size_t PageFaultHandler::null_reference_check_border_ = PAGE_SIZE;
@@ -46,6 +48,17 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
                                           bool present, bool writing,
                                           bool fetch, bool switch_to_us)
 {
+  if (((UserThread*)currentThread)->isCancelQueued() &&
+      ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
+      ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
+      currentThread->switch_to_userspace_)
+  {
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    currentThread->switch_to_userspace_ = 0;
+    currentThread->kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
+    currentThread->kernel_registers_->rdi = (pointer)-1;
+  }
+
   if (PAGEFAULT & OUTPUT_ENABLED)
     kprintfd("\n");
   debug(PAGEFAULT, "Address: %18zx - Thread %zu: %s (%p)\n",
