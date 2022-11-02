@@ -110,9 +110,9 @@ void Syscall::exit(size_t exit_code)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  /*current_process->getIsExitingLock().acquire();
+  current_process->getIsExitingLock().acquire();
   current_process->setIsExiting(true);
-  current_process->getIsExitingLock().release();*/
+  current_process->getIsExitingLock().release();
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
 
@@ -250,11 +250,11 @@ void Syscall::trace()
 size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  /*current_process->getIsExitingLock().acquire();
+  current_process->getIsExitingLock().acquire();
   if (current_process->isExiting()){
     return -1;
   }
-  current_process->getIsExitingLock().release();*/
+  current_process->getIsExitingLock().release();
 
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
@@ -294,7 +294,7 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     *thread = new_thread->getTID();
   }
 
-  /*current_process->getIsExitingLock().acquire();
+  current_process->getIsExitingLock().acquire();
 
   if (current_process->isExiting()){
     new_thread->getCancelTypeLock().acquire();
@@ -308,7 +308,7 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     new_thread->requestCancellation();
   }
 
-  current_process->getIsExitingLock().release();*/
+  current_process->getIsExitingLock().release();
 
   return 0;
 }
