@@ -483,7 +483,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     if (!joinee_thread_info->joiner_ )
       joinee_thread_info->joiner_ = (UserThread*)currentThread;
 
-    assert(joinee_thread_info && "joinee_thread_info before wait");
+    assert(joinee_thread_info && "joinee_thread_info before wait zero");
     if(!joinee_thread_info->is_retval_ready_)
     {
       joinee_thread_info->retval_ready_.wait();
@@ -556,7 +556,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     ustl::string local_path;
     ustl::string temp_arg;
     size_t i = 0;
-    //size_t j = 0;
+    size_t j = 0;
 
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
@@ -601,17 +601,23 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     current_process->getVirtualPageLock().release();*/
 
     //Checking every single address of every argument
-    /*for (i = 0; argv[i]; i++){
+    for (i = 0; argv[i]; i++){
       temp_arg = "";
       for (j = 0; argv[i][j] != '\0'; j++){
-        if ((pointer)&argv[i][j] >= USER_BREAK || &argv[i][j] == nullptr){
+        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr){
+          delete new_loader;
+          new_loader = nullptr;
+          debug(USERPROCESS, "Deleted loader\n");
+
+          if (new_fd > 0)
+            VfsSyscall::close(new_fd);
           return -1;
         }
         temp_arg.push_back(argv[i][j]);
       }
       debug(SYSCALL, "Temp arg %s Address %p\n", temp_arg.c_str(), argv[i]);
       //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
-    }*/
+    }
     /*debug(SYSCALL, "Temp arg printing\n");
     debug(SYSCALL, "Temp arg %p\n", argv[i] );
     if (argv[i-1][0] == NULL){

@@ -159,7 +159,6 @@ void UserThread::exit(size_t retval) {
   user_process_->getThreadMapLock().acquire();
 
   auto thread_info = user_process_->getThreadMap().at(getTID());
-  assert(thread_info && "threadinfo null");
   thread_info->thread_ = nullptr;
 
   if (this->detached_)
