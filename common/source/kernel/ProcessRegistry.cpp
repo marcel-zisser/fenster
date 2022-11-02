@@ -161,12 +161,14 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   process_map_lock_.acquire();
 
   auto *child_process_to_wait = getProcessFromMap(pid);
+  auto *backtrack_process_wait = child_process_to_wait;
+
   if (child_process_to_wait == nullptr)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
                    "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
     process_map_lock_.release();
-    return -1;
+    goto error_exit;
   }
 
   // check if process is waiting on itself
@@ -176,19 +178,22 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
           wait_calling_thread->getTID(), current_process->getPid(), pid);
 
     process_map_lock_.release();
-    return -1;
+    goto error_exit;
   }
 
   // check for the circular wait
-  auto *backtrack_process_wait = child_process_to_wait;
-
   while (backtrack_process_wait->getProcessRequestingWait()) {
     if (backtrack_process_wait->getProcessRequestingWait() == child_process_to_wait) {
       debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
-      return -1;
+      process_map_lock_.release();
+      goto error_exit;
     }
     backtrack_process_wait = process_map_.at(backtrack_process_wait->getProcessRequestingWait()->getPid());
   }
+
+  error_exit:
+  process_map_lock_.release();
+  return -1;
 }
 
 UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
