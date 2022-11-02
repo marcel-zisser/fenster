@@ -261,7 +261,7 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
   if(attr && (pointer(attr) <= USER_BREAK))
   {
     attr_copy = *((thread_creation_attr*)attr);
-    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, &attr_copy);
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, (thread_creation_attr*)attr);
   } else {
     new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
   }
