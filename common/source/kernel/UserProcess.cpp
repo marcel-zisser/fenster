@@ -360,3 +360,13 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
+void UserProcess::setFinished()
+{
+  ArchThreads::atomic_set(is_finished_, 1);
+}
+
+bool UserProcess::isFinished()
+{
+  return ArchThreads::atomic_add(is_finished_, 0);
+}
+

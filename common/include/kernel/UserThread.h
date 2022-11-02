@@ -50,6 +50,10 @@ public:
     void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 
     void requestCancellation();
+    bool isCanceledOnSchedule();
+    void setupCanceledOnSchedule();
+    bool isCanceledOnSyscall();
+
 
     bool isCancelQueued() const;
 

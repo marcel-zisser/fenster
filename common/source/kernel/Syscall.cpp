@@ -23,14 +23,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
           currentThread->getTID(),syscall_number, arg1, arg1, arg2, arg2, arg3, arg3, arg4, arg4, arg5, arg5);
   }
 
-  ((UserThread*)currentThread)->getCancelStateLock().acquire();
-  if ( ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
-       ((UserThread*)currentThread)->isCancelQueued() )
-  {
-      ((UserThread*)currentThread)->getCancelStateLock().release();
-      ((UserThread*)currentThread)->exit((size_t)-1);
-  }
-  ((UserThread*)currentThread)->getCancelStateLock().release();
+  UserThread* current_user_thread = (UserThread*)currentThread;
+  if (current_user_thread->isCanceledOnSyscall())
+    pthread_exit((size_t)-1);
+
 
   switch (syscall_number)
   {
@@ -115,8 +111,8 @@ void Syscall::exit(size_t exit_code)
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
+  current_process->setFinished();
 
-  current_process->clearThreads();
   pthread_exit(exit_code);
 }
 

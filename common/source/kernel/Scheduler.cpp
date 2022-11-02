@@ -64,19 +64,14 @@ uint32 Scheduler::schedule()
 
   uint32 ret = 1;
 
-  if (((UserThread*)currentThread)->isCancelQueued() &&
-      ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
-      ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
-      currentThread->switch_to_userspace_)
-  {
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-    currentThread->switch_to_userspace_ = 0;
-    currentThread->kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
-    currentThread->kernel_registers_->rdi = (pointer)-1;
-  }
-
   if (currentThread->switch_to_userspace_)
   {
+    if (((UserThread*)currentThread)->isCanceledOnSchedule())
+    {
+      debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+      ((UserThread*)currentThread)->setupCanceledOnSchedule();
+    }
+
     currentThreadRegisters = currentThread->user_registers_;
   }
   else

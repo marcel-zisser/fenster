@@ -69,6 +69,9 @@ class UserProcess
     bool isReservedVPN(size_t vpn) const;
     bool isGuadVPN(size_t vpn) const;
 
+    void setFinished();
+    bool isFinished();
+
 private:
     size_t pid_;
     int32 fd_;
@@ -76,6 +79,7 @@ private:
     FileSystemInfo* fs_info_;
     ustl::string filename_;
     bool is_initialized_;
+    size_t is_finished_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
