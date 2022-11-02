@@ -656,9 +656,8 @@ afterArg:
     ((UserThread *) currentThread)->createUserRegistersAndStack();
     if (argc > 0 && bytecount <= PAGE_SIZE){
       debug(SYSCALL, "Setting ARGC %lu\n", argc);
-      //ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
-      ArchThreads::atomic_set(currentThreadRegisters->rdi, (pointer) &argc);
-      debug(SYSCALL, "Setting ARGC %lu\n", currentThreadRegisters->rdi);
+      ArchThreads::atomic_set(currentThread->user_registers_->rdi, (pointer) argc);
+      //ArchThreads::atomic_set(currentThread->user_registers_->rsi, ARGUMENTS);
     }
 
     //Clear Resources which are not needed anymore
