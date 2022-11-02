@@ -45,6 +45,7 @@ class ProcessRegistry : public Thread
     size_t waitProcess(UserThread* wait_calling_thread, size_t pid, pointer status, size_t options);
     size_t generateNextPid();
     UserProcess* getProcessFromMap(size_t pid);
+    Mutex &getProcessMapLock();
 
 
   private:
