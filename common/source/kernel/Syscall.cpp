@@ -247,23 +247,24 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, const size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
 {
   if (thread && (pointer)thread <= USER_BREAK) {
     *thread = *thread;
   }
 
-  UserThread* new_thread;
-  thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
-  auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  // TODO: Check arguments for correctness
-
-  if (attr) {
-      if ((pointer) attr_copy > USER_BREAK || !current_process->getLoader()->arch_memory_.checkAddressValid((pointer) attr_copy)) {
-          return -1;
-      }
+  if (attr && (pointer)attr <= USER_BREAK) {
+    *attr = *attr;
   }
-  new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attr_copy);
+
+  UserThread* new_thread;
+  auto current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  if (attr && (pointer)attr <= USER_BREAK) {
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, (thread_creation_attr*)attr);
+  } else {
+    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
+  }
 
   Scheduler::instance()->addNewThread(new_thread);
 
@@ -309,11 +310,6 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
     }
 
     debug(PTHREAD, "Setting cancel state to %ld\n", state);
-
-    if((pointer)oldstate > USER_BREAK)
-    {
-        return -1;
-    }
 
     auto current_user_thread = ((UserThread*)currentThread);
 
@@ -487,24 +483,17 @@ exit_after_join:
 size_t Syscall::pthread_detach(size_t thread_id) {
     auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-    current_process->getThreadMapLock().acquire();
-    auto detach_thread = current_process->getUserThreadInfo(thread_id)->thread_;
-    current_process->getThreadMapLock().release();
+    ScopeLock mapLock(current_process->getThreadMapLock());
+    auto detach_thread = current_process->getUserThread(thread_id);
 
-    detach_thread->getDetachedLock().acquire();
-    if (detach_thread->isDetached())
-    {
-        debug(SYSCALL, "Error! Thread has already been detached!");
-        goto error_exit;
+    if (detach_thread){
+      detach_thread->getDetachedLock().acquire();
+      detach_thread->setDetached(true);
+      detach_thread->getDetachedLock().release();
+      return 0;
+    } else {
+      return -1;
     }
-
-    detach_thread->setDetached(true);
-    detach_thread->getDetachedLock().release();
-    return 0;
-
-    error_exit:
-        detach_thread->getDetachedLock().release();
-        return -1;
 }
 
 void Syscall::sleep(size_t seconds) {
