@@ -21,7 +21,7 @@ UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg
 
     if (attr) {
       applyCreationAttributes(attr);
-      createUserRegistersAndStack(attr->stacksize, attr->guardsize);
+      createUserRegistersAndStack(attr->stacksize, attr->guardsize, attr->stackaddr);
     } else {
       createUserRegistersAndStack();
     }
@@ -227,7 +227,7 @@ ustl::pair<size_t, size_t> &UserThread::getGuardVirtualPagesRange() {
   return guard_virtual_pages_range_;
 }
 
-void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize){
+void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize, void* stack_addr){
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
@@ -235,7 +235,11 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize)
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
-  virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
+  if (stack_addr) {
+    virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
+  } else {
+    virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
+  }
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
   //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,stack_virtual_page_, (USER_BREAK / PAGE_SIZE));

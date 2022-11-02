@@ -239,7 +239,7 @@ int pthread_attr_init(pthread_attr_t *attr)
 
     // Stack attributes
     attr->stacksize = PTHREAD_STACK_MIN;
-    attr->stackaddr = (void*)0x7fcac8e6c000;
+    attr->stackaddr = (void*)0x0;
     attr->guardsize = 4096;
 
     attr->exitfunc = 0;
