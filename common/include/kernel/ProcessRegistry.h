@@ -42,10 +42,12 @@ class ProcessRegistry : public Thread
     static ProcessRegistry* instance();
     void createProcess(const char* path);
     size_t forkProcess(UserProcess* parent_process);
-    size_t waitProcess(UserThread* wait_calling_thread, size_t pid, pointer status, size_t options);
+    size_t waitProcess(UserThread* wait_calling_thread, size_t pid, int *status, size_t options);
     size_t generateNextPid();
     UserProcess* getProcessFromMap(size_t pid);
     Mutex &getProcessMapLock();
+    bool isRetValInMap(size_t pid);
+    int getProcessRetVal(size_t pid);
 
 
   private:
@@ -55,6 +57,7 @@ class ProcessRegistry : public Thread
     Mutex counter_lock_;
     Condition all_processes_killed_;
     ustl::map<size_t, UserProcess*> process_map_;
+    ustl::map<size_t, int> process_retval_map_;
     Mutex process_map_lock_;
     static ProcessRegistry* instance_;
 };
