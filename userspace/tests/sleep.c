@@ -19,7 +19,5 @@ int main()
     unsigned long timestamp_2 = ((unsigned long)a) | (((unsigned long)d) << 32);
     printf("%ld\n", timestamp_2);
 
-    printf("%ld",( timestamp_2 - timestamp_1)/CLOCKS_PER_SEC);
-
-
+    printf("%ld",( timestamp_2 - timestamp_1));
 }

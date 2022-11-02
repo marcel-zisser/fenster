@@ -28,6 +28,7 @@ class Scheduler
     uint32 getTicks();
     size_t getCurrentRdtsc();
     size_t getEndOfSleepRdtsc(size_t seconds);
+    void calculateRdtscPerSecondDuringBoot();
 
 
   /**

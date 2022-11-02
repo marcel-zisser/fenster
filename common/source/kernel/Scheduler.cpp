@@ -15,6 +15,7 @@
 #include "Lock.h"
 #include "UserThread.h"
 #include "Syscall.h"
+#include "ProcessRegistry.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
@@ -217,6 +218,24 @@ size_t Scheduler::getCurrentRdtsc() {
   size_t high = 0, low = 0;
   asm volatile("rdtsc" : "=a" (low), "=d" (high));
   return (low) | (high << 32);
+}
+
+void Scheduler::calculateRdtscPerSecondDuringBoot()
+{
+  static size_t rdtsc_previous = 0; // note that it will get initialized and set to 0 only the first time the function is called
+  size_t rdtsc_current = getCurrentRdtsc();
+
+  if (rdtsc_previous)
+  {
+    size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
+
+    size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
+    size_t rdtsc_increment_per_second_current = (rdtsc_difference * 182065) / 10000; // we can't do floating point calculations
+
+    rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
+  }
+
+  rdtsc_previous = rdtsc_current;
 }
 
 void Scheduler::printStackTraces()
