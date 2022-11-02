@@ -64,14 +64,14 @@ uint32 Scheduler::schedule()
 
   uint32 ret = 1;
 
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule())
+  {
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
+  }
+
   if (currentThread->switch_to_userspace_)
   {
-    if (((UserThread*)currentThread)->isCanceledOnSchedule())
-    {
-      debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-      ((UserThread*)currentThread)->setupCanceledOnSchedule();
-    }
-
     currentThreadRegisters = currentThread->user_registers_;
   }
   else
