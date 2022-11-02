@@ -6,85 +6,66 @@
 #include "Console.h"
 #include "offsets.h"
 #include "assert.h"
+#include "ArchMemory.h"
+#include "ArchInterrupts.h"
 
-UserThread::UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo* working_dir, UserProcess* user_process,
-                       void* start_routine, void* arg, void* pthread_wrapper, uint32 terminal_number) :
-            Thread(working_dir, thread_name, Thread::USER_THREAD, tid),
-            joiner_(nullptr), joiner_lock_("UserThread::joiner_"), cancel_queued_(false),
+UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
+            Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
+            user_process_(user_process), cancel_queued_(false),
             cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
-            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_")
+            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
+            detached_(false), detached_lock_("UserThread::detached_")
 {
-    user_process_ = user_process;
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
-
-    loader_ = user_process_->getLoader();
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    size_t page_for_stack = PageManager::instance()->allocPPN();
-
-    // Virtual Page allocation should be discussed later (Problem if you reach thread limit and reset counter to 0)
-    size_t virtual_page = (USER_BREAK / PAGE_SIZE - 1) - (getTID() - user_process->getPid());
-    bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
-    assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-
-    if (pthread_wrapper == 0){
-        pthread_wrapper = loader_->getEntryFunction();
+    if (attr) {
+      applyCreationAttributes(attr);
+      createUserRegistersAndStack(attr->stacksize, attr->guardsize, attr->stackaddr);
+    } else {
+      createUserRegistersAndStack();
     }
-
-    ArchThreads::createUserRegisters(user_registers_, pthread_wrapper,
-                                     (void*) (USER_BREAK - PAGE_SIZE * (getTID() - user_process->getPid())),
-                                     getKernelStackStartPointer());
-
-    ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
-
-    if (start_routine){
-      ArchThreads::atomic_set(user_registers_->rdi, (pointer)start_routine);
-      ArchThreads::atomic_set(user_registers_->rsi, (pointer)arg);
-    }
+    initializeStartRoutineRegisters(start_routine, arg, pthread_wrapper);
 
     if (main_console->getTerminal(terminal_number))
         setTerminal(main_console->getTerminal(terminal_number));
+
     debug(USERTHREAD, "Stack-Pointer of new Thread: %zx\n" ,user_registers_->rsp);
-    debug(USERTHREAD, "ctor: Done loading %s\n", thread_name.c_str());
+    debug(USERTHREAD, "ctor: Done loading %s\n", name_.c_str());
+
     switch_to_userspace_ = 1;
 }
 
-UserThread::~UserThread() {
-  debug(USERTHREAD, "UserThread::~UserThread: %s\n", name_.c_str());
+UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
+        Thread(parent_thread, child_process),
+        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
+        cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
+        cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
+        detached_(false), detached_lock_(parent_thread.detached_lock_.getName())
+{
+    assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
+    assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-  //TODO: find a spot where and when to erase a certain pair from the map
+    copyUserRegistersAndStack(&parent_thread);
+}
 
-  //user_process_->getThreadMap().erase(getTID());
-  user_process_->decreaseThreadCounter();
-  debug(USERTHREAD, "Destructor of Thread %ld. No active threads: %d\n", this->getTID(),
-        this->user_process_->hasFinished());
+UserThread::~UserThread()
+{
+  size_t active_threads = user_process_->decreaseActiveThreads();
+  debug(USERTHREAD, "UserThread::~UserThread of Thread %ld. Number of active threads : %zu\n",
+        getTID(), active_threads);
 
-  if (user_process_->hasFinished()) {
+  if (active_threads == 0) {
     delete user_process_;
-  } else {
+    user_process_= nullptr;
   }
+
+  // Some Contents moved to Pre-Destructor
 }
 
 UserThread::Info::Info(UserThread *thread) :
-    thread_(thread),retval_(0), retval_lock_("UserThread::Info::retval_"),
-    retval_ready_(&retval_lock_, "UserThread::Info::retval_ready_"){}
-
-bool UserThread::setJoiner(UserThread *joiner)
-{
-    assert(joiner && "You are trying to set joiner to nullptr");
-
-    joiner_lock_.acquire();
-    if (joiner_ != nullptr)
-    {
-        joiner_lock_.release();
-        return false;
-    }
-    joiner_ = joiner;
-    joiner_lock_.release();
-
-    return true;
-}
+        thread_(thread), joiner_(nullptr), joiner_count_(0), retval_(0),
+        retval_ready_(&thread->getUserProcess()->getThreadMapLock(), "UserThread::Info::retval_ready_"){}
 
 void UserThread::Run()
 {
@@ -117,6 +98,7 @@ bool UserThread::isCancelQueued() const {
  * @return Current cancel state
  */
 CancelState UserThread::getCancelState() const {
+    assert((!ArchInterrupts::testIFSet() || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state Getter without locking it first!");
     return cancel_state_;
 }
 
@@ -125,6 +107,7 @@ CancelState UserThread::getCancelState() const {
  * @param cancelState New cancel state
  */
 void UserThread::setCancelState(CancelState cancelState) {
+    assert(this->cancel_state_lock_.isHeldBy(currentThread) && "Accessing cancel state Setter without locking it first!");
     cancel_state_ = cancelState;
 }
 
@@ -133,6 +116,7 @@ void UserThread::setCancelState(CancelState cancelState) {
  * @return Current cancel type
  */
 CancelType UserThread::getCancelType() const {
+    assert((!ArchInterrupts::testIFSet() || this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Getter without locking it first!");
     return cancel_type_;
 }
 
@@ -141,6 +125,7 @@ CancelType UserThread::getCancelType() const {
  * @param cancelType New cancel type
  */
 void UserThread::setCancelType(CancelType cancelType) {
+    assert((this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Setter without locking it first!");
     cancel_type_ = cancelType;
 }
 
@@ -160,27 +145,169 @@ Mutex &UserThread::getCancelTypeLock() {
     return cancel_type_lock_;
 }
 
+void UserThread::preDestructor(){
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
+
+  loader_->arch_memory_.getArchMemoryLock().acquire();
+
+  for(auto vpn : virtual_pages_list_)
+  {
+    loader_->arch_memory_.unmapPage(vpn);
+  }
+  virtual_pages_list_.clear();
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
+  loader_->arch_memory_.getArchMemoryLock().release();
+  this->kill();
+}
+
 void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
+  debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
   user_process_->getThreadMapLock().acquire();
 
   auto thread_info = user_process_->getThreadMap().at(getTID());
   thread_info->thread_ = nullptr;
 
-  thread_info->retval_lock_.acquire();
-  thread_info->retval_ = retval;
-  debug(USERTHREAD, "Thread %zu wrote into map %zu\n" , getTID(), thread_info->retval_);
+  if (!thread_info->joiner_count_)
+  {
+    assert(!thread_info->joiner_ && "There should be no joiner, when the joiner count is 0");
+    debug(USERTHREAD, "[%lu] Store return value %zu in the dead thread map\n", this->getTID(), retval);
 
-  thread_info->is_retval_ready_ = true;
-  thread_info->retval_ready_.signal();
-  thread_info->retval_lock_.release();
+    if (!this->detached_) {
+      user_process_->getDeadThreadMapLock().acquire();
+      user_process_->getDeadThreadMap()[this->getTID()] = retval;
+      user_process_->getDeadThreadMapLock().release();
+    }
+
+    user_process_->deleteFromMap(this->getTID());
+  }
+  else
+  {
+      if (!this->detached_)
+      {
+        thread_info->retval_ = retval;
+        thread_info->is_retval_ready_ = true;
+        debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
+      }
+
+      thread_info->retval_ready_.broadcast();
+  }
 
   user_process_->getThreadMapLock().release();
+  this->preDestructor();
 
-  kill();
+  assert(0 && "END OF PTHREAD EXIT - This should never happen");
 }
 
-UserThread *UserThread::getJoiner() {
-    return joiner_;
+bool UserThread::isDetached() const {
+    return detached_;
+}
+
+void UserThread::setDetached(bool detached) {
+    detached_ = detached;
+}
+
+Mutex &UserThread::getDetachedLock() {
+  return detached_lock_;
+
+}
+
+ustl::list<size_t> &UserThread::getVirtualPagesList() {
+  return virtual_pages_list_;
+}
+
+ustl::pair<size_t, size_t> &UserThread::getReservedVirtualPagesRange() {
+  return reserved_virtual_pages_range_;
+}
+
+ustl::pair<size_t, size_t> &UserThread::getGuardVirtualPagesRange() {
+  return guard_virtual_pages_range_;
+}
+
+void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize, void* stack_addr){
+  size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
+  size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
+
+  loader_->arch_memory_.getArchMemoryLock().acquire();
+  virtual_pages_list_.clear();
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+  if (stack_addr) {
+    virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
+  } else {
+    virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
+  }
+  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+
+  //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,stack_virtual_page_, (USER_BREAK / PAGE_SIZE));
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
+  assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
+
+  // Set reserved and guard ranges after vpn has for sure been mapped
+  reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
+  reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;
+  guard_virtual_pages_range_.first = virtual_pages_list_.back() - num_reserved_pages - 1;
+  guard_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages - num_guard_pages;
+
+  debug(USERTHREAD, "Reserved Range for thread %ld with VPN %ld: %ld-%ld\n",
+        getTID(), virtual_pages_list_.back(), reserved_virtual_pages_range_.first, reserved_virtual_pages_range_.second);
+  debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
+        getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
+
+  ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
+                                   getUserStackStartPointer(), getKernelStackStartPointer());
+  ArchThreads::setAddressSpace(this, loader_->arch_memory_);
+
+  loader_->arch_memory_.getArchMemoryLock().release();
+}
+
+void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
+
+  loader_->arch_memory_.getArchMemoryLock().acquire();
+  virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
+  assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
+
+  ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
+  ArchThreads::setAddressSpace(this, loader_->arch_memory_);
+
+  for (size_t virtual_page_index = 0; virtual_page_index < virtual_pages_list_.size(); ++virtual_page_index)
+  {
+    size_t stack_physical_page = PageManager::instance()->allocPPN();
+    bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_[virtual_page_index], stack_physical_page, 1);
+    assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
+
+    uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->virtual_pages_list_[virtual_page_index]).page_ppn;
+    memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
+  }
+
+  loader_->arch_memory_.getArchMemoryLock().release();
+}
+
+
+void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper) {
+
+  //TODO: Check Arguments
+
+  if (pthread_wrapper != 0) {
+    ArchThreads::atomic_set(user_registers_->rip, (pointer) pthread_wrapper);
+  }
+
+  if (start_routine) {
+    ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
+    ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
+  }
+}
+
+void UserThread::applyCreationAttributes(thread_creation_attr* attr)
+{
+    assert(attr);
+    this->detached_ = attr->detach_state;
+}
+
+void* UserThread::getUserStackStartPointer() const {
+  assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
+  return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
 }

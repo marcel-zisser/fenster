@@ -3,24 +3,47 @@
 #include "Thread.h"
 #include "Mutex.h"
 #include "Condition.h"
+#include "syscall-definitions.h"
+#include "ulist.h"
 
 class UserProcess;
 
-enum class CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
-enum class CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+enum class CancelState: uint8 {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class CancelType: uint8 {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 
 class UserThread : public Thread {
 
 public:
-    UserThread(const ustl::string& thread_name, size_t tid, FileSystemInfo *working_dir, UserProcess* user_process,
-               void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, uint32 terminal_number = 0);
+    typedef struct Info {
+        UserThread* thread_;
+        UserThread* joiner_;
+
+        size_t joiner_count_;
+        size_t retval_;
+        bool is_retval_ready_;
+        Condition retval_ready_;
+
+        Info(UserThread* thread);
+    } Info;
+
+    UserThread(UserProcess* user_process, void* start_routine = nullptr, void* arg = nullptr,
+               void* pthread_wrapper = nullptr, thread_creation_attr* attr = nullptr, uint32 terminal_number = 0);
+    UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
+    void preDestructor();
     void Run() override; // not used
 
     UserProcess *getUserProcess() const;
+    void* getUserStackStartPointer() const;
     void exit(size_t retval);
-    bool setJoiner(UserThread* joiner);
-    UserThread* getJoiner();
+
+    ustl::list<size_t> &getVirtualPagesList();
+    ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
+    ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
+
+    void createUserRegistersAndStack(size_t stacksize = 20480, size_t guardsize = 4096, void* stack_addr = nullptr);
+    void copyUserRegistersAndStack(UserThread* parent_thread);
+    void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 
     void requestCancellation();
 
@@ -34,11 +57,18 @@ public:
     void setCancelType(CancelType cancelType);
     Mutex &getCancelTypeLock();
 
+    bool isDetached() const;
+    void setDetached(bool detached);
+    Mutex &getDetachedLock();
+
+    void applyCreationAttributes(thread_creation_attr* attr);
+
 private:
     UserProcess* user_process_;
 
-    UserThread* joiner_;
-    Mutex joiner_lock_;
+    ustl::list<size_t> virtual_pages_list_;
+    ustl::pair<size_t, size_t> reserved_virtual_pages_range_;
+    ustl::pair<size_t, size_t> guard_virtual_pages_range_;
 
     bool cancel_queued_;
 
@@ -48,16 +78,7 @@ private:
     CancelType cancel_type_;
     Mutex cancel_type_lock_;
 
-public:
-    typedef struct Info {
-        UserThread* thread_;
-
-        size_t retval_;
-        bool is_retval_ready_;
-        Mutex retval_lock_;
-        Condition retval_ready_;
-
-        Info(UserThread* thread);
-    } Info;
+    bool detached_;
+    Mutex detached_lock_;
 };
 

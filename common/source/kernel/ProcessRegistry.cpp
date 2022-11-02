@@ -103,7 +103,10 @@ size_t ProcessRegistry::generateNextPid()
 
   process_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  for (temp_counter = 0; process_map_.count(temp_counter) != 0; temp_counter++){}
+  // start the counter with 1 to avoid issues with fork
+  for (temp_counter = 1; process_map_.count(temp_counter) != 0; temp_counter++){
+    if ((temp_counter + 1) == 0) temp_counter++;
+  }
 
   process_map_lock_.release();
   new_processID = temp_counter;
@@ -116,18 +119,38 @@ size_t ProcessRegistry::generateNextPid()
 void ProcessRegistry::createProcess(const char* path)
 {
   UserProcess* process = UserProcess::createUserProcess(generateNextPid(), path, new FileSystemInfo(*working_dir_));
-
-  if(!process)
-  {
-      debug(PROCESS_REG, "failed to create userprocess %s\n", path);
-      return;
+  if(!process) {
+    debug(PROCESS_REG, "failed to create userprocess %s\n", path);
+    return;
   }
-  debug(PROCESS_REG, "created userprocess %ld: %s\n", process->getPid(), path);
+  processStart();
 
   process_map_lock_.acquire();
   process_map_[process->getPid()] = process;
   process_map_lock_.release();
 
-  Scheduler::instance()->addNewThread( process->getFirstUserThread() );
+  Scheduler::instance()->addNewThread(process->getFirstUserThread());
   debug(PROCESS_REG, "added thread %s\n", path);
+}
+
+size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
+{
+  // TODO: when would fork fail and return is -1? - add this case
+
+  UserProcess* child_process = UserProcess::copyUserProcess(parent_process);
+  if (!child_process) {
+    debug(PROCESS_REG, "Failed to fork userprocess %ld: %s\n", parent_process->getPid(), parent_process->getFilename().c_str());
+    return -1U;
+  }
+  debug(PROCESS_REG, "Forked user process %ld: %s\n", child_process->getPid(), child_process->getFilename().c_str());
+  processStart();
+
+  process_map_lock_.acquire();
+  process_map_[child_process->getPid()] = child_process;
+  process_map_lock_.release();
+
+  Scheduler::instance()->addNewThread(child_process->getFirstUserThread());
+  debug(PROCESS_REG, "added thread %s\n", child_process->getFirstUserThread()->getName());
+
+  return child_process->getPid();
 }

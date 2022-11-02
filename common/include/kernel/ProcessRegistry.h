@@ -40,6 +40,7 @@ class ProcessRegistry : public Thread
 
     static ProcessRegistry* instance();
     void createProcess(const char* path);
+    size_t forkProcess(UserProcess* parent_process);
     size_t generateNextPid();
 
   private:

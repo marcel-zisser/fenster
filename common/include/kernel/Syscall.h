@@ -12,6 +12,7 @@ class Syscall
   static size_t syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5);
 
   static void exit(size_t exit_code);
+  static size_t fork();
   static void outline(size_t port, pointer text);
 
   static size_t write(size_t fd, pointer buffer, size_t size);
@@ -30,6 +31,9 @@ class Syscall
   static size_t pthread_setcanceltype(size_t type, size_t* oldtype);
   static void pthread_exit(size_t retval);
   static size_t pthread_join(size_t thread, void **value_ptr);
+  static size_t pthread_detach(size_t thread_id);
+
+  static int execv(const char* path, char *const argv[]);
   static size_t sleep(size_t seconds);
 
 private:

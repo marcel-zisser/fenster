@@ -22,6 +22,7 @@ void ArchThreads::initialise()
           "orq $0x200, %%rax\n"
           "movq %%rax, %%cr4\n" : : : "rax");
 }
+
 void ArchThreads::setAddressSpace(Thread *thread, ArchMemory& arch_memory)
 {
   assert(arch_memory.page_map_level_4_);
@@ -78,6 +79,18 @@ void ArchThreads::createUserRegisters(ArchThreadRegisters *&info, void* start_fu
   info->ss      = USER_SS;
   info->rsp0    = (size_t)kernel_stack;
   assert(info->cr3);
+}
+
+void ArchThreads::copyUserRegisters(ArchThreadRegisters*& new_registers, ArchThreadRegisters* old_registers, void* kernel_stack)
+{
+  new_registers = new ArchThreadRegisters{*old_registers};
+  pointer pml4 = (pointer)VIRTUAL_TO_PHYSICAL_BOOT(((pointer)ArchMemory::getRootOfKernelPagingStructure()));
+
+  new_registers->cr3   = pml4;
+  new_registers->rsp0  = (size_t)kernel_stack;
+  new_registers->rax   = 0;
+
+  assert(new_registers->cr3);
 }
 
 void ArchThreads::changeInstructionPointer(ArchThreadRegisters *info, void* function)

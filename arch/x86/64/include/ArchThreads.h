@@ -41,6 +41,7 @@ struct ArchThreadRegisters
 };
 
 class Thread;
+class UserThread;
 class ArchMemory;
 
 /**
@@ -79,8 +80,9 @@ public:
  * @param kernel_stack pointer to the kernel stack
  */
   static void createUserRegisters(ArchThreadRegisters *&info, void* start_function, void* user_stack, void* kernel_stack);
+  static void copyUserRegisters(ArchThreadRegisters*& new_registers, ArchThreadRegisters* old_registers, void* kernel_stack);
 
-/**
+  /**
  * changes an existing ArchThreadRegisters so that execution will start / continue
  * at the function specified
  * it does not change anything else, and if the thread info / thread was currently
@@ -106,7 +108,10 @@ public:
  */
   static void setAddressSpace(Thread *thread, ArchMemory& arch_memory);
 
-/**
+  static void copyPageContents(UserThread* child_thread, UserThread* parent_thread);
+
+
+  /**
  * uninterruptable locked operation
  * exchanges value in variable lock with new_value and returns the old_value
  *

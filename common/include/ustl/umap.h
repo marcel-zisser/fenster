@@ -78,7 +78,7 @@ public:
     inline iterator		upper_bound (const_key_ref k)		{ return const_cast<iterator>(const_cast<rcself_t>(*this).upper_bound (k)); }
     const_range_t		equal_range (const_key_ref k) const	{ return ::ustl::equal_range (begin(), end(), k, value_key_compare()); }
     inline range_t		equal_range (const_key_ref k)		{ return ::ustl::equal_range (begin(), end(), k, value_key_compare()); }
-    inline size_type		count (const_key_ref v) const		{ const_range_t r = equal_range(v); return distance(r.first,r.second); }
+    inline size_type	count (const_key_ref v) const		{ const_range_t r = equal_range(v); return distance(r.first,r.second); }
     insertrv_t			insert (const_reference v);
     inline iterator		insert (const_iterator, const_reference v)	{ return insert(v).first; }
     void			insert (const_iterator i1, const_iterator i2)	{ for (; i1 != i2; ++i1) insert (*i1); }

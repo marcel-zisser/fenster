@@ -10,6 +10,7 @@
 #include "backtrace.h"
 #include "KernelMemoryManager.h"
 #include "Stabs2DebugInfo.h"
+#include "UserProcess.h"
 
 #define BACKTRACE_MAX_FRAMES 20
 
@@ -29,13 +30,29 @@ extern "C" void threadStartHack()
   while(1);
 }
 
-Thread::Thread(FileSystemInfo *working_dir, ustl::string name, Thread::TYPE type, size_t tid) :
-    kernel_registers_(0), user_registers_(0), switch_to_userspace_(type == Thread::USER_THREAD ? 1 : 0), loader_(0),
+Thread::Thread(FileSystemInfo *working_dir, ustl::string name, Thread::TYPE type, size_t tid, Loader* loader) :
+    kernel_registers_(0), user_registers_(0), switch_to_userspace_(type == Thread::USER_THREAD ? 1 : 0), loader_(loader),
     next_thread_in_lock_waiters_list_(0), lock_waiting_on_(0), holding_lock_list_(0), state_(Running), tid_(tid),
     my_terminal_(0), working_dir_(working_dir), name_(name)
 {
-  debug(THREAD, "Thread ctor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
+  debug(THREAD, "Thread constructor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
   ArchThreads::createKernelRegisters(kernel_registers_, (void*) (type == Thread::USER_THREAD ? 0 : threadStartHack), getKernelStackStartPointer());
+  kernel_stack_[2047] = STACK_CANARY;
+  kernel_stack_[0] = STACK_CANARY;
+}
+
+Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
+    kernel_registers_ (nullptr), user_registers_(nullptr), switch_to_userspace_(1), loader_(user_process->getLoader()),
+    next_thread_in_lock_waiters_list_(nullptr), lock_waiting_on_(nullptr), holding_lock_list_(nullptr),
+    state_(Running), tid_(parent_thread.getTID()), my_terminal_(parent_thread.my_terminal_),
+    working_dir_(user_process->getFsInfo()), name_(parent_thread.name_)
+{
+
+  // https://wenboshen.org/posts/2016-04-16-kernel-fork.html - explains why we need a fresh empty kernel stack
+  debug(THREAD, "Thread copy constructor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
+  ArchThreads::createKernelRegisters(kernel_registers_, (void*) (0), getKernelStackStartPointer());
+
+  // TODO: check if further registers need to get copied
   kernel_stack_[2047] = STACK_CANARY;
   kernel_stack_[0] = STACK_CANARY;
 }
@@ -204,3 +221,4 @@ void Thread::putToSleep()
         Scheduler::instance()->yield();
     }
 }
+

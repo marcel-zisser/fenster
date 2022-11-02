@@ -1,6 +1,5 @@
 #include "pthread.h"
 #include "sys/syscall.h"
-#include "../../../common/include/kernel/syscall-definitions.h"
 
 /**
  * function stub
@@ -72,7 +71,7 @@ int pthread_join(pthread_t thread, void **value_ptr)
  */
 int pthread_detach(pthread_t thread)
 {
-  return -1;
+  return __syscall(sc_pthread_detach, thread, 0x00, 0x00, 0x00, 0x00);
 }
 
 /**
@@ -153,7 +152,14 @@ int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex)
  */
 int pthread_spin_destroy(pthread_spinlock_t *lock)
 {
-  return -1;
+    if (lock && lock->init == 1)
+    {
+        lock->init = 0;
+        lock->lock_status = 0;
+        lock->pshared = -1;
+        return 0;
+    }
+    return -1;
 }
 
 /**
@@ -162,6 +168,13 @@ int pthread_spin_destroy(pthread_spinlock_t *lock)
  */
 int pthread_spin_init(pthread_spinlock_t *lock, int pshared)
 {
+  if (lock && lock->init == 0 && (pshared == PTHREAD_PROCESS_PRIVATE || pshared == PTHREAD_PROCESS_SHARED))
+  {
+      lock->init = 1;
+      lock->lock_status = 0;
+      lock->pshared = pshared;
+      return 0;
+  }
   return -1;
 }
 
@@ -171,7 +184,21 @@ int pthread_spin_init(pthread_spinlock_t *lock, int pshared)
  */
 int pthread_spin_lock(pthread_spinlock_t *lock)
 {
-  return -1;
+    if (!lock || lock->pshared == -1)
+    {
+        return -1;
+    }
+
+    size_t old_val = 1;
+    do
+    {
+        asm("xchg %0,%1"
+                : "=r" (old_val)
+                : "m" (lock->lock_status), "0" (old_val)
+                : "memory");
+    } while(old_val == 1);
+
+    return 0;
 }
 
 /**
@@ -189,7 +216,285 @@ int pthread_spin_trylock(pthread_spinlock_t *lock)
  */
 int pthread_spin_unlock(pthread_spinlock_t *lock)
 {
-  return -1;
+    if (lock && lock->lock_status == 1)
+    {
+        lock->lock_status = 0;
+        return 0;
+    }
+    return -1;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_init(pthread_attr_t *attr)
+{
+    // Boolean like attributes
+    attr->detach_state = PTHREAD_CREATE_JOINABLE;
+    attr->scope = PTHREAD_SCOPE_SYSTEM;
+    attr->inherit_scheduler = PTHREAD_INHERIT_SCHED;
+
+    attr->sched_policy = SCHED_OTHER;
+
+    // Stack attributes
+    attr->stacksize = PTHREAD_STACK_MIN;
+    attr->stackaddr = (void*)0x0;
+    attr->guardsize = 4096;
+
+    attr->exitfunc = 0;
+    attr->sched_param.sched_priority = 0;
+    attr->init = 1;
+
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_destroy(pthread_attr_t *attr)
+{
+    if (!attr)
+    {
+        return -1;
+    }
+
+    attr->init = 0;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setdetachstate(pthread_attr_t *attr, int detachstate)
+{
+    if (detachstate != PTHREAD_CREATE_JOINABLE && detachstate != PTHREAD_CREATE_DETACHED)
+    {
+        return -1;
+    }
+
+    attr->detach_state = detachstate;
+
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getdetachstate(const pthread_attr_t *attr, int *detachstate)
+{
+    *detachstate = attr->detach_state;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setscope(pthread_attr_t *attr, int scope)
+{
+    // Linux doesn't support PTHREAD_SCOPE_PROCESS so for now we won't either
+    if (scope != PTHREAD_SCOPE_SYSTEM)
+    {
+        return -1;
+    }
+
+    attr->scope = scope;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getscope(const pthread_attr_t *attr, int *scope)
+{
+    *scope = attr->scope;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setinheritsched(pthread_attr_t *attr, int inheritsched)
+{
+    if (inheritsched != PTHREAD_INHERIT_SCHED && inheritsched != PTHREAD_EXPLICIT_SCHED)
+    {
+        return -1;
+    }
+
+    attr->inherit_scheduler = inheritsched;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getinheritsched(const pthread_attr_t *attr, int *inheritsched)
+{
+    *inheritsched = attr->inherit_scheduler;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setschedparam(pthread_attr_t *attr, const struct sched_param *param)
+{
+    if (attr->sched_policy == SCHED_OTHER)
+    {
+        return -1;
+    }
+
+    attr->sched_param = *param;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getschedparam(const pthread_attr_t *attr, struct sched_param *param)
+{
+    *param = attr->sched_param;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setschedpolicy(pthread_attr_t *attr, int policy)
+{
+    if (policy != SCHED_FIFO && policy != SCHED_RR && policy != SCHED_OTHER)
+    {
+        return -1;
+    }
+
+    attr->sched_policy = policy;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getschedpolicy(const pthread_attr_t *attr, int *policy)
+{
+    *policy = attr->sched_policy;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setstack(pthread_attr_t *attr, void *stackaddr, size_t stacksize)
+{
+    if (stacksize < PTHREAD_STACK_MIN)
+    {
+        return -1;
+    }
+
+    attr->stackaddr = stackaddr;
+    attr->stacksize = stacksize;
+
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getstack(const pthread_attr_t *attr, void **stackaddr, size_t *stacksize)
+{
+    *stackaddr = attr->stackaddr;
+    *stacksize = attr->stacksize;
+
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setstackaddr(pthread_attr_t *attr, void *stackaddr)
+{
+    attr->stackaddr = stackaddr;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getstackaddr(const pthread_attr_t *attr, void **stackaddr)
+{
+    *stackaddr = attr->stackaddr;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setstacksize(pthread_attr_t *attr, size_t stacksize)
+{
+    if (stacksize < PTHREAD_STACK_MIN)
+    {
+        return -1;
+    }
+
+    attr->stacksize = stacksize;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *stacksize)
+{
+    *stacksize = attr->stacksize;
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_setguardsize(pthread_attr_t *attr, size_t guardsize)
+{
+    if (!attr)
+    {
+        return -1;
+    }
+
+    attr->guardsize = guardsize;
+
+    return 0;
+}
+
+/**
+ * function stub
+ * posix compatible signature - do not change the signature!
+ */
+int pthread_attr_getguardsize(const pthread_attr_t *attr, size_t *guardsize)
+{
+    if (!attr || !guardsize)
+    {
+        return -1;
+    }
+
+    *guardsize = attr->guardsize;
+
+    return 0;
 }
 
 void pthread_wrapper(void*(*start_routine)(void*), void* arg){

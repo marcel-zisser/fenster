@@ -3,6 +3,7 @@
 #include "types.h"
 #include "offsets.h"
 #include "paging-definitions.h"
+#include "Mutex.h"
 
 class ArchMemoryMapping
 {
@@ -51,6 +52,8 @@ public:
  * @param virtual_page which will be invalidated
  */
   bool unmapPage(uint64 virtual_page);
+
+  bool isPageMapped(uint64 virtual_page);
 
   ~ArchMemory();
 
@@ -116,7 +119,10 @@ public:
   static const size_t RESERVED_START = 0xFFFFFFFF80000ULL;
   static const size_t RESERVED_END = 0xFFFFFFFFC0000ULL;
 
+  Mutex &getArchMemoryLock();
+
 private:
+    Mutex arch_memory_lock_;
 
 /** 
  * Adds a page directory entry to the given page directory.

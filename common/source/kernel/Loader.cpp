@@ -14,11 +14,15 @@
 #include <umemory.h>
 #include "File.h"
 #include "FileDescriptor.h"
+#include "UserThread.h"
+#include "UserProcess.h"
 
-Loader::Loader(ssize_t fd) : fd_(fd), hdr_(0), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"), userspace_debug_info_(0)
-{
-}
+Loader::Loader(ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
+                              userspace_debug_info_(nullptr) {}
 
+Loader::Loader(Loader &parent_loader, ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(),
+                                        program_binary_lock_(parent_loader.program_binary_lock_.getName()),
+                                        userspace_debug_info_(nullptr) {}
 Loader::~Loader()
 {
   delete userspace_debug_info_;
@@ -27,11 +31,41 @@ Loader::~Loader()
   hdr_ = nullptr;
 }
 
+Loader* Loader::createLoader(ssize_t fd)
+{
+  if (fd < 0) {
+    return nullptr;
+  }
+
+  Loader* loader = new Loader(fd);
+
+  if (!loader->loadExecutableAndInitProcess()) {
+    delete loader;
+    return nullptr;
+  }
+
+  return loader;
+}
+
+Loader* Loader::copyLoader(Loader *parent_loader, ssize_t fd)
+{
+  auto* loader = new Loader(*parent_loader, fd);
+
+  if (!loader->loadExecutableAndInitProcess()) {
+    delete loader;
+    return nullptr;
+  }
+
+  return loader;
+}
+
 void Loader::loadPage(pointer virtual_address)
 {
-  debug(LOADER, "Loader:loadPage: Request to load the page for address %p.\n", (void*)virtual_address);
+  assert(arch_memory_.getArchMemoryLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+
   const pointer virt_page_start_addr = virtual_address & ~(PAGE_SIZE - 1);
   const pointer virt_page_end_addr = virt_page_start_addr + PAGE_SIZE;
+  debug(LOADER, "Loader:loadPage: Request to load the page %ld for address %p.\n", (virt_page_start_addr / PAGE_SIZE), (void*)virtual_address);
   bool found_page_content = false;
   // get a new page for the mapping
   size_t ppn = PageManager::instance()->allocPPN();
@@ -56,6 +90,7 @@ void Loader::loadPage(pointer virtual_address)
           program_binary_lock_.release();
           PageManager::instance()->freePPN(ppn);
           debug(LOADER, "ERROR! Some parts of the content could not be loaded from the binary.\n");
+          currentThread->loader_->arch_memory_.getArchMemoryLock().release();
           Syscall::exit(999);
         }
         found_page_content = true;
@@ -67,11 +102,11 @@ void Loader::loadPage(pointer virtual_address)
     }
   }
   program_binary_lock_.release();
-
-  if(!found_page_content)
+  if(!found_page_content && !((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
   {
     PageManager::instance()->freePPN(ppn);
     debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
+    currentThread->loader_->arch_memory_.getArchMemoryLock().release();
     Syscall::exit(666);
   }
 
@@ -80,6 +115,11 @@ void Loader::loadPage(pointer virtual_address)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
     PageManager::instance()->freePPN(ppn);
+  } else {
+    if (((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
+    {
+      ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
+    }
   }
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
 }
@@ -303,3 +343,5 @@ bool Loader::prepareHeaders()
   }
   return phdrs_.size() > 0;
 }
+
+

@@ -9,7 +9,7 @@ FileSystemInfo::FileSystemInfo() :
 }
 
 FileSystemInfo::FileSystemInfo(const FileSystemInfo& fsi) :
-    root_(fsi.root_),pwd_(fsi.pwd_)
+    root_(fsi.root_), pwd_(fsi.pwd_)
 {
 }
 

@@ -3,6 +3,8 @@
 #include "umap.h"
 #include "Mutex.h"
 #include "UserThread.h"
+#include "syscall-definitions.h"
+#include "ulist.h"
 
 class UserThread;
 
@@ -25,25 +27,47 @@ class UserProcess
 
     // Always returns a valid user process or a null pointer on a failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
+    static UserProcess* copyUserProcess(UserProcess* parent_process);
+    UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr);
+    UserThread* copyUserThread(UserThread* parent_thread);
+
+
+  // Getters
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
     FileSystemInfo *getFsInfo() const;
-    size_t getThreadCounter() const;
-    void decreaseThreadCounter();
-    size_t generateNextTid();
-    UserThread* createNewUserThread(void* start_routine, void* arg, void* pthread_wrapper);
-    bool hasFinished();
+    size_t getThreadIDCount();
+    ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    ustl::map<size_t, size_t> &getDeadThreadMap();
     UserThread::Info* getUserThreadInfo(const size_t thread_id);
     UserThread* getUserThread(const size_t thread_id);
     void* getUserReturn(const size_t thread_id);
-
-
-  ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+    uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
 
     Mutex &getThreadMapLock();
+    Mutex &getDeadThreadMapLock();
+    size_t getActiveThreadCount();
 
+    // Setters
+    void setFd(int32 fd);
+    void setLoader(Loader *loader);
+    void setFilename(const ustl::string &filename);
 
+    size_t decreaseActiveThreads();
+    size_t increaseActiveThreads();
+    size_t incrementThreadIDCount();
+    void deleteFromMap(size_t tid);
+    void deleteDeadThreadFromMap(size_t tid);
+
+    void clearThreads();
+
+    size_t generateNextTid();
+    bool isInDeadThreadMap(const size_t thread_id);
+
+    bool isReservedVPN(size_t vpn) const;
+    bool isGuadVPN(size_t vpn) const;
 
 private:
     size_t pid_;
@@ -51,13 +75,18 @@ private:
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
+    bool is_initialized_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
-    size_t thread_counter_;
+    ustl::map<size_t, size_t> dead_thread_map_;
+    size_t thread_id_counter_ = 0;
+    size_t active_threads_ = 0;
+
     Mutex thread_map_lock_;
-    Mutex thread_counter_lock_;
+    Mutex dead_thread_map_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
+    UserProcess(UserProcess &child_process);
 };
 
 

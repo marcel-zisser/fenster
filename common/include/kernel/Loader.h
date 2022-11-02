@@ -13,8 +13,8 @@ class Stabs2DebugInfo;
 class Loader
 {
   public:
-    Loader(ssize_t fd);
     ~Loader();
+    static Loader* createLoader(ssize_t fd);
 
     /**
      *Initialises the Addressspace of the User, creates the Thread's
@@ -36,7 +36,11 @@ class Loader
 
     ArchMemory arch_memory_;
 
+    static Loader* copyLoader(Loader* parent_loader, ssize_t fd);
+
   private:
+    Loader(ssize_t fd);
+    Loader(Loader &parent_loader, ssize_t fd);
 
     /**
      *reads ELF-headers from the executable
