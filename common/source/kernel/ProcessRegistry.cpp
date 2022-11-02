@@ -181,14 +181,30 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
     goto error_exit;
   }
 
-  // check for the circular wait
-  while (backtrack_process_wait->getProcessRequestingWait()) {
-    if (backtrack_process_wait->getProcessRequestingWait() == child_process_to_wait) {
-      debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
-      process_map_lock_.release();
+  if(child_process_to_wait)
+  {
+    // check if there is already a thread that called wait on this process
+    if(child_process_to_wait->getProcessRequestingWait())
+    {
+      debug(SYSCALL, "A thread of the process %zu is already waiting on the child process %zu\n",
+            child_process_to_wait->getProcessRequestingWait()->getPid(), pid);
       goto error_exit;
     }
-    backtrack_process_wait = process_map_.at(backtrack_process_wait->getProcessRequestingWait()->getPid());
+
+    child_process_to_wait->setProcessRequestingWait(current_process);
+
+    // check for circular wait after setting the waiting process
+    while (backtrack_process_wait->getProcessRequestingWait()) {
+      if (backtrack_process_wait->getProcessRequestingWait() == child_process_to_wait) {
+        debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
+        process_map_lock_.release();
+        goto error_exit;
+      }
+      backtrack_process_wait = process_map_.at(backtrack_process_wait->getProcessRequestingWait()->getPid());
+    }
+
+    // wait for the child process to signal its termination - at this point child process is still running
+    child_process_to_wait->getWaitCondition().wait();
   }
 
   error_exit:
@@ -202,6 +218,10 @@ UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
   if (process_map_.count(pid))
     return process_map_[pid];
   return nullptr;
+}
+
+Mutex &ProcessRegistry::getProcessMapLock() {
+  return process_map_lock_;
 }
 
 
