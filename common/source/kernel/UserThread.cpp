@@ -19,7 +19,7 @@ UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    if (attr) {
+    if (attr && (pointer)attr <= USER_BREAK) {
       applyCreationAttributes(attr);
       createUserRegistersAndStack(attr->stacksize, attr->guardsize, attr->stackaddr);
     } else {
@@ -232,17 +232,19 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
+
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
   if (stack_addr) {
     virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
+
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
-  //debug(USERTHREAD, "VPN Generated: %zu of %zu Pages\n" ,stack_virtual_page_, (USER_BREAK / PAGE_SIZE));
   bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
 
@@ -304,7 +306,8 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
 void UserThread::applyCreationAttributes(thread_creation_attr* attr)
 {
     assert(attr);
-    this->detached_ = attr->detach_state;
+    if (attr->detach_state == 0 || attr->detach_state == 1)
+      this->detached_ = attr->detach_state;
 }
 
 void* UserThread::getUserStackStartPointer() const {
