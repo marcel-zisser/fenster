@@ -315,3 +315,7 @@ void UserProcess::setProcessRequestingWait(UserProcess *user_process) {
   process_requesting_wait = user_process;
 }
 
+Condition &UserProcess::getWaitCondition() {
+  return wait_to_die;
+}
+
