@@ -69,8 +69,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
     case sc_pthread_cancel:
-//      return_value = pthread_cancel(arg1);
-        return_value = -1;
+      return_value = pthread_cancel(arg1);
       break;
     case sc_pthread_setcancelstate:
       return_value = pthread_setcancelstate(arg1, (size_t*)arg2);
@@ -565,11 +564,12 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     if (!new_loader)
     {
       debug(SYSCALL, "Error in execv: loading failed.\n");
+      VfsSyscall::close(new_fd);
       return -1;
     }
 
     //Checks for argv
-    if (argv == nullptr) {
+    if (argv == nullptr || (pointer)argv > USER_BREAK) {
       goto afterArg;
     }
 
