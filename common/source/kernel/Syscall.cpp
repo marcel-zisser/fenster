@@ -284,6 +284,12 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
   }
 
+  if(!new_thread)
+  {
+    assert(0 && "Failed to create new thread!");
+    return -1;
+  }
+
   Scheduler::instance()->addNewThread(new_thread);
 
   if (thread && (pointer) thread <= USER_BREAK)

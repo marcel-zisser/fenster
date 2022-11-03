@@ -39,13 +39,17 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
 {
   UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
-  size_t active_threads = increaseActiveThreads();
 
-  thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
-  thread_map_lock_.release();
+  if (new_thread) {
+    size_t active_threads = increaseActiveThreads();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(), active_threads);
+    thread_map_lock_.acquire();
+    thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+    thread_map_lock_.release();
+
+    debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
+          active_threads);
+  }
 
   return new_thread;
 }
