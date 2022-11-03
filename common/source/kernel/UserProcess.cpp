@@ -40,16 +40,14 @@ UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* 
 {
   UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
 
-  if (new_thread) {
-    size_t active_threads = increaseActiveThreads();
+  size_t active_threads = increaseActiveThreads();
 
-    thread_map_lock_.acquire();
-    thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
-    thread_map_lock_.release();
+  thread_map_lock_.acquire();
+  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  thread_map_lock_.release();
 
-    debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
-          active_threads);
-  }
+  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
+        active_threads);
 
   return new_thread;
 }

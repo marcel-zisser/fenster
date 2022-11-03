@@ -297,13 +297,14 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
 
   //TODO: Check Arguments
 
-  if (pthread_wrapper != 0) {
+  if (pthread_wrapper) {
     ArchThreads::atomic_set(user_registers_->rip, (pointer) pthread_wrapper);
   }
 
   if (start_routine) {
     ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
-    ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
+    if (arg)
+      ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
   }
 }
 

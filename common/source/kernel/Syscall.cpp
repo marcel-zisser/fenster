@@ -257,13 +257,16 @@ void Syscall::trace()
  * @param arg
  * @return
  */
-size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unused)), void* start_routine, void* arg __attribute__((unused)), void* pthread_wrapper)
+size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routine, void* arg , void* pthread_wrapper)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   current_process->getIsExitingLock().acquire();
+
   if (current_process->isExiting()){
+    current_process->getIsExitingLock().release();
     return -1;
   }
+
   current_process->getIsExitingLock().release();
 
   if (thread && (pointer)thread <= USER_BREAK) {
@@ -282,12 +285,6 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
     new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, (thread_creation_attr*)attr);
   } else {
     new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
-  }
-
-  if(!new_thread)
-  {
-    assert(0 && "Failed to create new thread!");
-    return -1;
   }
 
   Scheduler::instance()->addNewThread(new_thread);
