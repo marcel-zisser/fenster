@@ -101,10 +101,10 @@ UserProcess::~UserProcess()
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
 
-  if (fd_ >= 0)
+  if (fd_ > 0)
     VfsSyscall::close(fd_);
 
-  if (exec_fd_ >= 0)
+  if (exec_fd_ > 0)
     VfsSyscall::close(exec_fd_);
 
   delete fs_info_;

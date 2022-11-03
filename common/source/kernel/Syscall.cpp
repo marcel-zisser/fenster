@@ -557,7 +557,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     current_process->setExecFd(VfsSyscall::open(local_path, O_RDONLY));
     Loader* new_loader = nullptr;
 
-    if (current_process->getExecFd() != -1){
+    if (current_process->getExecFd() > 0){
       new_loader = Loader::createLoader(current_process->getExecFd());
     } else {
       debug(SYSCALL, "Error in execv: loading failed.\n");
@@ -659,7 +659,7 @@ afterArg:
     }
 
     //Clear Resources which are not needed anymore
-    if (old_fd >= 0)
+    if (old_fd > 0)
       VfsSyscall::close(old_fd);
 
     delete old_user_registers;
