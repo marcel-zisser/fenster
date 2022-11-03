@@ -36,6 +36,7 @@ class UserProcess
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
+    int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread::Info*> &getThreadMap();
@@ -56,6 +57,7 @@ class UserProcess
 
     // Setters
     void setFd(int32 fd);
+    void setExecFd(int32 execFd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
     void setIsExiting(bool isExiting);
@@ -80,6 +82,7 @@ class UserProcess
 private:
     size_t pid_;
     int32 fd_;
+    int32 exec_fd_ = -1;
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;

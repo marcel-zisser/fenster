@@ -101,8 +101,11 @@ UserProcess::~UserProcess()
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
 
-  if (fd_ > 0)
+  if (fd_ >= 0)
     VfsSyscall::close(fd_);
+
+  if (exec_fd_ >= 0)
+    VfsSyscall::close(exec_fd_);
 
   delete fs_info_;
   fs_info_ = nullptr;
@@ -124,6 +127,10 @@ const ustl::string &UserProcess::getFilename() const {
 
 int32 UserProcess::getFd() const {
   return fd_;
+}
+
+int32 UserProcess::getExecFd() const {
+  return exec_fd_;
 }
 
 FileSystemInfo *UserProcess::getFsInfo() const {
@@ -321,6 +328,10 @@ void UserProcess::setFd(int32 fd) {
   fd_ = fd;
 }
 
+void UserProcess::setExecFd(int32 execFd) {
+  exec_fd_ = execFd;
+}
+
 void UserProcess::setLoader(Loader *loader) {
   loader_ = loader;
 }
@@ -399,4 +410,5 @@ bool UserProcess::isFinished()
 {
   return ArchThreads::atomic_add(is_finished_, 0);
 }
+
 

@@ -554,17 +554,14 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       local_path.push_back(path[i]);
     }
 
-    int32 new_fd = (VfsSyscall::open(local_path, O_RDONLY));
+    current_process->setExecFd(VfsSyscall::open(local_path, O_RDONLY));
     Loader* new_loader = nullptr;
 
-    if (new_fd >= 0){
-      new_loader = Loader::createLoader(new_fd);
-    }
-
-    if (!new_loader)
-    {
+    if (current_process->getExecFd() != -1){
+      new_loader = Loader::createLoader(current_process->getExecFd());
+    } else {
       debug(SYSCALL, "Error in execv: loading failed.\n");
-      VfsSyscall::close(new_fd);
+      VfsSyscall::close(current_process->getExecFd());
       return -1;
     }
 
@@ -581,7 +578,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         new_loader = nullptr;
         debug(USERPROCESS, "Deleted loader\n");
 
-        VfsSyscall::close(new_fd);
+        VfsSyscall::close(current_process->getExecFd());
         return -1;
       }
       for (j = 0; argv[i][j] != '\0'; j++, bytecount++){
@@ -590,7 +587,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
           new_loader = nullptr;
           debug(USERPROCESS, "Deleted loader\n");
 
-          VfsSyscall::close(new_fd);
+          VfsSyscall::close(current_process->getExecFd());
           return -1;
         }
         temp_arg.push_back(argv[i][j]);
@@ -631,7 +628,8 @@ afterArg:
 
     //Setting new values (Process & Thread)
     current_process->setFilename(local_path);
-    current_process->setFd(new_fd);
+    current_process->setFd(current_process->getExecFd());
+    current_process->setExecFd(-1);
     current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
     ((UserThread *) currentThread)->createUserRegistersAndStack();
