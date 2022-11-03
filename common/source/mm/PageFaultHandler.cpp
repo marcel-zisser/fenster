@@ -48,15 +48,10 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
                                           bool present, bool writing,
                                           bool fetch, bool switch_to_us)
 {
-  if (((UserThread*)currentThread)->isCancelQueued() &&
-      ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
-      ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
-      switch_to_us)
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule())
   {
-    debug(PAGEFAULT, "Thread %lu thread will be canceled asynchronously.\n", currentThread->getTID());
-    currentThread->switch_to_userspace_ = 0;
-    currentThread->kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
-    currentThread->kernel_registers_->rdi = (pointer)-1;
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
   }
 
   if (PAGEFAULT & OUTPUT_ENABLED)
