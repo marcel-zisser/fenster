@@ -560,6 +560,12 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     size_t i = 0;
     size_t j = 0;
     size_t argc = 0;
+    size_t page_for_stack = 0;
+    size_t virtual_page = 0;
+    bool vpn_mapped = false;
+    void* page_start = nullptr;
+    char** pointer_array_addr = 0;
+    char* string_addr = 0;
 
     if ((path == nullptr) || (pointer)path > USER_BREAK){
       return -1;
@@ -591,17 +597,6 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       goto afterArg;
     }
 
-    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
-    /*current_process->getVirtualPageLock().acquire();
-    size_t page_for_stack = PageManager::instance()->allocPPN();
-
-    auto virtual_page = current_process->getRandomVPN();
-    bool vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
-    assert(vpn_mapped && "Virtual page was already mapped!");
-    auto page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-
-    current_process->getVirtualPageLock().release();*/
-
     //Checking every single address of every argument
     for (i = 0; argv[i]; i++){
       temp_arg = "";
@@ -627,15 +622,21 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         temp_arg.push_back(argv[i][j]);
       }
       debug(SYSCALL, "Temp arg %s Address %p I = %lu\n", temp_arg.c_str(), argv[i], i);
-      //memcpy(page_start, (void*)&temp_arg, temp_arg.length());
+      arglist.insert(arglist.end(), temp_arg);
     }
+
     argc = i;
-    /*debug(SYSCALL, "Temp arg printing\n");
-    debug(SYSCALL, "Temp arg %p\n", argv[i] );
-    if (argv[i-1][0] == NULL){
-      debug(SYSCALL, "NULL FOUND\n");
-    }*/
-    //TODO: Check if we can delete the loader (we can only delete it after all threads have destroyed themself)
+
+    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
+    current_process->getVirtualPageLock().acquire();
+    page_for_stack = PageManager::instance()->allocPPN();
+
+    virtual_page = current_process->getRandomVPN();
+    vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
+    assert(vpn_mapped && "Virtual page was already mapped!");
+    page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
+    current_process->getVirtualPageLock().release();
+    debug(SYSCALL, "Page start %p Bytecount %lu\n", page_start, bytecount);
 
 afterArg:
     //Get old Resources which need to be cleared later
@@ -647,17 +648,35 @@ afterArg:
     //killing running threads
     current_process->clearThreads();
 
+    //wait for threads to be killed
+    while (current_process->getActiveThreadCount() > 1);
+
     //Setting new values (Process & Thread)
     current_process->setFilename(local_path);
     current_process->setFd(new_fd);
     current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
-
     ((UserThread *) currentThread)->createUserRegistersAndStack();
+
+    //Going to the lowest address of the page (divided by 8 cause char** is 8 bytes)
+    pointer_array_addr = (char**)page_start - (PAGE_SIZE/8);
+    //Leaving space for the pointers to the strings + 1 Null pointer
+    string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
+
+    if (argc > 0){
+      for (auto arg : arglist){
+        *pointer_array_addr = string_addr;
+        memcpy(string_addr, arg.c_str(), arg.length() + 1);
+        pointer_array_addr++;
+        string_addr = string_addr + arg.length() + 1;
+      }
+      //Setting last pointer to zero
+      *pointer_array_addr = 0;
+    }
+
     if (argc > 0 && bytecount <= PAGE_SIZE){
-      debug(SYSCALL, "Setting ARGC %lu\n", argc);
       ArchThreads::atomic_set(currentThread->user_registers_->rdi, (pointer) argc);
-      //ArchThreads::atomic_set(currentThread->user_registers_->rsi, ARGUMENTS);
+      ArchThreads::atomic_set(currentThread->user_registers_->rsi, (pointer) page_start - PAGE_SIZE);
     }
 
     //Clear Resources which are not needed anymore

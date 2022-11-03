@@ -68,7 +68,7 @@ uint32 Scheduler::schedule()
       ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
       currentThread->switch_to_userspace_)
   {
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    debug(SCHEDULER, "Thread %lu thread will be canceled asynchronously.\n", currentThread->getTID());
     currentThread->switch_to_userspace_ = 0;
     currentThread->kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
     currentThread->kernel_registers_->rdi = (pointer)-1;

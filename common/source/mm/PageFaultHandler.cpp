@@ -53,7 +53,7 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
       ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS &&
       switch_to_us)
   {
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    debug(PAGEFAULT, "Thread %lu thread will be canceled asynchronously.\n", currentThread->getTID());
     currentThread->switch_to_userspace_ = 0;
     currentThread->kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
     currentThread->kernel_registers_->rdi = (pointer)-1;
