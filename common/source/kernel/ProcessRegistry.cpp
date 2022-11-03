@@ -204,11 +204,10 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
     goto exit_before_child_dies;
   }
 
-  // check for circular wait after setting the waiting process
+  // check for circular wait
   while (backtrack_process_wait_info->process_requesting_wait) {
     if (backtrack_process_wait_info->process_requesting_wait == child_process_to_wait) {
       debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
-      process_map_lock_.release();
       goto exit_before_child_dies;
     }
     backtrack_process_wait_info = process_map_.at(backtrack_process_wait_info->process_requesting_wait->getPid());
@@ -217,7 +216,6 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   debug(SYSCALL, "%p is trying to join %p\n", currentThread, child_process_to_wait);
   if (!child_process_to_wait_info->process_requesting_wait)
     child_process_to_wait_info->process_requesting_wait = current_process;
-
 
   // wait for the child process to signal its termination - at this point child process is still running
   if(!child_process_to_wait_info->is_retval_ready) {
@@ -253,10 +251,10 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   child_process_to_wait_info->process_requesting_wait--;
   if(child_process_to_wait_info->process_requesting_wait == 0)
   {
-    debug(SYSCALL, "All threads wanting to join have exited\n");
-    current_process->deleteFromMap(pid);
+    debug(SYSCALL, "All processes waiting for child to terminate have exited\n");
+    removeFromProcessMap(pid);
   }
-  current_process->getThreadMapLock().release();
+  process_map_lock_.release();
   return pid;
 }
 
@@ -273,7 +271,7 @@ Mutex &ProcessRegistry::getProcessMapLock() {
 }
 
 bool ProcessRegistry::isRetValInMap(size_t pid) {
-  assert(process_map_lock_.isHeldBy(currentThread)); // TODO: this is a bit sus assertion - the lock is questionable??
+  assert(process_retval_lock_.isHeldBy(currentThread));
 
   if (process_retval_map_.count(pid))
     return true;
@@ -289,4 +287,12 @@ void ProcessRegistry::removeFromProcessMap(size_t pid){
   this->process_map_lock_.acquire();
   this->process_map_.erase(pid);
   this->process_map_lock_.release();
+}
+
+Mutex &ProcessRegistry::getProcessRetvalMapLock() {
+  return process_retval_lock_;
+}
+
+ustl::map<size_t, int> ProcessRegistry::getProcessRetvalMap() {
+  return process_retval_map_;
 }
