@@ -79,7 +79,6 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
     ArchThreads::printThreadRegisters(currentThread, true);
     currentThread->printBacktrace(true);
     if (currentThread->loader_) {
-      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       Syscall::exit(9999);
     }
     else
