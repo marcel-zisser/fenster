@@ -151,6 +151,7 @@ Mutex &UserThread::getCancelTypeLock() {
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
+  assert(!loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   for(auto vpn : virtual_pages_list_)
@@ -170,7 +171,6 @@ void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
   debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
-  assert(!user_process_->getThreadMapLock().isHeldBy(currentThread));
   user_process_->getThreadMapLock().acquire();
 
   auto thread_info = user_process_->getThreadMap().at(getTID());
@@ -236,6 +236,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
+  assert(!loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_pages_list_.clear();
@@ -273,6 +274,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
 
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
+  assert(!loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
   assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));

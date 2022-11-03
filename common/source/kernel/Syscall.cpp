@@ -418,7 +418,6 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
   size_t return_value = -1;
 
     // check if the thread is in the dead thread map
-    assert(!current_process->getThreadMapLock().isHeldBy(currentThread));
     current_process->getThreadMapLock().acquire();
     current_process->getDeadThreadMapLock().acquire();
 
