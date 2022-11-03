@@ -30,9 +30,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
         fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        wait_to_die_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::wait_cond_lock_"),
-        process_requesting_wait(nullptr) {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -71,9 +69,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)), fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_), is_initialized_(true),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        wait_to_die_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::wait_cond_lock_"),
-        process_requesting_wait(nullptr)
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -92,6 +88,11 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
         getPid(), child_thread->getTID(), active_threads, getThreadIDCount());
 
   return child_thread;
+}
+
+UserProcess::Info::Info(UserProcess *process) :
+        process_(process), process_requesting_wait(nullptr), waiting_processes_count_(0), is_retval_ready(false),
+        retval_(0), retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "ProcessRegistry::Info::wait_to_die_"){
 }
 
 UserProcess::~UserProcess()
@@ -362,17 +363,5 @@ bool UserProcess::isGuadVPN(size_t vpn) const
     }
   }
   return false;
-}
-
-UserProcess* UserProcess::getProcessRequestingWait() {
-  return process_requesting_wait;
-}
-
-void UserProcess::setProcessRequestingWait(UserProcess *user_process) {
-  process_requesting_wait = user_process;
-}
-
-Condition &UserProcess::getWaitCondition() {
-  return wait_to_die_;
 }
 

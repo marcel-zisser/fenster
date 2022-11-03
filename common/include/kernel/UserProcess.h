@@ -12,6 +12,18 @@ class UserProcess
 {
   public:
 
+    typedef struct Info {
+        UserProcess* process_;
+        UserProcess* process_requesting_wait;
+
+        size_t waiting_processes_count_;
+        bool is_retval_ready;
+        int retval_;
+        Condition retval_ready_;
+
+        Info(UserProcess* process);
+    } Info;
+
     /**
      * Constructor
      * @param minixfs_filename filename of the file in minixfs to execute
@@ -49,15 +61,12 @@ class UserProcess
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
     Mutex &getVirtualPageLock();
-    Condition &getWaitCondition();
     size_t getActiveThreadCount();
-    UserProcess* getProcessRequestingWait();
 
     // Setters
     void setFd(int32 fd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
-    void setProcessRequestingWait(UserProcess *user_process);
 
     size_t decreaseActiveThreads();
     size_t increaseActiveThreads();
@@ -89,9 +98,6 @@ private:
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
 
-    Condition wait_to_die_;
-
-    UserProcess *process_requesting_wait;
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);
 };
