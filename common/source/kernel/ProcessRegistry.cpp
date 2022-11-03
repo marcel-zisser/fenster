@@ -242,20 +242,20 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   }
   goto exit_after_child_dies;
 
-  exit_before_child_dies:
-  child_process_to_wait_info->process_requesting_wait--;
-  process_map_lock_.release();
-  return retval;
+exit_before_child_dies:
+    child_process_to_wait_info->process_requesting_wait--;
+    process_map_lock_.release();
+    return retval;
 
-  exit_after_child_dies:
-  child_process_to_wait_info->process_requesting_wait--;
-  if(child_process_to_wait_info->waiting_processes_count_ == 0)
-  {
-    debug(SYSCALL, "All processes waiting for child to terminate have exited\n");
-    removeFromProcessMap(pid);
-  }
-  process_map_lock_.release();
-  return pid;
+exit_after_child_dies:
+    child_process_to_wait_info->process_requesting_wait--;
+    if(child_process_to_wait_info->waiting_processes_count_ == 0)
+    {
+      debug(SYSCALL, "All processes waiting for child to terminate have exited\n");
+      removeFromProcessMap(pid);
+    }
+    process_map_lock_.release();
+    return pid;
 }
 
 UserProcess::Info* ProcessRegistry::getProcessInfoFromMap(size_t pid) {
