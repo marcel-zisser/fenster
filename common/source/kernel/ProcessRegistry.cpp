@@ -1,3 +1,4 @@
+#include "offsets.h"
 #include <mm/KernelMemoryManager.h>
 #include "ProcessRegistry.h"
 #include "Scheduler.h"
@@ -127,7 +128,7 @@ void ProcessRegistry::createProcess(const char* path)
   processStart();
 
   process_map_lock_.acquire();
-  process_map_[process->getPid()] = process;
+  process_map_[process->getPid()] = new UserProcess::Info(process);
   process_map_lock_.release();
 
   Scheduler::instance()->addNewThread(process->getFirstUserThread());
@@ -145,7 +146,7 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   processStart();
 
   process_map_lock_.acquire();
-  process_map_[child_process->getPid()] = child_process;
+  process_map_[child_process->getPid()] = new UserProcess::Info(child_process);
   process_map_lock_.release();
 
   Scheduler::instance()->addNewThread(child_process->getFirstUserThread());
@@ -181,69 +182,85 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
 
   // check if the process on which wait is called is in the process map
 
-  auto *child_process_to_wait = getProcessFromMap(pid);
-  auto *backtrack_process_wait = child_process_to_wait;
+  auto *child_process_to_wait_info = getProcessInfoFromMap(pid);
+  auto *child_process_to_wait = child_process_to_wait_info->process_;
+  auto *backtrack_process_wait_info = child_process_to_wait_info;
 
   if (child_process_to_wait == nullptr)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
                    "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
-    goto error_exit;
+    goto exit_before_child_dies;
   }
 
+  child_process_to_wait_info->waiting_processes_count_++;
+  assert(child_process_to_wait && "Child process should NOT be null, in that case it should have been in "
+                                  "the process retval map");
   // check if process is waiting on itself
-  if (current_process == child_process_to_wait->getProcessRequestingWait())
+  if (current_process == child_process_to_wait_info->process_requesting_wait)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
           wait_calling_thread->getTID(), current_process->getPid(), pid);
-    goto error_exit;
+    goto exit_before_child_dies;
+  }
+
+  // check for circular wait after setting the waiting process
+  while (backtrack_process_wait_info->process_requesting_wait) {
+    if (backtrack_process_wait_info->process_requesting_wait == child_process_to_wait) {
+      debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
+      process_map_lock_.release();
+      goto exit_before_child_dies;
+    }
+    backtrack_process_wait_info = process_map_.at(backtrack_process_wait_info->process_requesting_wait->getPid());
+  }
+
+  debug(SYSCALL, "%p is trying to join %p\n", currentThread, child_process_to_wait);
+  if (!child_process_to_wait_info->process_requesting_wait)
+    child_process_to_wait_info->process_requesting_wait = current_process;
+
+
+  // wait for the child process to signal its termination - at this point child process is still running
+  if(!child_process_to_wait_info->is_retval_ready) {
+    child_process_to_wait_info->retval_ready_.wait();
   }
 
   // check if there is already a thread that called wait on this process
-  if(child_process_to_wait->getProcessRequestingWait())
+  if(child_process_to_wait_info->process_requesting_wait != current_process)
   {
     debug(SYSCALL, "A thread of the process %zu is already waiting on the child process %zu\n",
-          child_process_to_wait->getProcessRequestingWait()->getPid(), pid);
-    goto error_exit;
+          child_process_to_wait_info->process_requesting_wait->getPid(), pid);
+    goto exit_before_child_dies;
   }
-
-  child_process_to_wait->setProcessRequestingWait(current_process);
-
-  // check for circular wait after setting the waiting process
-  while (backtrack_process_wait->getProcessRequestingWait()) {
-    if (backtrack_process_wait->getProcessRequestingWait() == child_process_to_wait) {
-      debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
-      process_map_lock_.release();
-      goto error_exit;
-    }
-    backtrack_process_wait = process_map_.at(backtrack_process_wait->getProcessRequestingWait()->getPid());
-  }
-
-  // wait for the child process to signal its termination - at this point child process is still running
-  child_process_to_wait->getWaitCondition().wait();
 
   // get process return value
-  process_retval_lock_.acquire();
+  debug(SYSCALL, "Retval would be written now %d\n", child_process_to_wait_info->retval_);
+  if (stat_loc && (pointer) stat_loc <= USER_BREAK) {
+    retval = child_process_to_wait_info->retval_;  // TODO: store process return values in destructor and add broadcast
 
-  retval = getProcessRetVal(pid);
-  process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
+    // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
+    // the location pointed to by stat_loc.
+    if(stat_loc != nullptr)
+      *stat_loc = retval;
+  }
+  goto exit_after_child_dies;
 
-  process_retval_lock_.release();
-
-  // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
-  // the location pointed to by stat_loc.
-  if(stat_loc != nullptr)
-    *stat_loc = retval;
-
+  exit_before_child_dies:
+  child_process_to_wait_info->process_requesting_wait--;
   process_map_lock_.release();
+  return retval;
+
+  exit_after_child_dies:
+  child_process_to_wait_info->process_requesting_wait--;
+  if(child_process_to_wait_info->process_requesting_wait == 0)
+  {
+    debug(SYSCALL, "All threads wanting to join have exited\n");
+    current_process->deleteFromMap(pid);
+  }
+  current_process->getThreadMapLock().release();
   return pid;
-
-  error_exit:
-  process_map_lock_.release();
-  return -1;
 }
 
-UserProcess* ProcessRegistry::getProcessFromMap(size_t pid) {
+UserProcess::Info* ProcessRegistry::getProcessInfoFromMap(size_t pid) {
   assert(process_map_lock_.isHeldBy(currentThread));
 
   if (process_map_.count(pid))
@@ -266,5 +283,4 @@ bool ProcessRegistry::isRetValInMap(size_t pid) {
 int ProcessRegistry::getProcessRetVal(size_t pid) {
   return process_retval_map_.at(pid);
 }
-
 
