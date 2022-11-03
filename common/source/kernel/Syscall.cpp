@@ -88,7 +88,8 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_detach((size_t) arg1);
       break;
     case sc_execv:
-      return_value = execv((const char*)arg1, (char* const *)arg2);
+      return_value = -1;
+      //return_value = execv((const char*)arg1, (char* const *)arg2);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -607,7 +608,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       goto afterArg;
     }
 
-    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
+    //Map a page for the arguments here (or use the reserved one if we have one)
     new_loader->arch_memory_.getArchMemoryLock().acquire();
     page_for_stack = PageManager::instance()->allocPPN();
     virtual_page = current_process->getRandomVPN(1, 0);
