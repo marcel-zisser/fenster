@@ -69,25 +69,36 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
     case sc_pthread_cancel:
-      return_value = pthread_cancel(arg1);
+//      return_value = pthread_cancel(arg1);
+        return_value = -1;
       break;
     case sc_pthread_setcancelstate:
-      return_value = pthread_setcancelstate(arg1, (size_t*)arg2);
+//      return_value = pthread_setcancelstate(arg1, (size_t*)arg2);
+      return_value = -1;
+
       break;
     case sc_pthread_setcanceltype:
-      return_value = pthread_setcanceltype(arg1, (size_t*)arg2);
+//      return_value = pthread_setcanceltype(arg1, (size_t*)arg2);
+      return_value = -1;
+
       break;
     case sc_pthread_exit:
       pthread_exit((size_t)arg1);
       assert(false); // we should not return
     case sc_pthread_join:
-      return_value = pthread_join((size_t) arg1, (void**) arg2);
+//      return_value = pthread_join((size_t) arg1, (void**) arg2);
+      return_value = -1;
+
       break;
     case sc_pthread_detach:
-      return_value = pthread_detach((size_t) arg1);
+//      return_value = pthread_detach((size_t) arg1);
+      return_value = -1;
+
       break;
     case sc_execv:
-      return_value = execv((const char*)arg1, (char* const *)arg2);
+//      return_value = execv((const char*)arg1, (char* const *)arg2);
+      return_value = -1;
+
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -524,6 +535,7 @@ void Syscall::sleep(size_t seconds) {
   ((UserThread*)currentThread)->sleep(seconds);
 }
 
+// TODO: Only one thread should be able to perform exec at a time (Flag like in pthread_create)
 int Syscall::execv(const char* path, char *const argv[] __attribute__((unused))){
     debug(SYSCALL, "EXECV starting\n");
 
