@@ -601,7 +601,10 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     return 0;
 }
 
-size_t Syscall::waitpid(size_t pid __attribute__((unused)), pointer status __attribute__((unused)), size_t options __attribute__((unused)))
+size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
 {
-  return 0;
+  if ((status >= USER_BREAK) || (status + sizeof(int) > USER_BREAK))
+    return -1;
+
+  return ProcessRegistry::instance()->waitProcess((UserThread*)currentThread, pid, (int*)status, options);
 }
