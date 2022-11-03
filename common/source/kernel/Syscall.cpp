@@ -615,7 +615,6 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
     vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page was already mapped!");
     page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-    ((UserThread *)currentThread)->getVirtualPagesList().push_back(virtual_page);
     new_loader->arch_memory_.getArchMemoryLock().release();
     debug(SYSCALL, "Page start %p Bytecount %lu\n", page_start, bytecount);
 
@@ -638,7 +637,9 @@ afterArg:
     current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
     ((UserThread *) currentThread)->createUserRegistersAndStack();
-
+    if (virtual_page != 0){
+      ((UserThread *)currentThread)->getVirtualPagesList().push_back(virtual_page);
+    }
 
     //Going to the lowest address of the page (divided by 8 cause char** is 8 bytes)
     pointer_array_addr = (char**)page_start - (PAGE_SIZE/8);
