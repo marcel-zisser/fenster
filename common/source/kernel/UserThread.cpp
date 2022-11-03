@@ -151,9 +151,6 @@ Mutex &UserThread::getCancelTypeLock() {
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
-  if(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread))
-    loader_->arch_memory_.getArchMemoryLock().release();
-
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   for(auto vpn : virtual_pages_list_)
