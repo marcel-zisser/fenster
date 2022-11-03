@@ -87,7 +87,8 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = pthread_detach((size_t) arg1);
       break;
     case sc_execv:
-      return_value = execv((const char*)arg1, (char* const *)arg2);
+      // return_value = execv((const char*)arg1, (char* const *)arg2);
+      return_value = -1;
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
