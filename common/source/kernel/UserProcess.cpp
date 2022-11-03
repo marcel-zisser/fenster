@@ -42,6 +42,7 @@ UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* 
 
   size_t active_threads = increaseActiveThreads();
 
+  assert(!thread_map_lock_.isHeldBy(currentThread));
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
   thread_map_lock_.release();
@@ -84,6 +85,7 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   UserThread* child_thread = new UserThread(*parent_thread, this);
   size_t active_threads = increaseActiveThreads();
 
+  assert(!thread_map_lock_.isHeldBy(currentThread));
   thread_map_lock_.acquire();
   thread_map_[child_thread->getTID()] = new UserThread::Info(child_thread);
   thread_map_lock_.release();
@@ -151,6 +153,7 @@ ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
 
 size_t UserProcess::generateNextTid()
 {
+  assert(!thread_map_lock_.isHeldBy(currentThread));
   thread_map_lock_.acquire();
   dead_thread_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
@@ -319,6 +322,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
 
 UserThread *UserProcess::getFirstUserThread() {
 
+    assert(!thread_map_lock_.isHeldBy(currentThread));
     thread_map_lock_.acquire();
     UserThread* first_thread = thread_map_.begin()->second->thread_;
     thread_map_lock_.release();
@@ -343,6 +347,7 @@ void UserProcess::setFilename(const ustl::string &filename) {
 }
 
 void UserProcess::clearThreads(){
+  assert(!getThreadMapLock().isHeldBy(currentThread));
   this->getThreadMapLock().acquire();
   //ustl::list<size_t> tid_list;
 

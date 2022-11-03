@@ -75,7 +75,6 @@ void ProcessRegistry::Run()
 
 void ProcessRegistry::processExit()
 {
-  assert(!counter_lock_.isHeldBy(currentThread));
   counter_lock_.acquire();
 
   if (--progs_running_ == 0)
@@ -157,7 +156,6 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 }
 
 void ProcessRegistry::removeFromProcessMap(size_t pid){
-  assert(!this->process_map_lock_.isHeldBy(currentThread));
   this->process_map_lock_.acquire();
   this->process_map_.erase(pid);
   this->process_map_lock_.release();

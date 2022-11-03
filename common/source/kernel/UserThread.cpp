@@ -170,6 +170,7 @@ void UserThread::exit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
   debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
+  assert(!user_process_->getThreadMapLock().isHeldBy(currentThread));
   user_process_->getThreadMapLock().acquire();
 
   auto thread_info = user_process_->getThreadMap().at(getTID());
