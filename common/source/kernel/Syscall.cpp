@@ -7,7 +7,6 @@
 #include "UserProcess.h"
 #include "ProcessRegistry.h"
 #include "File.h"
-#include "UserThread.h"
 #include "Loader.h"
 #include "ArchThreads.h"
 #include "PageManager.h"
@@ -23,7 +22,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
           currentThread->getTID(),syscall_number, arg1, arg1, arg2, arg2, arg3, arg3, arg4, arg4, arg5, arg5);
   }
 
-  UserThread* current_user_thread = (UserThread*)currentThread;
+  auto current_user_thread = (UserThread*)currentThread;
   if (current_user_thread->isCanceledOnSyscall())
     pthread_exit((size_t)-1);
 
@@ -555,7 +554,7 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
       local_path.push_back(path[i]);
     }
 
-    auto new_fd = (VfsSyscall::open(local_path, O_RDONLY));
+    int32 new_fd = (VfsSyscall::open(local_path, O_RDONLY));
     Loader* new_loader = nullptr;
 
     if (new_fd >= 0){
@@ -581,18 +580,16 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
         new_loader = nullptr;
         debug(USERPROCESS, "Deleted loader\n");
 
-        if (new_fd > 0)
-          VfsSyscall::close(new_fd);
+        VfsSyscall::close(new_fd);
         return -1;
       }
       for (j = 0; argv[i][j] != '\0'; j++, bytecount++){
-        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || (pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || bytecount > PAGE_SIZE){
+        if ((pointer)&argv[i][j] > USER_BREAK || &argv[i][j] == nullptr || bytecount > PAGE_SIZE){
           delete new_loader;
           new_loader = nullptr;
           debug(USERPROCESS, "Deleted loader\n");
 
-          if (new_fd > 0)
-            VfsSyscall::close(new_fd);
+          VfsSyscall::close(new_fd);
           return -1;
         }
         temp_arg.push_back(argv[i][j]);
@@ -663,7 +660,7 @@ afterArg:
     }
 
     //Clear Resources which are not needed anymore
-    if (old_fd > 0)
+    if (old_fd >= 0)
       VfsSyscall::close(old_fd);
 
     delete old_user_registers;
