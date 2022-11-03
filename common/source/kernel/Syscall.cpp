@@ -265,7 +265,6 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr __attribute__((unuse
   }
 
   UserThread* new_thread;
-  thread_creation_attr* attr_copy = (thread_creation_attr*)attr;
 
   // TODO: Check arguments for correctness
 
@@ -604,15 +603,20 @@ int Syscall::execv(const char* path, char *const argv[] __attribute__((unused)))
 
     argc = i;
 
-    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
-    current_process->getVirtualPageLock().acquire();
-    page_for_stack = PageManager::instance()->allocPPN();
+    if (argc == 0){
+      goto afterArg;
+    }
 
-    virtual_page = current_process->getRandomVPN();
+    //TODO: Map a page for the arguments here (or use the reserved one if we have one)
+    new_loader->arch_memory_.getArchMemoryLock().acquire();
+    page_for_stack = PageManager::instance()->allocPPN();
+    virtual_page = current_process->getRandomVPN(1, 0);
+    debug(SYSCALL, "GOT VIRTUAL PAGE %lu\n", virtual_page);
     vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
     assert(vpn_mapped && "Virtual page was already mapped!");
     page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-    current_process->getVirtualPageLock().release();
+    ((UserThread *)currentThread)->getVirtualPagesList().push_back(virtual_page);
+    new_loader->arch_memory_.getArchMemoryLock().release();
     debug(SYSCALL, "Page start %p Bytecount %lu\n", page_start, bytecount);
 
 afterArg:
@@ -634,6 +638,7 @@ afterArg:
     current_process->setLoader(new_loader);
     currentThread->loader_ = current_process->getLoader();
     ((UserThread *) currentThread)->createUserRegistersAndStack();
+
 
     //Going to the lowest address of the page (divided by 8 cause char** is 8 bytes)
     pointer_array_addr = (char**)page_start - (PAGE_SIZE/8);
@@ -666,6 +671,7 @@ afterArg:
     old_loader->arch_memory_.getArchMemoryLock().acquire();
     for(auto vpn : old_pages)
     {
+      debug(SYSCALL, "UNMAPPING VIRTUAL PAGE %lu\n", vpn);
       old_loader->arch_memory_.unmapPage(vpn);
     }
     old_pages.clear();

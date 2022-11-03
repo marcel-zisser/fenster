@@ -155,6 +155,7 @@ void UserThread::preDestructor(){
 
   for(auto vpn : virtual_pages_list_)
   {
+    debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
   virtual_pages_list_.clear();
