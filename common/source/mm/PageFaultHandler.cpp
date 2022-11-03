@@ -78,8 +78,10 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
     // the page-fault seems to be faulty, print out the thread stack traces
     ArchThreads::printThreadRegisters(currentThread, true);
     currentThread->printBacktrace(true);
-    if (currentThread->loader_)
+    if (currentThread->loader_) {
+      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       Syscall::exit(9999);
+    }
     else
       currentThread->kill();
   }
