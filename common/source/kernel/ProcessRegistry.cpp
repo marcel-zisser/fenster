@@ -14,7 +14,8 @@ ProcessRegistry::ProcessRegistry(FileSystemInfo *root_fs_info, char const *progs
     Thread(root_fs_info, "ProcessRegistry", Thread::KERNEL_THREAD), progs_(progs), progs_running_(0),
     counter_lock_("ProcessRegistry::counter_lock_"),
     all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_"),
-    process_map_lock_("ProcessRegistry::process_map_")
+    process_map_lock_("ProcessRegistry::process_map_"),
+    process_retval_lock_("ProcessRegistry::process_retval_lock_")
 {
   instance_ = this; // instance_ is static! -> Singleton-like behaviour
 }
@@ -153,24 +154,40 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   return child_process->getPid();
 }
 
-size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, int *status, size_t options __attribute__((unused)))
+size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, int *stat_loc, size_t options __attribute__((unused)))
 {
-  // TODO: figure out what to do with the last argument :(
-
   auto *current_process = wait_calling_thread->getUserProcess();
+  int retval = -1;
+
+  // check if the return value is already available
+  process_map_lock_.acquire();
+  process_retval_lock_.acquire();
+  if(isRetValInMap(pid))
+  {
+    retval = getProcessRetVal(pid);
+    process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
+                                      // TODO: check if I need to add lock for this map
+
+    // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
+    // the location pointed to by stat_loc.
+    if(stat_loc != nullptr)
+      *stat_loc = retval;
+
+    process_retval_lock_.release();
+    process_map_lock_.release();
+    return pid;
+  }
+  process_retval_lock_.release();
 
   // check if the process on which wait is called is in the process map
-  process_map_lock_.acquire();
 
   auto *child_process_to_wait = getProcessFromMap(pid);
   auto *backtrack_process_wait = child_process_to_wait;
-  int retval = -1;
 
   if (child_process_to_wait == nullptr)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
                    "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
-    process_map_lock_.release();
     goto error_exit;
   }
 
@@ -179,8 +196,6 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
           wait_calling_thread->getTID(), current_process->getPid(), pid);
-
-    process_map_lock_.release();
     goto error_exit;
   }
 
@@ -208,15 +223,20 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   child_process_to_wait->getWaitCondition().wait();
 
   // get process return value
-  if(isRetValInMap(pid))
-  {
-    retval = getProcessRetVal(pid);
-    process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
-                                      // TODO: check if I need to add lock for this map
-    *status = retval;
-    return pid;
-  }
-  // if retval is not in the map, go to error_exit
+  process_retval_lock_.acquire();
+
+  retval = getProcessRetVal(pid);
+  process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
+
+  process_retval_lock_.release();
+
+  // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
+  // the location pointed to by stat_loc.
+  if(stat_loc != nullptr)
+    *stat_loc = retval;
+
+  process_map_lock_.release();
+  return pid;
 
   error_exit:
   process_map_lock_.release();
