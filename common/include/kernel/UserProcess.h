@@ -48,6 +48,7 @@ class UserProcess
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
+    int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread::Info*> &getThreadMap();
@@ -60,13 +61,19 @@ class UserProcess
 
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
+    Mutex &getIsExitingLock();
+
+    bool isExiting() const;
+
     Mutex &getVirtualPageLock();
     size_t getActiveThreadCount();
 
     // Setters
     void setFd(int32 fd);
+    void setExecFd(int32 execFd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
+    void setIsExiting(bool isExiting);
 
     size_t decreaseActiveThreads();
     size_t increaseActiveThreads();
@@ -82,13 +89,20 @@ class UserProcess
     bool isReservedVPN(size_t vpn) const;
     bool isGuadVPN(size_t vpn) const;
 
+    void setFinished();
+    bool isFinished();
+
 private:
     size_t pid_;
     int32 fd_;
+    int32 exec_fd_ = -1;
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
     bool is_initialized_;
+    bool is_exiting_;
+
+    size_t is_finished_;
 
     ustl::map<size_t, UserThread::Info*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
@@ -97,6 +111,7 @@ private:
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
+    Mutex is_exiting_lock;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

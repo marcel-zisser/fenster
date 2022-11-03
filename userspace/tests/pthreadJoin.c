@@ -4,55 +4,119 @@
 
 //---------------------------------------------------------------------------------------------------------------------
 #define BASIC_JOIN_TEST "Basic Join Test"
-void basicJoinTest();
-void* basicJoinTestThread();
+void basicJoin();
+void* basicJoinThread();
 
 //---------------------------------------------------------------------------------------------------------------------
 #define MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST "Multiple Threads Join One Thread Test"
-void multipleThreadsJoinOneThread();
-void* joiner(void* joiner_count);
-void* joinee();
-
-#define NUMBER_OF_JOINERS 500
+#define NUMBER_OF_JOINERS 5
 pthread_t joiner_ids[NUMBER_OF_JOINERS];
 pthread_t joinee_id;
+
+void multipleThreadsJoinOneThread();
+size_t joiner(void* joiner_count);
+void* joinee();
+
+//---------------------------------------------------------------------------------------------------------------------
+#define INVALID_PARAMETERS_TEST "Invald Parameters Test"
+#define KERNEL_ADDRESS 0xffffffff8011400f
+#define INVALID_ID 9999999999
+
+void invalidParameters();
+void* foo(void* a);
 
 //---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-  basicJoinTest();
+//  basicJoin();
+//  invalidParameters();
   multipleThreadsJoinOneThread();
+  getchar();
 }
 
 //---------------------------------------------------------------------------------------------------------------------
-void* basicJoinTestThread()
+void* basicJoinThread()
 {
     size_t return_value = 25;
     printf("%s: Hello from the second thread, returning %zu\n", BASIC_JOIN_TEST, return_value);
     return PTHREAD_PARAMETER_CAST(return_value);
 }
 
-void basicJoinTest()
+void basicJoin()
 {
   pthread_t thread_id;
-  int t1 = pthread_create(&thread_id, NULL, PTHREAD_FUNCTION_CAST(basicJoinTestThread), PTHREAD_PARAMETER_CAST(0));
+  int ret = pthread_create(&thread_id, NULL, PTHREAD_FUNCTION_CAST(basicJoinThread), PTHREAD_PARAMETER_CAST(0));
 
-  if(t1 != 0)
+  if(ret != 0)
   {
     printf("%s: pthread_create failed\n", BASIC_JOIN_TEST);
-    assert(t1 == 0);
+    assert(ret == 0);
   }
 
   void *return_value;
-  t1 = pthread_join(thread_id, &return_value);
+  ret = pthread_join(thread_id, &return_value);
 
-  if(t1 != 0)
+  if(ret != 0)
   {
     printf("%s: pthread_join failed\n", BASIC_JOIN_TEST);
-    assert(t1 == 0);
+    assert(ret == 0);
   }
 
   printf("%s: pthread_join succeeded and the return value is %ld\n", BASIC_JOIN_TEST, (size_t) return_value);
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+void* foo(void* a)
+{
+  printf("%zu\n", (size_t)a);
+  return PTHREAD_PARAMETER_CAST(a);
+}
+
+void invalidParameters()
+{
+  void* valid_stack_address;
+  int ret;
+
+  // invald id
+  ret = pthread_join(INVALID_ID, &valid_stack_address);
+  if (ret != -1)
+  {
+    printf("%s: pthread_join should have failed (invalid id)\n", INVALID_PARAMETERS_TEST);
+    assert(ret == -1);
+  }
+
+  pthread_t id;
+
+  // null parameter
+  ret = pthread_create(&id, NULL, PTHREAD_FUNCTION_CAST(foo), NULL);
+  if (ret != 0)
+  {
+    printf("%s: pthread_create failed\n", INVALID_PARAMETERS_TEST);
+    assert(ret == 0);
+  }
+
+  ret = pthread_join(id, NULL);
+  if (ret != 0)
+  {
+    printf("%s: pthread_join should succeed even if value_ptr is NULL\n", INVALID_PARAMETERS_TEST);
+    assert(ret == 0);
+  }
+
+  // kernel address
+  ret = pthread_create(&id, NULL, PTHREAD_FUNCTION_CAST(foo), NULL);
+  if (ret != 0)
+  {
+    printf("%s: pthread_create failed\n", INVALID_PARAMETERS_TEST);
+    assert(ret == 0);
+  }
+
+  pthread_join(id, (void**)KERNEL_ADDRESS);
+  if (ret != 0)
+  {
+    printf("%s: pthread_join should succeed even if value_ptr is a kernel address (just don't store the return)\n", INVALID_PARAMETERS_TEST);
+    assert(ret == 0);
+  }
+
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -63,7 +127,7 @@ void* joinee()
   return PTHREAD_PARAMETER_CAST(25);
 }
 
-void* joiner(void* joiner_count)
+size_t joiner(void* joiner_count)
 {
   printf("%s: Joiner %ld: started\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count);
 
@@ -83,7 +147,7 @@ void* joiner(void* joiner_count)
   printf("%s: Joiner %ld: recieved return value %ld (default was %zu)\n",
          MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count, (long)join_return, default_val);
 
-  return PTHREAD_PARAMETER_CAST(join_return);
+  return default_val;
 }
 
 void multipleThreadsJoinOneThread()
@@ -106,8 +170,10 @@ void multipleThreadsJoinOneThread()
       assert(ret == 0);
     }
     printf("%s: Joiner %lu has been created with ID: %zu\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, joiner_count, joiner_ids[joiner_count]);
+    for(int j = 0; j < 100; ++j); // sleep (enforce order)am
   }
 
+  // join threads before exiting test
   size_t join_return;
   for(size_t joiner_count = 0; joiner_count < NUMBER_OF_JOINERS; ++joiner_count) {
     ret = pthread_join(joiner_ids[joiner_count], PTHREAD_PARAMETER_CAST(&join_return));

@@ -284,3 +284,9 @@ int ProcessRegistry::getProcessRetVal(size_t pid) {
   return process_retval_map_.at(pid);
 }
 
+
+void ProcessRegistry::removeFromProcessMap(size_t pid){
+  this->process_map_lock_.acquire();
+  this->process_map_.erase(pid);
+  this->process_map_lock_.release();
+}

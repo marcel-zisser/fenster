@@ -349,8 +349,10 @@ extern "C" void errorHandler(size_t num, size_t eip, size_t cs, size_t spurious)
     currentThreadRegisters = currentThread->kernel_registers_;
     ArchInterrupts::enableInterrupts();
     debug(CPU_ERROR, "Terminating process...\n");
-    if (currentThread->user_registers_)
+//    currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+    if (currentThread->user_registers_) {
       Syscall::exit(888);
+    }
     else
       currentThread->kill();
   }

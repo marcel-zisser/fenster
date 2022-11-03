@@ -50,6 +50,7 @@ class ProcessRegistry : public Thread
     bool isRetValInMap(size_t pid);
     int getProcessRetVal(size_t pid);
 
+    void removeFromProcessMap(size_t pid);
 
   private:
 

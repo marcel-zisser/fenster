@@ -8,6 +8,7 @@
 #include "assert.h"
 #include "ArchMemory.h"
 #include "ArchInterrupts.h"
+#include "Syscall.h"
 
 UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
             Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
@@ -154,6 +155,7 @@ void UserThread::preDestructor(){
 
   for(auto vpn : virtual_pages_list_)
   {
+    debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
   virtual_pages_list_.clear();
@@ -295,13 +297,14 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
 
   //TODO: Check Arguments
 
-  if (pthread_wrapper != 0) {
+  if (pthread_wrapper) {
     ArchThreads::atomic_set(user_registers_->rip, (pointer) pthread_wrapper);
   }
 
   if (start_routine) {
     ArchThreads::atomic_set(user_registers_->rdi, (pointer) start_routine);
-    ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
+    if (arg)
+      ArchThreads::atomic_set(user_registers_->rsi, (pointer) arg);
   }
 }
 
@@ -329,4 +332,38 @@ bool UserThread::isSleeping() const {
 bool UserThread::schedulable()
 {
   return Thread::schedulable() && !isSleeping();
+}
+
+bool UserThread::isCanceledOnSyscall()
+{
+  ScopeLock lock(cancel_state_lock_);
+  if ((getCancelState() == CancelState::CANCEL_ENABLE) && isCancelQueued())
+  {
+    return true;
+  }
+  else if (user_process_->isFinished())
+  {
+    return true;
+  }
+  return false;
+}
+
+bool UserThread::isCanceledOnSchedule()
+{
+  if (isCancelQueued() && (getCancelState() == CancelState::CANCEL_ENABLE) && (getCancelType() == CancelType::CANCEL_ASYNCHRONOUS))
+  {
+    return true;
+  }
+  else if (user_process_->isFinished())
+  {
+    return true;
+  }
+  return false;
+}
+
+void UserThread::setupCanceledOnSchedule()
+{
+  switch_to_userspace_ = 0;
+  kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
+  kernel_registers_->rdi = (pointer)-1;
 }
