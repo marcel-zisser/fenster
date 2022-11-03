@@ -65,7 +65,6 @@ class UserProcess
 
     bool isExiting() const;
 
-    Mutex &getVirtualPageLock();
     size_t getActiveThreadCount();
 
     // Setters
