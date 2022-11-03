@@ -59,6 +59,7 @@ class ProcessRegistry : public Thread
     ustl::map<size_t, UserProcess*> process_map_;
     ustl::map<size_t, int> process_retval_map_;
     Mutex process_map_lock_;
+    Mutex process_retval_lock_;
     static ProcessRegistry* instance_;
 };
 
