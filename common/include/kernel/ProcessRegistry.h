@@ -62,7 +62,7 @@ class ProcessRegistry : public Thread
     Mutex counter_lock_;
     Condition all_processes_killed_;
     ustl::map<size_t, UserProcess::Info*> process_map_;
-    ustl::map<size_t, int> process_retval_map_;
+    ustl::map<size_t, int> dead_process_map_;
     Mutex process_map_lock_;
     Mutex process_retval_lock_;
     static ProcessRegistry* instance_;
