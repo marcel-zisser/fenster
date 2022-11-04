@@ -36,6 +36,7 @@ class Syscall
   static int execv(const char* path, char *const argv[]);
   static size_t waitpid(size_t pid, pointer status, size_t options);
   static void sleep(size_t seconds);
+  static size_t getpid();
 
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf

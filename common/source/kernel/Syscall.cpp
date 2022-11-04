@@ -92,6 +92,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_waitpid:
       return_value = waitpid((size_t) arg1, (pointer) arg2, (size_t) arg3); // TODO: check if this casting is necessary
       break;
+    case sc_getpid:
+      return_value = getpid();
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -664,4 +667,8 @@ size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
     return -1; // TODO: check this with Michael
 
   return ProcessRegistry::instance()->waitProcess((UserThread*)currentThread, pid, (int*)status, options);
+}
+
+size_t Syscall::getpid() {
+  return ((UserThread*)currentThread)->getUserProcess()->getPid();
 }
