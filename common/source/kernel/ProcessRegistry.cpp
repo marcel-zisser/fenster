@@ -105,7 +105,7 @@ size_t ProcessRegistry::generateNextPid()
 
   process_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
-  // start the counter with 1 to avoid issues with fork
+  // start the counter with 1 to avoid issues with fork -- better safe than sorry
   for (temp_counter = 1; process_map_.count(temp_counter) != 0; temp_counter++){
     if ((temp_counter + 1) == 0) temp_counter++;
   }

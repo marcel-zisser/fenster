@@ -667,7 +667,7 @@ afterArg:
 size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
 {
   if ((status >= USER_BREAK) || (status + sizeof(int) > USER_BREAK))
-    return -1; // TODO: check this with Michael
+    return -1;
 
   return ProcessRegistry::instance()->waitProcess((UserThread*)currentThread, pid, (int*)status, options);
 }
