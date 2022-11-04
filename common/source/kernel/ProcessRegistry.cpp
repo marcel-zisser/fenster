@@ -12,11 +12,11 @@
 ProcessRegistry* ProcessRegistry::instance_ = 0;
 
 ProcessRegistry::ProcessRegistry(FileSystemInfo *root_fs_info, char const *progs[]) :
-    Thread(root_fs_info, "ProcessRegistry", Thread::KERNEL_THREAD), progs_(progs), progs_running_(0),
-    counter_lock_("ProcessRegistry::counter_lock_"),
-    all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_"),
-    process_map_lock_("ProcessRegistry::process_map_"),
-    process_retval_lock_("ProcessRegistry::process_retval_lock_")
+        Thread(root_fs_info, "ProcessRegistry", Thread::KERNEL_THREAD), progs_(progs), progs_running_(0),
+        counter_lock_("ProcessRegistry::counter_lock_"),
+        all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_"),
+        process_map_lock_("ProcessRegistry::process_map_"),
+        dead_process_map_lock_("ProcessRegistry::dead_process_map_lock_")
 {
   instance_ = this; // instance_ is static! -> Singleton-like behaviour
 }
@@ -162,10 +162,13 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
 
   // check if the return value is already available
   process_map_lock_.acquire();
-  process_retval_lock_.acquire();
-  if(isRetValInMap(pid))
+  dead_process_map_lock_.acquire();
+  debug(PROCESS_REG, "is in retval map %d\n", isInDeadProcessMap(pid));
+
+  if(isInDeadProcessMap(pid))
   {
     retval = getProcessRetVal(pid);
+    debug(PROCESS_REG, "retval %d\n", retval);
     dead_process_map_.erase(pid);
 
     // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
@@ -173,25 +176,25 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
     if(stat_loc != nullptr)
       *stat_loc = retval;
 
-    process_retval_lock_.release();
+    dead_process_map_lock_.release();
     process_map_lock_.release();
     return pid;
   }
-  process_retval_lock_.release();
+  dead_process_map_lock_.release();
 
   // check if the process on which wait is called is in the process map
 
-  auto *child_process_to_wait_info = getProcessInfoFromMap(pid);
-  auto *child_process_to_wait = child_process_to_wait_info->process_;
-  auto *backtrack_process_wait_info = child_process_to_wait_info;
+  auto child_process_to_wait_info = getProcessInfoFromMap(pid);
+  auto backtrack_process_wait_info = child_process_to_wait_info;
 
-  if (child_process_to_wait == nullptr)
+  if (child_process_to_wait_info == nullptr)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
                    "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
     process_map_lock_.release();
-    return retval;
+    return -1;
   }
+  auto child_process_to_wait = child_process_to_wait_info->process_;
 
   child_process_to_wait_info->waiting_processes_count_++;
   assert(child_process_to_wait && "Child process should NOT be null, in that case it should have been in "
@@ -266,8 +269,8 @@ Mutex &ProcessRegistry::getProcessMapLock() {
   return process_map_lock_;
 }
 
-bool ProcessRegistry::isRetValInMap(size_t pid) {
-  assert(process_retval_lock_.isHeldBy(currentThread));
+bool ProcessRegistry::isInDeadProcessMap(size_t pid) {
+  assert(dead_process_map_lock_.isHeldBy(currentThread));
 
   if (dead_process_map_.count(pid))
     return true;
@@ -292,10 +295,10 @@ void ProcessRegistry::removeFromProcessMap(size_t pid) {
   assert(false && "You are trying to delete a process that is not in the process map");
 }
 
-Mutex &ProcessRegistry::getProcessRetvalMapLock() {
-  return process_retval_lock_;
+Mutex &ProcessRegistry::getDeadProcessMapLock() {
+  return dead_process_map_lock_;
 }
 
-ustl::map<size_t, int> ProcessRegistry::getProcessRetvalMap() {
+ustl::map<size_t, int> &ProcessRegistry::getDeadProcessMap() {
   return dead_process_map_;
 }
