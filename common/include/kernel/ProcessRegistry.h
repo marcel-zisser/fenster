@@ -43,7 +43,7 @@ class ProcessRegistry : public Thread
     static ProcessRegistry* instance();
     void createProcess(const char* path);
     size_t forkProcess(UserProcess* parent_process);
-    size_t waitProcess(UserThread* wait_calling_thread, size_t pid, int *status, size_t options);
+    size_t waitProcess(size_t pid, int *status, size_t options);
     size_t generateNextPid();
     UserProcess::Info* getProcessInfoFromMap(size_t pid);
     ustl::map<size_t, int> &getDeadProcessMap();

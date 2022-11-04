@@ -155,9 +155,9 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   return child_process->getPid();
 }
 
-size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid, int *stat_loc, size_t options __attribute__((unused)))
+size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __attribute__((unused)))
 {
-  auto *current_process = wait_calling_thread->getUserProcess();
+  auto *current_process = ((UserThread*)currentThread)->getUserProcess();
   int retval = -1;
 
   // check if the return value is already available
@@ -190,7 +190,7 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   if (child_process_to_wait_info == nullptr)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
-                   "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
+                   "in the process map.\n", ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
     process_map_lock_.release();
     return -1;
   }
@@ -203,7 +203,7 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   if (current_process == child_process_to_wait_info->process_requesting_wait)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
-          wait_calling_thread->getTID(), current_process->getPid(), pid);
+          ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
     goto exit_before_child_dies;
   }
 
