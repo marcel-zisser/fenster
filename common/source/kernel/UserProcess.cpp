@@ -129,13 +129,13 @@ void UserProcess::processExit(size_t exit_code) {
     assert(!process_info_struct->process_requesting_wait &&
            "There should be no waiting process, when the waiting processes count is 0");
 
-    debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, process_info_struct->retval_);
+    debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
 
-    ProcessRegistry::instance()->getProcessRetvalMapLock().acquire();
+    ProcessRegistry::instance()->getDeadProcessMapLock().acquire();
 
-    ProcessRegistry::instance()->getProcessRetvalMap()[pid_] = (int)exit_code;
+    ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
 
-    ProcessRegistry::instance()->getProcessRetvalMapLock().release();
+    ProcessRegistry::instance()->getDeadProcessMapLock().release();
 
     ProcessRegistry::instance()->removeFromProcessMap(pid_);
   }
