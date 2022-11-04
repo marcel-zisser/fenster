@@ -36,7 +36,7 @@ public:
 
     UserProcess *getUserProcess() const;
     void* getUserStackStartPointer() const;
-    void exit(size_t retval);
+    void threadExit(size_t retval);
 
     void sleep(size_t seconds);
     bool isSleeping() const;

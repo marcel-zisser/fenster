@@ -166,7 +166,7 @@ void UserThread::preDestructor(){
   this->kill();
 }
 
-void UserThread::exit(size_t retval) {
+void UserThread::threadExit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
   debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
