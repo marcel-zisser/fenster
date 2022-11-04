@@ -28,10 +28,9 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
-        fs_info_(fs_info), filename_(filename), is_initialized_(true), is_exiting_(false),
+        fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        is_exiting_lock("UserProcess::is_exiting_"){
+        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -70,10 +69,9 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(ProcessRegistry::instance()->generateNextPid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)), fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_), is_initialized_(true), is_exiting_(false),
+        filename_(parent_process.filename_), is_initialized_(true),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        is_exiting_lock(parent_process.is_exiting_lock.getName())
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -204,19 +202,6 @@ Mutex &UserProcess::getThreadMapLock() {
 
 Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
-}
-
-Mutex &UserProcess::getIsExitingLock() {
-  return is_exiting_lock;
-}
-
-bool UserProcess::isExiting() const {
-  assert(is_exiting_lock.isHeldBy(currentThread));
-  return is_exiting_;
-}
-
-void UserProcess::setIsExiting(bool isExiting) {
-  is_exiting_ = isExiting;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
