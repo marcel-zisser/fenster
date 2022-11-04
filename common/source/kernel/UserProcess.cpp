@@ -99,8 +99,7 @@ UserProcess::Info::Info(UserProcess *process) :
         retval_(0), retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "ProcessRegistry::Info::wait_to_die_"){
 }
 
-UserProcess::~UserProcess()
-{
+UserProcess::~UserProcess() {
   assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
@@ -118,10 +117,26 @@ UserProcess::~UserProcess()
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  ProcessRegistry::instance()->removeFromProcessMap(this->getPid());
+  if (!ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->waiting_processes_count_) {
 
-  if (is_initialized_)
-    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+    assert(!ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->process_requesting_wait &&
+           "There should be no waiting process, when the waiting processes count is 0");
+
+    debug(USERTHREAD, "[%lu] Store return value %d in the dead thread map\n", pid_,
+          ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->retval_);
+
+    ProcessRegistry::instance()->getProcessRetvalMapLock().acquire();
+
+    ProcessRegistry::instance()->getProcessRetvalMap()[this->getPid()] =
+            ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->retval_;
+
+    ProcessRegistry::instance()->getProcessRetvalMapLock().release();
+
+    ProcessRegistry::instance()->removeFromProcessMap(this->getPid());
+
+    if (is_initialized_)
+      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+  }
 }
 
 size_t UserProcess::getPid() const {

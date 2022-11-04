@@ -190,7 +190,8 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
                    "in the process map.\n", wait_calling_thread->getTID(), current_process->getPid(), pid);
-    goto exit_before_child_dies;
+    process_map_lock_.release();
+    return retval;
   }
 
   child_process_to_wait_info->waiting_processes_count_++;
@@ -227,18 +228,14 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   {
     debug(SYSCALL, "A thread of the process %zu is already waiting on the child process %zu\n",
           child_process_to_wait_info->process_requesting_wait->getPid(), pid);
-    goto exit_before_child_dies;
+    goto exit_after_child_dies;
   }
 
   // get process return value
   debug(SYSCALL, "Retval would be written now %d\n", child_process_to_wait_info->retval_);
   if (stat_loc && (pointer) stat_loc <= USER_BREAK) {
     retval = child_process_to_wait_info->retval_;  // TODO: store process return values in destructor and add broadcast
-
-    // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
-    // the location pointed to by stat_loc.
-    if(stat_loc != nullptr)
-      *stat_loc = retval;
+    *stat_loc = retval;
   }
   goto exit_after_child_dies;
 
