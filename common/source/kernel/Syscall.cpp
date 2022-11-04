@@ -369,7 +369,10 @@ void Syscall::pthread_exit(size_t retval)
 
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 {
-  if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
+  if (((pointer)value_ptr >= USER_BREAK) || ((pointer)value_ptr + sizeof(void*) > USER_BREAK))
+    return -1;
+
+  if (value_ptr) {
     *value_ptr = *value_ptr;
   }
 
@@ -462,7 +465,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
 
     debug(SYSCALL, "Retval would be written now %zu\n", joinee_thread_info->retval_);
-    if (value_ptr && (pointer) value_ptr <= USER_BREAK) {
+    if (value_ptr) {
       *value_ptr = (void *) joinee_thread_info->retval_;
     }
     return_value = 0;
