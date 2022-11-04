@@ -166,8 +166,7 @@ size_t ProcessRegistry::waitProcess(UserThread* wait_calling_thread, size_t pid,
   if(isRetValInMap(pid))
   {
     retval = getProcessRetVal(pid);
-    process_retval_map_.erase(pid); // TODO: store process return values in destructor and add broadcast
-                                      // TODO: check if I need to add lock for this map
+    dead_process_map_.erase(pid);
 
     // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
     // the location pointed to by stat_loc.
@@ -270,20 +269,27 @@ Mutex &ProcessRegistry::getProcessMapLock() {
 bool ProcessRegistry::isRetValInMap(size_t pid) {
   assert(process_retval_lock_.isHeldBy(currentThread));
 
-  if (process_retval_map_.count(pid))
+  if (dead_process_map_.count(pid))
     return true;
   return false;
 }
 
 int ProcessRegistry::getProcessRetVal(size_t pid) {
-  return process_retval_map_.at(pid);
+  return dead_process_map_.at(pid);
 }
 
 
-void ProcessRegistry::removeFromProcessMap(size_t pid){
-  this->process_map_lock_.acquire();
-  this->process_map_.erase(pid);
-  this->process_map_lock_.release();
+void ProcessRegistry::removeFromProcessMap(size_t pid) {
+  assert(process_map_lock_.isHeldBy(currentThread));
+  if (process_map_.count(pid)) {
+    debug(USERPROCESS, "Deleting process %lu from the process map\n", pid);
+    delete process_map_[pid];
+    process_map_.erase(pid);
+    return;
+  }
+
+  debug(USERPROCESS, "The process %zu is not in the process map\n", pid);
+  assert(false && "You are trying to delete a process that is not in the process map");
 }
 
 Mutex &ProcessRegistry::getProcessRetvalMapLock() {
@@ -291,5 +297,5 @@ Mutex &ProcessRegistry::getProcessRetvalMapLock() {
 }
 
 ustl::map<size_t, int> ProcessRegistry::getProcessRetvalMap() {
-  return process_retval_map_;
+  return dead_process_map_;
 }
