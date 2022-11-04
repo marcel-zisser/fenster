@@ -112,7 +112,7 @@ void Syscall::exit(size_t exit_code)
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
 
-  current_process->setFinished();
+  current_process->processExit(exit_code);
 
   pthread_exit(exit_code);
 }
@@ -361,7 +361,7 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 void Syscall::pthread_exit(size_t retval)
 {
   debug(SYSCALL, "[%zu] pthread exit called with %zu\n", ((UserThread*)currentThread)->getTID(), retval);
-  ((UserThread*)currentThread)->exit(retval);
+  ((UserThread*)currentThread)->threadExit(retval);
 }
 
 size_t Syscall::pthread_join(size_t thread, void **value_ptr)
@@ -661,7 +661,7 @@ afterArg:
 size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
 {
   if ((status >= USER_BREAK) || (status + sizeof(int) > USER_BREAK))
-    return -1;
+    return -1; // TODO: check this with Michael
 
   return ProcessRegistry::instance()->waitProcess((UserThread*)currentThread, pid, (int*)status, options);
 }
