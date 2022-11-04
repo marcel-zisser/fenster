@@ -115,28 +115,43 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  if (!ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->waiting_processes_count_) {
+    if (is_initialized_)
+      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+}
 
-    assert(!ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->process_requesting_wait &&
+void UserProcess::processExit(size_t exit_code) {
+
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  auto *process_info_struct = ProcessRegistry::instance()->getProcessInfoFromMap(pid_);
+
+  if (!process_info_struct->waiting_processes_count_) {
+
+    assert(!process_info_struct->process_requesting_wait &&
            "There should be no waiting process, when the waiting processes count is 0");
 
-    debug(USERTHREAD, "[%lu] Store return value %d in the dead thread map\n", pid_,
-          ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->retval_);
+    debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, process_info_struct->retval_);
 
     ProcessRegistry::instance()->getProcessRetvalMapLock().acquire();
 
-    ProcessRegistry::instance()->getProcessRetvalMap()[this->getPid()] =
-            ProcessRegistry::instance()->getProcessInfoFromMap(pid_)->retval_;
+    ProcessRegistry::instance()->getProcessRetvalMap()[pid_] = (int)exit_code;
 
     ProcessRegistry::instance()->getProcessRetvalMapLock().release();
 
-    ProcessRegistry::instance()->removeFromProcessMap(this->getPid());
-
-    if (is_initialized_)
-      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+    ProcessRegistry::instance()->removeFromProcessMap(pid_);
   }
-}
 
+  else {
+
+    process_info_struct->retval_ = (int)exit_code;
+    process_info_struct->is_retval_ready = true;
+    debug(USERTHREAD, "Return value %d is available\n", process_info_struct->retval_);
+
+    process_info_struct->retval_ready_.broadcast();
+  }
+  ProcessRegistry::instance()->getProcessMapLock().release();
+
+  setFinished();
+}
 size_t UserProcess::getPid() const {
   return pid_;
 }
