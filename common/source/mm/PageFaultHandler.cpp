@@ -7,6 +7,8 @@
 #include "Loader.h"
 #include "Syscall.h"
 #include "ArchThreads.h"
+#include "UserThread.h"
+
 extern "C" void arch_contextSwitch();
 
 const size_t PageFaultHandler::null_reference_check_border_ = PAGE_SIZE;
@@ -46,6 +48,12 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
                                           bool present, bool writing,
                                           bool fetch, bool switch_to_us)
 {
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule())
+  {
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
+  }
+
   if (PAGEFAULT & OUTPUT_ENABLED)
     kprintfd("\n");
   debug(PAGEFAULT, "Address: %18zx - Thread %zu: %s (%p)\n",
@@ -61,15 +69,18 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   if (checkPageFaultIsValid(address, user, present, switch_to_us))
   {
+    currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
     currentThread->loader_->loadPage(address);
+    currentThread->loader_->arch_memory_.getArchMemoryLock().release();
   }
   else
   {
     // the page-fault seems to be faulty, print out the thread stack traces
     ArchThreads::printThreadRegisters(currentThread, true);
     currentThread->printBacktrace(true);
-    if (currentThread->loader_)
+    if (currentThread->loader_) {
       Syscall::exit(9999);
+    }
     else
       currentThread->kill();
   }

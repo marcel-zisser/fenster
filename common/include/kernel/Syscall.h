@@ -34,6 +34,11 @@ class Syscall
   static size_t pthread_detach(size_t thread_id);
 
   static int execv(const char* path, char *const argv[]);
+  static void sleep(size_t seconds);
+
+private:
+    // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
+    static unsigned long getCurrentTime();
 
 };
 

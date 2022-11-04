@@ -42,6 +42,7 @@ class ProcessRegistry : public Thread
     void createProcess(const char* path);
     size_t forkProcess(UserProcess* parent_process);
     size_t generateNextPid();
+    void removeFromProcessMap(size_t pid);
 
   private:
 

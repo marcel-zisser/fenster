@@ -4,11 +4,12 @@
 #include "Mutex.h"
 #include "Condition.h"
 #include "syscall-definitions.h"
+#include "ulist.h"
 
 class UserProcess;
 
-enum class __attribute__ ((__packed__)) CancelState {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
-enum class __attribute__ ((__packed__))CancelType {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
+enum class CancelState: uint8 {CANCEL_DISABLE = 0, CANCEL_ENABLE = 1};
+enum class CancelType: uint8 {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 
 class UserThread : public Thread {
 
@@ -25,23 +26,34 @@ public:
         Info(UserThread* thread);
     } Info;
 
-    UserThread(UserProcess* user_process, void* start_routine = 0, void* arg = 0, void* pthread_wrapper = 0, thread_creation_attr* attr = 0, uint32 terminal_number = 0);
+    UserThread(UserProcess* user_process, void* start_routine = nullptr, void* arg = nullptr,
+               void* pthread_wrapper = nullptr, thread_creation_attr* attr = nullptr, uint32 terminal_number = 0);
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
     void preDestructor();
     void Run() override; // not used
+    bool schedulable() override;
 
     UserProcess *getUserProcess() const;
     void* getUserStackStartPointer() const;
     void exit(size_t retval);
 
-    size_t getVirtualPage() const;
-    void createUserRegistersAndStack();
+    void sleep(size_t seconds);
+    bool isSleeping() const;
+
+  ustl::list<size_t> &getVirtualPagesList();
+    ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
+    ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
+
+    void createUserRegistersAndStack(size_t stacksize = 20480, size_t guardsize = 4096, void* stack_addr = nullptr);
     void copyUserRegistersAndStack(UserThread* parent_thread);
     void initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper);
 
-
     void requestCancellation();
+    bool isCanceledOnSchedule();
+    void setupCanceledOnSchedule();
+    bool isCanceledOnSyscall();
+
 
     bool isCancelQueued() const;
 
@@ -62,7 +74,9 @@ public:
 private:
     UserProcess* user_process_;
 
-    size_t stack_virtual_page_;
+    ustl::list<size_t> virtual_pages_list_;
+    ustl::pair<size_t, size_t> reserved_virtual_pages_range_;
+    ustl::pair<size_t, size_t> guard_virtual_pages_range_;
 
     bool cancel_queued_;
 
@@ -74,5 +88,7 @@ private:
 
     bool detached_;
     Mutex detached_lock_;
+
+    size_t end_of_sleep_rdtsc_;
 };
 

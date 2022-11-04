@@ -14,6 +14,8 @@
 #include "ustring.h"
 #include "Lock.h"
 #include "UserThread.h"
+#include "Syscall.h"
+#include "ProcessRegistry.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
@@ -47,7 +49,7 @@ uint32 Scheduler::schedule()
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
-    if((*it)->schedulable())
+    if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
     {
         currentThread = *it;
         break;
@@ -62,22 +64,20 @@ uint32 Scheduler::schedule()
 
   uint32 ret = 1;
 
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule())
+  {
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
+  }
+
   if (currentThread->switch_to_userspace_)
   {
     currentThreadRegisters = currentThread->user_registers_;
-
-    if (((UserThread*)currentThread)->isCancelQueued() &&
-        ((UserThread*)currentThread)->getCancelState() == CancelState::CANCEL_ENABLE &&
-        ((UserThread*)currentThread)->getCancelType() == CancelType::CANCEL_ASYNCHRONOUS)
-    {
-        debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-        ArchInterrupts::EndOfInterrupt(0);
-        ((UserThread*)currentThread)->exit((size_t)-1);
-    }
   }
   else
   {
     currentThreadRegisters = currentThread->kernel_registers_;
+
     ret = 0;
   }
 
@@ -202,6 +202,35 @@ uint32 Scheduler::getTicks()
 void Scheduler::incTicks()
 {
   ++ticks_;
+}
+
+size_t Scheduler::getEndOfSleepRdtsc(size_t seconds)
+{
+  return getCurrentRdtsc() + rdtsc_increment_per_second_ * seconds;
+}
+
+size_t Scheduler::getCurrentRdtsc() {
+  size_t high = 0, low = 0;
+  asm volatile("rdtsc" : "=a" (low), "=d" (high));
+  return (low) | (high << 32);
+}
+
+void Scheduler::calculateRdtscPerSecondDuringBoot()
+{
+  static size_t rdtsc_previous = 0; // note that it will get initialized and set to 0 only the first time the function is called
+  size_t rdtsc_current = getCurrentRdtsc();
+
+  if (rdtsc_previous)
+  {
+    size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
+
+    size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
+    size_t rdtsc_increment_per_second_current = (rdtsc_difference * 182065) / 10000; // we can't do floating point calculations
+
+    rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
+  }
+
+  rdtsc_previous = rdtsc_current;
 }
 
 void Scheduler::printStackTraces()

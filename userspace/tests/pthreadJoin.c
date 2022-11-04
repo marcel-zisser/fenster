@@ -21,14 +21,13 @@ void* foo(void* a);
 // will fail if the first created thread is not the one that gets the return - that's okay, but usually the first one
 // should get it - should be changed to work in general
 #define MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST "Multiple Threads Join One Thread Test"
-#define NUMBER_OF_JOINERS 50
+#define NUMBER_OF_JOINERS 5
 pthread_t joiner_ids[NUMBER_OF_JOINERS];
 pthread_t joinee_id;
 
 void multipleThreadsJoinOneThread();
 size_t joiner(void* joiner_count);
 void* joinee();
-
 
 //---------------------------------------------------------------------------------------------------------------------
 #define SELF_JOIN_TEST "Self Join Test"
