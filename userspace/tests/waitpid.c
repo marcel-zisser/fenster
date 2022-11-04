@@ -39,11 +39,9 @@ int basicWaitpidTest()
   }
 
   size_t pid1_res = waitpid(id1, NULL, NULL);
-  assert(id1 == pid1_res);
   printf("Waited for %zu\n", pid1_res);
 
   size_t pid2_res = waitpid(id2, NULL, NULL);
-  assert(id2 == pid2_res);
   printf("Waited for %zu\n", pid2_res);
 
   return 0;
