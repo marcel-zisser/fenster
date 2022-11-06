@@ -26,7 +26,7 @@ pthread_t joiner_ids[NUMBER_OF_JOINERS];
 pthread_t joinee_id;
 
 void multipleThreadsJoinOneThread();
-size_t joiner(void* joiner_count);
+void* joiner(void* joiner_count);
 void* joinee();
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -47,11 +47,11 @@ void* loopJoinThread(void* thread_to_join);
 //---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-//  basicJoin();
-//  invalidParameters();
-//  multipleThreadsJoinOneThread();
-//  selfJoin();
-    loopJoin();
+  basicJoin();
+  invalidParameters();
+  multipleThreadsJoinOneThread();
+  selfJoin();
+//    loopJoin();
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -147,7 +147,7 @@ void* joinee()
   return PTHREAD_PARAMETER_CAST(25);
 }
 
-size_t joiner(void* joiner_count)
+void* joiner(void* joiner_count)
 {
   printf("%s: Joiner %ld: started\n", MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count);
 
@@ -167,7 +167,7 @@ size_t joiner(void* joiner_count)
   printf("%s: Joiner %ld: recieved return value %ld (default was %zu)\n",
          MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, (long)joiner_count, (long)join_return, default_val);
 
-  return default_val;
+  return join_return;
 }
 
 void multipleThreadsJoinOneThread()
