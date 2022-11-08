@@ -14,17 +14,6 @@ enum class CancelType: uint8 {CANCEL_ASYNCHRONOUS = 0, CANCEL_DEFERRED = 1};
 class UserThread : public Thread {
 
 public:
-    typedef struct Info {
-        UserThread* thread_;
-        UserThread* joiner_;
-
-        size_t joiner_count_;
-        size_t retval_;
-        bool is_retval_ready_;
-        Condition retval_ready_;
-
-        Info(UserThread* thread);
-    } Info;
 
     UserThread(UserProcess* user_process, void* start_routine = nullptr, void* arg = nullptr,
                void* pthread_wrapper = nullptr, thread_creation_attr* attr = nullptr, uint32 terminal_number = 0);
@@ -41,7 +30,7 @@ public:
     void sleep(size_t seconds);
     bool isSleeping() const;
 
-  ustl::list<size_t> &getVirtualPagesList();
+    ustl::list<size_t> &getVirtualPagesList();
     ustl::pair<size_t, size_t> &getReservedVirtualPagesRange();
     ustl::pair<size_t, size_t> &getGuardVirtualPagesRange();
 
@@ -71,6 +60,11 @@ public:
 
     void applyCreationAttributes(thread_creation_attr* attr);
 
+    ustl::list<Condition*>& getJoinerCondList();
+    Condition &getRetvalCondition();
+    UserThread* getThreadToJoin();
+    void setThreadToJoin(UserThread* joiner);
+
 private:
     UserProcess* user_process_;
 
@@ -90,5 +84,10 @@ private:
     Mutex detached_lock_;
 
     size_t end_of_sleep_rdtsc_;
+
+    // from the info struct
+    UserThread* thread_to_join_;
+    Condition retval_ready_;
+    ustl::list<Condition*> joiner_cond_list_;
 };
 
