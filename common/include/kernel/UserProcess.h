@@ -12,18 +12,6 @@ class UserProcess
 {
   public:
 
-    typedef struct Info {
-        UserProcess* process_;
-        UserProcess* process_requesting_wait;
-
-        size_t waiting_processes_count_;
-        bool is_retval_ready;
-        int retval_;
-        Condition retval_ready_;
-
-        Info(UserProcess* process);
-    } Info;
-
     /**
      * Constructor
      * @param minixfs_filename filename of the file in minixfs to execute
@@ -72,7 +60,7 @@ class UserProcess
     size_t decreaseActiveThreads();
     size_t increaseActiveThreads();
     size_t incrementThreadIDCount();
-    void deleteFromMap(size_t tid);
+    void deleteFromThreadMap(size_t tid);
     void deleteDeadThreadFromMap(size_t tid);
 
     size_t generateNextTid();
@@ -84,6 +72,11 @@ class UserProcess
     void setFinished();
     void processExit(size_t exit_code);
     bool isFinished();
+
+    UserProcess* getProcessToWaitOn();
+    void setProcessToWaitOn(UserProcess* process);
+    ustl::list<Condition*>& getWaitCondList();
+    Condition & getRetvalCondition();
 
 private:
     size_t pid_;
@@ -105,6 +98,11 @@ private:
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);
+
+    // from the info struct
+    UserProcess* process_to_wait_on_;
+    Condition retval_ready_;
+    ustl::list<Condition*> waiting_cond_list_;
 };
 
 
