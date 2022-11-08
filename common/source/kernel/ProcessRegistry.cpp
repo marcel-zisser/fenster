@@ -128,7 +128,7 @@ void ProcessRegistry::createProcess(const char* path)
   processStart();
 
   process_map_lock_.acquire();
-  process_map_[process->getPid()] = new UserProcess::Info(process);
+  process_map_[process->getPid()] = process;
   process_map_lock_.release();
 
   Scheduler::instance()->addNewThread(process->getFirstUserThread());
@@ -146,7 +146,7 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   processStart();
 
   process_map_lock_.acquire();
-  process_map_[child_process->getPid()] = new UserProcess::Info(child_process);
+  process_map_[child_process->getPid()] = child_process;
   process_map_lock_.release();
 
   Scheduler::instance()->addNewThread(child_process->getFirstUserThread());
@@ -158,111 +158,71 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __attribute__((unused)))
 {
   auto *current_process = ((UserThread*)currentThread)->getUserProcess();
+  UserProcess* check_for_loop_wait;
+  size_t syscall_return_value = -1;
   int retval = -1;
 
-  // check if the return value is already available
-  process_map_lock_.acquire();
-  dead_process_map_lock_.acquire();
-  debug(PROCESS_REG, "is in retval map %d\n", isInDeadProcessMap(pid));
-
-  if(isInDeadProcessMap(pid))
-  {
-    retval = getProcessRetVal(pid);
-    debug(PROCESS_REG, "retval %d\n", retval);
-    dead_process_map_.erase(pid);
-
-    // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
-    // the location pointed to by stat_loc.
-    if(stat_loc != nullptr)
-      *stat_loc = retval;
-
-    dead_process_map_lock_.release();
-    process_map_lock_.release();
-    return pid;
-  }
-  dead_process_map_lock_.release();
-
-  // check if the process on which wait is called is in the process map
-
-  auto child_process_to_wait_info = getProcessInfoFromMap(pid);
-  auto backtrack_process_wait_info = child_process_to_wait_info;
-
-  if (child_process_to_wait_info == nullptr)
-  {
-    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
-                   "in the process map.\n", ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
-    process_map_lock_.release();
-    return -1;
-  }
-  auto child_process_to_wait = child_process_to_wait_info->process_;
-
-  child_process_to_wait_info->waiting_processes_count_++;
-  assert(child_process_to_wait && "Child process should NOT be null, in that case it should have been in "
-                                  "the process retval map");
-  // check if process is waiting on itself
-  if (current_process == child_process_to_wait_info->process_requesting_wait)
+  if(current_process->getPid() == pid)
   {
     debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
           ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
-    goto exit_before_child_dies;
+    return -1;
   }
 
-  // check for circular wait
-  while (backtrack_process_wait_info->process_requesting_wait) {
-    if (backtrack_process_wait_info->process_requesting_wait == child_process_to_wait) {
-      debug(SYSCALL, "Deadlock: the waitpid will create a loop deadlock\n");
-      goto exit_before_child_dies;
+  // check if the process on which wait is called is in the process map
+  process_map_lock_.acquire();
+
+  auto child_process_to_wait_on = getProcessFromProcessMap(pid);
+  if(!isInProcessMap(pid)) {
+    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
+                   "in the process map.\n", ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
+    process_map_lock_.release();
+    goto check_dead_process_map;
+  }
+
+  // check for the circular wait
+  for (check_for_loop_wait = child_process_to_wait_on->getProcessToWaitOn();
+       check_for_loop_wait;
+       check_for_loop_wait = check_for_loop_wait->getProcessToWaitOn()) {
+
+    if (check_for_loop_wait == current_process) {
+      debug(SYSCALL, "Deadlock: the wait will create a loop deadlock\n");
+      process_map_lock_.release();
+      goto exit;
     }
-    backtrack_process_wait_info = process_map_.at(backtrack_process_wait_info->process_requesting_wait->getPid());
   }
 
-  debug(SYSCALL, "%p is trying to join %p\n", currentThread, child_process_to_wait);
-  if (!child_process_to_wait_info->process_requesting_wait)
-    child_process_to_wait_info->process_requesting_wait = current_process;
+  debug(SYSCALL, "%p is trying to wait %p\n", current_process, child_process_to_wait_on);
+  current_process->setProcessToWaitOn(child_process_to_wait_on);
+  child_process_to_wait_on->getWaitCondList().push_back(&current_process->getRetvalCondition());
 
   // wait for the child process to signal its termination - at this point child process is still running
-  if(!child_process_to_wait_info->is_retval_ready) {
-    child_process_to_wait_info->retval_ready_.wait();
+  current_process->getRetvalCondition().wait();
+  current_process->setProcessToWaitOn(nullptr);
+  current_process->getThreadMapLock().release();
+
+check_dead_process_map:
+  dead_process_map_lock_.acquire();
+
+  if (isInDeadProcessMap(pid)) {
+
+    debug(SYSCALL, "Process %zu is in the dead process map\n", pid);
+    retval = getProcessRetVal(pid);
+    debug(PROCESS_REG, "retval %d\n", retval);
+
+    dead_process_map_.erase(pid);
+    syscall_return_value = pid;
+
+    dead_process_map_lock_.release();
   }
 
-  // check if there is already a thread that called wait on this process
-  if(child_process_to_wait_info->process_requesting_wait != current_process)
-  {
-    debug(SYSCALL, "A thread of the process %zu is already waiting on the child process %zu\n",
-          child_process_to_wait_info->process_requesting_wait->getPid(), pid);
-    goto exit_after_child_dies;
-  }
-
-  // get process return value
-  debug(SYSCALL, "Retval would be written now %d\n", child_process_to_wait_info->retval_);
-  if (stat_loc && (pointer) stat_loc <= USER_BREAK) {
-    retval = child_process_to_wait_info->retval_;  // TODO: store process return values in destructor and add broadcast
+exit:
+  // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
+  // the location pointed to by stat_loc.
+  if (stat_loc && (syscall_return_value == pid))
     *stat_loc = retval;
-  }
-  goto exit_after_child_dies;
 
-exit_before_child_dies:
-    child_process_to_wait_info->process_requesting_wait--;
-    process_map_lock_.release();
-    return retval;
-
-exit_after_child_dies:
-    child_process_to_wait_info->process_requesting_wait--;
-    if(child_process_to_wait_info->waiting_processes_count_ == 0)
-    {
-      debug(SYSCALL, "All processes waiting for child to terminate have exited\n");
-      removeFromProcessMap(pid);
-    }
-    process_map_lock_.release();
-    return pid;
-}
-
-UserProcess::Info* ProcessRegistry::getProcessInfoFromMap(size_t pid) {
-  assert(process_map_lock_.isHeldBy(currentThread));
-
-  if (process_map_.count(pid))
-    return process_map_[pid];
-  return nullptr;
+  return syscall_return_value;
 }
 
 Mutex &ProcessRegistry::getProcessMapLock() {
@@ -282,11 +242,10 @@ int ProcessRegistry::getProcessRetVal(size_t pid) {
 }
 
 
-void ProcessRegistry::removeFromProcessMap(size_t pid) {
+void ProcessRegistry::deleteFromProcessMap(size_t pid) {
   assert(process_map_lock_.isHeldBy(currentThread));
   if (process_map_.count(pid)) {
     debug(USERPROCESS, "Deleting process %lu from the process map\n", pid);
-    delete process_map_[pid];
     process_map_.erase(pid);
     return;
   }
@@ -301,4 +260,20 @@ Mutex &ProcessRegistry::getDeadProcessMapLock() {
 
 ustl::map<size_t, int> &ProcessRegistry::getDeadProcessMap() {
   return dead_process_map_;
+}
+
+bool ProcessRegistry::isInProcessMap(size_t pid) {
+  assert(process_map_lock_.isHeldBy(currentThread));
+
+  if (process_map_.count(pid))
+    return true;
+  return false;
+}
+
+UserProcess *ProcessRegistry::getProcessFromProcessMap(size_t pid) {
+  assert(process_map_lock_.isHeldBy(currentThread));
+
+  if (process_map_.count(pid))
+    return process_map_[pid];
+  return nullptr;
 }
