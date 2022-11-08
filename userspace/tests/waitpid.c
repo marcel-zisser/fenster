@@ -5,11 +5,13 @@
 
 #define BASIC_WAITPID_TEST "Basic Waitpid Test"
 
-int basicWaitpidTest();
+//int basicWaitpidTest();
+void waitOnSelf();
 
 int main(int argc, char **argv)
 {
-  basicWaitpidTest();
+  //basicWaitpidTest();
+  waitOnSelf();
 }
 
 int basicWaitpidTest()
@@ -45,6 +47,15 @@ int basicWaitpidTest()
   printf("Waited for %zu\n", pid2_res);
 
   return 0;
+}
+
+void waitOnSelf()
+{
+  int ret = (int)waitpid(getpid(), NULL, NULL);
+  if (ret == -1)
+    printf("Process %zu is attempting to wait on itself\n", getpid());
+  else
+    printf("Failed to detect a deadlock in circular waitpid\n");
 }
 
 
