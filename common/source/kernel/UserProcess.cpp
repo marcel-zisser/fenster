@@ -42,7 +42,7 @@ UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* 
   size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
-  thread_map_[new_thread->getTID()] = new UserThread::Info(new_thread);
+  thread_map_[new_thread->getTID()] = new_thread;
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
@@ -67,8 +67,10 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
   return child_process;
 }
 UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(ProcessRegistry::instance()->generateNextPid()), fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)), fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
+        pid_(ProcessRegistry::instance()->generateNextPid()),
+        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_), is_initialized_(true),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
@@ -83,7 +85,7 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
-  thread_map_[child_thread->getTID()] = new UserThread::Info(child_thread);
+  thread_map_[child_thread->getTID()] = child_thread;
   thread_map_lock_.release();
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
@@ -92,8 +94,12 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   return child_thread;
 }
 
-UserProcess::~UserProcess()
-{
+UserProcess::Info::Info(UserProcess *process) :
+        process_(process), process_requesting_wait(nullptr), waiting_processes_count_(0), is_retval_ready(false),
+        retval_(0), retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "ProcessRegistry::Info::wait_to_die_"){
+}
+
+UserProcess::~UserProcess() {
   assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
@@ -111,12 +117,43 @@ UserProcess::~UserProcess()
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  ProcessRegistry::instance()->removeFromProcessMap(this->getPid());
-
-  if (is_initialized_)
-    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+    if (is_initialized_)
+      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
 }
 
+void UserProcess::processExit(size_t exit_code) {
+
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  auto *process_info_struct = ProcessRegistry::instance()->getProcessInfoFromMap(pid_);
+
+  if (!process_info_struct->waiting_processes_count_) {
+
+    assert(!process_info_struct->process_requesting_wait &&
+           "There should be no waiting process, when the waiting processes count is 0");
+
+    debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
+
+    ProcessRegistry::instance()->getDeadProcessMapLock().acquire();
+
+    ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
+
+    ProcessRegistry::instance()->getDeadProcessMapLock().release();
+
+    ProcessRegistry::instance()->removeFromProcessMap(pid_);
+  }
+
+  else {
+
+    process_info_struct->retval_ = (int)exit_code;
+    process_info_struct->is_retval_ready = true;
+    debug(USERTHREAD, "Return value %d is available\n", process_info_struct->retval_);
+
+    process_info_struct->retval_ready_.broadcast();
+  }
+  ProcessRegistry::instance()->getProcessMapLock().release();
+
+  setFinished();
+}
 size_t UserProcess::getPid() const {
   return pid_;
 }
@@ -137,7 +174,7 @@ FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
 
-ustl::map<size_t, UserThread::Info*> &UserProcess::getThreadMap() {
+ustl::map<size_t, UserThread*> &UserProcess::getThreadMap() {
   assert(thread_map_lock_.isHeldBy(currentThread));
   return thread_map_;
 }
@@ -173,28 +210,16 @@ bool UserProcess::isInDeadThreadMap(const size_t thread_id) {
   return false;
 }
 
-UserThread::Info* UserProcess::getUserThreadInfo(const size_t thread_id)
-{
-    assert(thread_map_lock_.isHeldBy(currentThread));
-
-    UserThread::Info *thread_info = nullptr;
-    if (thread_map_.count(thread_id))
-        thread_info = thread_map_.at(thread_id);
-
-    return thread_info;
-}
-
 UserThread* UserProcess::getUserThread(const size_t thread_id)
 {
-  auto thread_info = getUserThreadInfo(thread_id);
-  return thread_info ? thread_info->thread_ : nullptr;
-}
+  assert(thread_map_lock_.isHeldBy(currentThread));
 
-void* UserProcess::getUserReturn(__attribute__((unused)) const size_t thread_id)
-{
-  return 0;
-}
+  UserThread *thread = nullptr;
+  if (thread_map_.count(thread_id))
+    thread = thread_map_.at(thread_id);
 
+  return thread;
+}
 
 Mutex &UserProcess::getThreadMapLock() {
   return thread_map_lock_;
@@ -230,9 +255,7 @@ void UserProcess::deleteFromMap(size_t tid){
 
   if (thread_map_.count(tid)) {
     debug(USERPROCESS, "Deleting thread %lu from the thread map\n", tid);
-    delete thread_map_[tid];
     thread_map_.erase(tid);
-//    debug(USERPROCESS, "Size of the thread_map %lu\n", this->getThreadMap().size());
     return;
   }
 
@@ -244,9 +267,8 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
   assert(dead_thread_map_lock_.isHeldBy(currentThread));
 
   if (dead_thread_map_.count(tid)) {
-    debug(USERPROCESS, "DELETING FROM DEAD THREAD MAP %lu\n", tid);
+    debug(USERPROCESS, "Deleting thread %lu from the dead thread map\n", tid);
     dead_thread_map_.erase(tid);
-    debug(USERPROCESS, "SIZE OF DEAD THREAD MAP %lu\n", this->getDeadThreadMap().size());
     return;
   }
 
@@ -305,7 +327,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
 UserThread *UserProcess::getFirstUserThread() {
 
     thread_map_lock_.acquire();
-    UserThread* first_thread = thread_map_.begin()->second->thread_;
+    UserThread* first_thread = thread_map_.begin()->second;
     thread_map_lock_.release();
 
     return first_thread;
@@ -346,16 +368,16 @@ void UserProcess::clearThreads(){
   }*/
 
   for (auto thread_info : this->getThreadMap()) {
-    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread *) currentThread)) {
-      thread_info.second->thread_->getCancelTypeLock().acquire();
-      thread_info.second->thread_->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
-      thread_info.second->thread_->getCancelTypeLock().release();
+    if (thread_info.second && thread_info.second != ((UserThread *) currentThread)) {
+      thread_info.second->getCancelTypeLock().acquire();
+      thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
+      thread_info.second->getCancelTypeLock().release();
 
-      thread_info.second->thread_->getCancelStateLock().acquire();
-      thread_info.second->thread_->setCancelState(CancelState::CANCEL_ENABLE);
-      thread_info.second->thread_->getCancelStateLock().release();
+      thread_info.second->getCancelStateLock().acquire();
+      thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
+      thread_info.second->getCancelStateLock().release();
 
-      thread_info.second->thread_->requestCancellation();
+      thread_info.second->requestCancellation();
     }
   }
 
@@ -366,7 +388,7 @@ bool UserProcess::isReservedVPN(size_t vpn) const
 {
   for(auto thread_map_entry : thread_map_)
   {
-    UserThread* userThread = thread_map_entry.second->thread_;
+    UserThread* userThread = thread_map_entry.second;
     if (userThread && vpn <= userThread->getReservedVirtualPagesRange().first && vpn >= userThread->getReservedVirtualPagesRange().second)
     {
       return true;
@@ -379,7 +401,7 @@ bool UserProcess::isGuadVPN(size_t vpn) const
 {
   for(auto thread_map_entry : thread_map_)
   {
-    UserThread* userThread = thread_map_entry.second->thread_;
+    UserThread* userThread = thread_map_entry.second;
     if (userThread && vpn >= userThread->getGuardVirtualPagesRange().first && vpn <= userThread->getGuardVirtualPagesRange().second)
     {
       return true;

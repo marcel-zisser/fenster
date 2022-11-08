@@ -12,6 +12,18 @@ class UserProcess
 {
   public:
 
+    typedef struct Info {
+        UserProcess* process_;
+        UserProcess* process_requesting_wait;
+
+        size_t waiting_processes_count_;
+        bool is_retval_ready;
+        int retval_;
+        Condition retval_ready_;
+
+        Info(UserProcess* process);
+    } Info;
+
     /**
      * Constructor
      * @param minixfs_filename filename of the file in minixfs to execute
@@ -39,11 +51,9 @@ class UserProcess
     int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
     size_t getThreadIDCount();
-    ustl::map<size_t, UserThread::Info*> &getThreadMap();
+    ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
-    UserThread::Info* getUserThreadInfo(const size_t thread_id);
-    UserThread* getUserThread(const size_t thread_id);
-    void* getUserReturn(const size_t thread_id);
+    UserThread* getUserThread(size_t thread_id);
     uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
 
@@ -72,6 +82,7 @@ class UserProcess
     bool isGuadVPN(size_t vpn) const;
 
     void setFinished();
+    void processExit(size_t exit_code);
     bool isFinished();
 
 private:
@@ -84,7 +95,7 @@ private:
     bool is_initialized_;
     size_t is_finished_;
 
-    ustl::map<size_t, UserThread::Info*> thread_map_;
+    ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
     size_t thread_id_counter_ = 0;
     size_t active_threads_ = 0;

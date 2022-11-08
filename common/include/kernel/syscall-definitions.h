@@ -18,6 +18,8 @@
 #define sc_createprocess 191
 #define sc_trace 252
 #define sc_execv 979
+#define sc_waitpid 980
+#define sc_getpid 981
 
 #define sc_pthread_create 1001
 #define sc_pthread_exit 1002

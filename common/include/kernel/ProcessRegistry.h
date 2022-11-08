@@ -4,12 +4,14 @@
 #include "Mutex.h"
 #include "Condition.h"
 #include "umap.h"
+#include "UserProcess.h"
 
-class UserProcess;
+class UserThread;
 
 class ProcessRegistry : public Thread
 {
   public:
+
     /**
      * Constructor
      * @param root_fs_info the FileSystemInfo
@@ -41,7 +43,16 @@ class ProcessRegistry : public Thread
     static ProcessRegistry* instance();
     void createProcess(const char* path);
     size_t forkProcess(UserProcess* parent_process);
+    size_t waitProcess(size_t pid, int *status, size_t options);
     size_t generateNextPid();
+    UserProcess::Info* getProcessInfoFromMap(size_t pid);
+    ustl::map<size_t, int> &getDeadProcessMap();
+    Mutex &getProcessMapLock();
+    Mutex &getDeadProcessMapLock();
+
+    bool isInDeadProcessMap(size_t pid);
+    int getProcessRetVal(size_t pid);
+
     void removeFromProcessMap(size_t pid);
 
   private:
@@ -50,8 +61,10 @@ class ProcessRegistry : public Thread
     uint32 progs_running_;
     Mutex counter_lock_;
     Condition all_processes_killed_;
-    ustl::map<size_t, UserProcess*> process_map_;
+    ustl::map<size_t, UserProcess::Info*> process_map_;
+    ustl::map<size_t, int> dead_process_map_;
     Mutex process_map_lock_;
+    Mutex dead_process_map_lock_;
     static ProcessRegistry* instance_;
 };
 

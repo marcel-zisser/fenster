@@ -10,13 +10,15 @@
 #include "ArchInterrupts.h"
 #include "Syscall.h"
 
-UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr, uint32 terminal_number) :
-            Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD, user_process->generateNextTid(), user_process->getLoader()),
-            user_process_(user_process), cancel_queued_(false),
-            cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
-            cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
-            detached_(false), detached_lock_("UserThread::detached_"),
-            end_of_sleep_rdtsc_(0)
+UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper,
+                       thread_creation_attr* attr, uint32 terminal_number) :
+        Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD,
+                   user_process->generateNextTid(), user_process->getLoader()),
+        user_process_(user_process), cancel_queued_(false),
+        cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
+        cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
+        detached_(false), detached_lock_("UserThread::detached_"), end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
+        retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_")
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -43,8 +45,8 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
         cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
         cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
-        detached_(false), detached_lock_(parent_thread.detached_lock_.getName()),
-        end_of_sleep_rdtsc_(0)
+        detached_(false), detached_lock_(parent_thread.detached_lock_.getName()), end_of_sleep_rdtsc_(0),
+        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_")
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -65,10 +67,6 @@ UserThread::~UserThread()
 
   // Some Contents moved to Pre-Destructor
 }
-
-UserThread::Info::Info(UserThread *thread) :
-        thread_(thread), joiner_(nullptr), joiner_count_(0), retval_(0),
-        retval_ready_(&thread->getUserProcess()->getThreadMapLock(), "UserThread::Info::retval_ready_"){}
 
 void UserThread::Run()
 {
@@ -166,40 +164,28 @@ void UserThread::preDestructor(){
   this->kill();
 }
 
-void UserThread::exit(size_t retval) {
+void UserThread::threadExit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
   debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
 
   user_process_->getThreadMapLock().acquire();
 
-  auto thread_info = user_process_->getThreadMap().at(getTID());
-  thread_info->thread_ = nullptr;
+  debug(USERTHREAD, "[%lu] Store return value %zu in the dead thread map\n", this->getTID(), retval);
 
-  if (!thread_info->joiner_count_)
-  {
-    assert(!thread_info->joiner_ && "There should be no joiner, when the joiner count is 0");
-    debug(USERTHREAD, "[%lu] Store return value %zu in the dead thread map\n", this->getTID(), retval);
+  if (!this->detached_) {
+    user_process_->getDeadThreadMapLock().acquire();
 
-    if (!this->detached_) {
-      user_process_->getDeadThreadMapLock().acquire();
-      user_process_->getDeadThreadMap()[this->getTID()] = retval;
-      user_process_->getDeadThreadMapLock().release();
-    }
+    assert(!user_process_->isInDeadThreadMap(getTID()) && "dead thread map already has an entry for this thread (shouldn't happen)");
+    user_process_->getDeadThreadMap()[this->getTID()] = retval;
 
-    user_process_->deleteFromMap(this->getTID());
-  }
-  else
-  {
-      if (!this->detached_)
-      {
-        thread_info->retval_ = retval;
-        thread_info->is_retval_ready_ = true;
-        debug(USERTHREAD, "Return value %zu is available to join\n" , thread_info->retval_);
-      }
+    debug(USERTHREAD, "Return value %zu is available to join\n" , user_process_->getDeadThreadMap()[this->getTID()]);
+    user_process_->getDeadThreadMapLock().release();
 
-      thread_info->retval_ready_.broadcast();
+    for (auto & joiner : joiner_cond_list_)
+      joiner->signal();
   }
 
+  user_process_->deleteFromMap(this->getTID());
   user_process_->getThreadMapLock().release();
   this->preDestructor();
 
@@ -212,6 +198,11 @@ bool UserThread::isDetached() const {
 
 void UserThread::setDetached(bool detached) {
     detached_ = detached;
+
+    if (detached_) {
+      for (auto & joiner : joiner_cond_list_)
+        joiner->signal();
+    }
 }
 
 Mutex &UserThread::getDetachedLock() {
@@ -366,4 +357,22 @@ void UserThread::setupCanceledOnSchedule()
   switch_to_userspace_ = 0;
   kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
   kernel_registers_->rdi = (pointer)-1;
+}
+
+ustl::list<Condition*>& UserThread::getJoinerCondList() {
+  assert(user_process_->getThreadMapLock().isHeldBy(currentThread));
+  return joiner_cond_list_;
+}
+
+Condition &UserThread::getRetvalCondition() {
+  assert(user_process_->getThreadMapLock().isHeldBy(currentThread));
+  return retval_ready_;
+}
+
+UserThread *UserThread::getThreadToJoin() {
+  return thread_to_join_;
+}
+
+void UserThread::setThreadToJoin(UserThread *joiner) {
+  thread_to_join_ = joiner;
 }
