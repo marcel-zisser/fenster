@@ -199,7 +199,7 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
   // wait for the child process to signal its termination - at this point child process is still running
   current_process->getRetvalCondition().wait();
   current_process->setProcessToWaitOn(nullptr);
-  current_process->getThreadMapLock().release();
+  process_map_lock_.release();
 
 check_dead_process_map:
   dead_process_map_lock_.acquire();
@@ -238,6 +238,8 @@ bool ProcessRegistry::isInDeadProcessMap(size_t pid) {
 }
 
 int ProcessRegistry::getProcessRetVal(size_t pid) {
+  assert(dead_process_map_lock_.isHeldBy(currentThread));
+
   return dead_process_map_.at(pid);
 }
 
