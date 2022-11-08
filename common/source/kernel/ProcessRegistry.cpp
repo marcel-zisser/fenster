@@ -164,7 +164,7 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
 
   if(current_process->getPid() == pid)
   {
-    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
+    debug(PROCESS_REG, "Thread %zu of the process %zu is attempting to wait on its process %zu \n",
           ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
     return -1;
   }
@@ -174,7 +174,7 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
 
   auto child_process_to_wait_on = getProcessFromProcessMap(pid);
   if(!isInProcessMap(pid)) {
-    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not"
+    debug(SYSCALL, "Thread %zu of the process %zu is attempting to wait on a process %zu which is not "
                    "in the process map.\n", ((UserThread*)currentThread)->getTID(), current_process->getPid(), pid);
     process_map_lock_.release();
     goto check_dead_process_map;
@@ -202,8 +202,9 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
   process_map_lock_.release();
 
 check_dead_process_map:
+  debug(PROCESS_REG, "1\n");
   dead_process_map_lock_.acquire();
-
+  debug(PROCESS_REG, "2\n");
   if (isInDeadProcessMap(pid)) {
 
     debug(SYSCALL, "Process %zu is in the dead process map\n", pid);
@@ -212,16 +213,18 @@ check_dead_process_map:
 
     dead_process_map_.erase(pid);
     syscall_return_value = pid;
-
-    dead_process_map_lock_.release();
   }
-
+  dead_process_map_lock_.release();
+  debug(PROCESS_REG, "3\n");
 exit:
   // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
   // the location pointed to by stat_loc.
-  if (stat_loc && (syscall_return_value == pid))
+  debug(PROCESS_REG, "4\n");
+  if (stat_loc && (syscall_return_value == pid)) {
+    debug(PROCESS_REG, "5\n");
     *stat_loc = retval;
-
+  }
+  debug(PROCESS_REG, "6\n");
   return syscall_return_value;
 }
 
