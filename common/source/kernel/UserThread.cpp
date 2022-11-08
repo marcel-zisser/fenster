@@ -185,7 +185,7 @@ void UserThread::threadExit(size_t retval) {
       joiner->signal();
   }
 
-  user_process_->deleteFromMap(this->getTID());
+  user_process_->deleteFromThreadMap(this->getTID());
   user_process_->getThreadMapLock().release();
   this->preDestructor();
 
