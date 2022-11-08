@@ -408,6 +408,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     }
     joinee_thread->getDetachedLock().release();
 
+    // check for the circular join
     for (check_thread_for_loop_join = joinee_thread->getThreadToJoin();
          check_thread_for_loop_join;
          check_thread_for_loop_join = check_thread_for_loop_join->getThreadToJoin()) {
@@ -416,7 +417,6 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
         debug(SYSCALL, "Deadlock: the join will create a loop deadlock\n");
         goto exit;
       }
-
     }
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
@@ -425,6 +425,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
     // waiting for the signal
     current_thread->getRetvalCondition().wait();
+    current_thread->setThreadToJoin(nullptr);
     current_process->getThreadMapLock().release();
 
 check_dead_thread_map:
