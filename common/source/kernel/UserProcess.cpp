@@ -38,7 +38,6 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
 {
   UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
-
   size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
