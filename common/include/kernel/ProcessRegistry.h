@@ -58,6 +58,7 @@ class ProcessRegistry : public Thread
 
   private:
 
+    ustl::atomic<size_t> pid_counter = 1;
     char const **progs_;
     uint32 progs_running_;
     Mutex counter_lock_;

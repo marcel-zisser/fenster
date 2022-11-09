@@ -5,6 +5,7 @@
 #include "Condition.h"
 #include "syscall-definitions.h"
 #include "ulist.h"
+#include "uatomic.h"
 
 class UserProcess;
 
@@ -15,8 +16,8 @@ class UserThread : public Thread {
 
 public:
 
-    UserThread(UserProcess* user_process, void* start_routine = nullptr, void* arg = nullptr,
-               void* pthread_wrapper = nullptr, thread_creation_attr* attr = nullptr, uint32 terminal_number = 0);
+    UserThread(UserProcess *user_process, thread_creation_attr attr, void *start_routine = nullptr, void *arg = nullptr,
+               void *pthread_wrapper = nullptr, uint32 terminal_number = 0);
     UserThread(UserThread &user_thread, UserProcess* user_process);
     ~UserThread() override;
     void preDestructor();
@@ -48,17 +49,14 @@ public:
 
     CancelState getCancelState() const;
     void setCancelState(CancelState cancelState);
-    Mutex &getCancelStateLock();
 
-    CancelType getCancelType() const;
+    CancelType getCancelType();
     void setCancelType(CancelType cancelType);
-    Mutex &getCancelTypeLock();
 
     bool isDetached() const;
     void setDetached(bool detached);
-    Mutex &getDetachedLock();
 
-    void applyCreationAttributes(thread_creation_attr* attr);
+    void applyCreationAttributes(thread_creation_attr attr);
 
     ustl::list<Condition*>& getJoinerCondList();
     Condition &getRetvalCondition();
@@ -74,14 +72,11 @@ private:
 
     bool cancel_queued_;
 
-    CancelState cancel_state_;
-    Mutex cancel_state_lock_;
+    ustl::atomic<uint8> cancel_state_;
 
-    CancelType cancel_type_;
-    Mutex cancel_type_lock_;
+    ustl::atomic<uint8> cancel_type_;
 
-    bool detached_;
-    Mutex detached_lock_;
+    ustl::atomic<bool> detached_;
 
     size_t end_of_sleep_rdtsc_;
 

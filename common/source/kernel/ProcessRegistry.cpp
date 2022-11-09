@@ -101,18 +101,8 @@ size_t ProcessRegistry::processCount()
 size_t ProcessRegistry::generateNextPid()
 {
   size_t new_processID;
-  size_t temp_counter;
 
-  process_map_lock_.acquire();
-  // increase the temp_counter as long as there is no free spot found in the map
-  // start the counter with 1 to avoid issues with fork -- better safe than sorry
-  for (temp_counter = 1; process_map_.count(temp_counter) != 0; temp_counter++){
-    if ((temp_counter + 1) == 0) temp_counter++;
-  }
-
-  process_map_lock_.release();
-  new_processID = temp_counter;
-
+  new_processID = pid_counter++;
   debug(PROCESS_REG, "newly generated process id: %ld\n", new_processID);
 
   return new_processID;
@@ -264,6 +254,7 @@ Mutex &ProcessRegistry::getDeadProcessMapLock() {
 }
 
 ustl::map<size_t, int> &ProcessRegistry::getDeadProcessMap() {
+  assert(dead_process_map_lock_.isHeldBy(currentThread));
   return dead_process_map_;
 }
 

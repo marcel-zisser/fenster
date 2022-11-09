@@ -103,10 +103,12 @@ void Loader::loadPage(pointer virtual_address)
     }
   }
   program_binary_lock_.release();
+  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   if(!found_page_content && !((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
   {
     PageManager::instance()->freePPN(ppn);
     debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
+    ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
     currentThread->loader_->arch_memory_.getArchMemoryLock().release();
     Syscall::exit(666);
   }
@@ -122,6 +124,7 @@ void Loader::loadPage(pointer virtual_address)
       ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
     }
   }
+  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
 }
 

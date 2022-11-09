@@ -3,6 +3,7 @@
 //
 #include "stdio.h"
 #include "pthread.h"
+#include "assert.h"
 
 
 void fun()
@@ -15,13 +16,15 @@ int main()
 {
     pthread_t thread;
     pthread_attr_t attr;
-    void* retVal;
+    int retVal;
 
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 
     pthread_create(&thread, &attr, (void*(*)(void*))&fun, NULL);
 
-    printf("RetVal of join: %d\n", pthread_join(thread, &retVal));
+    retVal = pthread_join(thread, NULL);
+    printf("RetVal of join: %d\n", retVal);
+    assert(retVal == -1);
     return 0;
 }
