@@ -73,6 +73,9 @@ class UserProcess
     void processExit(size_t exit_code);
     bool isFinished();
 
+    const ustl::atomic<size_t> &getExecing() const;
+    void setExecing(size_t ex);
+
     UserProcess* getProcessToWaitOn();
     void setProcessToWaitOn(UserProcess* process);
     ustl::list<Condition*>& getWaitCondList();
@@ -87,6 +90,7 @@ private:
     ustl::string filename_;
     bool is_initialized_;
     size_t is_finished_;
+    ustl::atomic<size_t> execing;
 
     ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;

@@ -464,6 +464,11 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   char** pointer_array_addr = 0;
   char* string_addr = 0;
 
+  if(current_process->getExecing() == 1){
+    return -1;
+  }
+  current_process->setExecing(1);
+
   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
   Loader* new_loader = nullptr;
 
@@ -474,6 +479,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   if (!new_loader)
   {
     debug(SYSCALL, "Error in execv: loading failed.\n");
+    current_process->setExecing(0);
     return -1;
   }
 
@@ -558,6 +564,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   old_loader = 0;
 
   debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+  current_process->setExecing(0);
   return 0;
 }
 
