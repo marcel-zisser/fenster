@@ -29,6 +29,9 @@
 #define sc_pthread_setcanceltype 1006
 #define sc_pthread_detach 1007
 
+#define USER_BREAK 0x0000800000000000ULL
+#define PAGE_SIZE 4096
+
 struct sched_param {
     int sched_priority;
 };

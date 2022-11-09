@@ -41,6 +41,7 @@ Loader* Loader::createLoader(ssize_t fd)
 
   if (!loader->loadExecutableAndInitProcess()) {
     delete loader;
+    VfsSyscall::close(fd);
     return nullptr;
   }
 
