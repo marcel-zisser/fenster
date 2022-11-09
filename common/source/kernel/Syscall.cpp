@@ -472,10 +472,10 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(SYSCALL, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
-  size_t page_for_stack = 0;
+  size_t page_for_args = 0;
   size_t virtual_page = 0;
   bool vpn_mapped = false;
-  void* page_start = nullptr;
+  void* top_of_virtual_page = nullptr;
   char** pointer_array_addr = 0;
   char* string_addr = 0;
 
@@ -505,14 +505,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
     Scheduler::instance()->yield();
 
 
-  page_for_stack = PageManager::instance()->allocPPN();
+  page_for_args = PageManager::instance()->allocPPN();
 
   //Going to the lowest address of the page (divided by 8 cause char** is 8 bytes)
-  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_stack) - (PAGE_SIZE/8);
+  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);// - (PAGE_SIZE/8);
   //Leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
 
-  debug(SYSCALL, "START ARGUMENT COPY %p %p %p\n",string_addr, pointer_array_addr, ArchMemory::getIdentAddressOfPPN(page_for_stack));
+  debug(SYSCALL, "START ARGUMENT COPY %p %p %p\n",string_addr, pointer_array_addr, ArchMemory::getIdentAddressOfPPN(page_for_args));
   if (argc > 0){
     for (size_t i = 0; i < argc; i++)
     {
@@ -541,11 +541,11 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   virtual_page = current_process->getRandomVPN(1, 0);
   debug(SYSCALL, "GOT VIRTUAL PAGE %lu\n", virtual_page);
 
-  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_stack, 1);
+  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
-  page_start = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-  debug(SYSCALL, "Page start %p\n", page_start);
+  top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
+  debug(SYSCALL, "Page start %p\n", top_of_virtual_page);
 
   new_loader->arch_memory_.getArchMemoryLock().release();
 
@@ -554,15 +554,17 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
     ((UserThread *)currentThread)->getVirtualPagesList().push_back(virtual_page);
   }
 
-  char** temp =(char**)page_start - (PAGE_SIZE/8);
+  //Resetting the pointers to a virtual address (instead of the ident address)
+  char** temp = (char**)top_of_virtual_page - (PAGE_SIZE / 8);
+  string_addr = (char*)temp +  sizeof(char*) * (argc + 1);
   for (size_t i = 0; i < argc; i++){
-    debug(SYSCALL,"ARG: %s\n", temp[i]);
+    temp[i] = string_addr;
+    string_addr = string_addr + strlen(temp[i])+1;
   }
 
-
-  if (argc > 0 && bytecount <= PAGE_SIZE){
+  if (argc > 0){
     ArchThreads::atomic_set(currentThread->user_registers_->rdi, (pointer) argc);
-    ArchThreads::atomic_set(currentThread->user_registers_->rsi, (pointer) page_start - PAGE_SIZE);
+    ArchThreads::atomic_set(currentThread->user_registers_->rsi, (pointer) top_of_virtual_page - PAGE_SIZE);
   }
 
   //Clear Resources which are not needed anymore
