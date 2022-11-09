@@ -1,6 +1,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "wait.h"
+#include "test-suite.h"
 
 #define BASIC_WAITPID_TEST "Basic waitpid Test"
 #define WAIT_ON_SELF_TEST "Waiting on itself Test"
@@ -17,7 +18,8 @@ int main(int argc, char **argv)
 {
   //basicWaitpidTest();
   //waitOnSelf();
-  callWaitPidTwice();
+  //callWaitPidTwice();
+  storeExitStatus();
 }
 
 int basicWaitpidTest()
@@ -86,12 +88,26 @@ int callWaitPidTwice()
   size_t res1 = waitpid(pid, NULL, NULL);
   size_t res2 = waitpid(pid, NULL, NULL);
 
-  if(res1 == pid && res2 == -1)
-    printf("%s: Passed\n", WAIT_TWICE_TEST);
-  else
-    printf("%s: Failed\n", WAIT_TWICE_TEST);
+  ASSERT_TRUE(res1 == pid, "Failed\n");
+  ASSERT_TRUE(res2 == -1, "Failed\n")
 
   return 0;
+}
+
+void storeExitStatus() {
+
+  int status;
+  int pid = fork();
+  if (pid == 0)
+  {
+    sleep(2);
+    exit(5);
+  }
+
+  int ret = waitpid(pid, &status, NULL);
+  ASSERT_TRUE(ret == pid, "Waitpid failed to return process id\n");
+  printf("Process return value is: %d\n", status);
+
 }
 
 
