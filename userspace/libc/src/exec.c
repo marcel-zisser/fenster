@@ -52,7 +52,7 @@ pid_t fork()
 int execv(const char *path __attribute__((unused)), char *const argv[] __attribute__((unused)))
 {
   //check if path is no kernel address / not null
-  if (path == NULL || (size_t)path >= USER_BREAK){
+  if (path == NULL){
     return -1;
   }
 
@@ -72,7 +72,7 @@ int execv(const char *path __attribute__((unused)), char *const argv[] __attribu
 
   size_t char_counter = 0;
   //reserve PAGE_SIZE for arguments
-  char temp_arg[PAGE_SIZE];
+  char temp_arg[4096];
   size_t argc = 0;
   //copy args to stack & get argument count
   for (size_t i = 0; argv[i]!=NULL; i++){
