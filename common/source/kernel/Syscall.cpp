@@ -504,22 +504,17 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   while (current_process->getActiveThreadCount() > 1)
     Scheduler::instance()->yield();
 
-
+  //accessing the ident address of the page we will map in the new loader
   page_for_args = PageManager::instance()->allocPPN();
-
-  //Going to the lowest address of the page (divided by 8 cause char** is 8 bytes)
-  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);// - (PAGE_SIZE/8);
-  //Leaving space for the pointers to the strings + 1 Null pointer
+  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
+  //leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
-
-  debug(SYSCALL, "START ARGUMENT COPY %p %p %p\n",string_addr, pointer_array_addr, ArchMemory::getIdentAddressOfPPN(page_for_args));
+  //copying arguments to the page
   if (argc > 0){
     for (size_t i = 0; i < argc; i++)
     {
-      debug(SYSCALL, "START COPY to %p\n",strlen(argv + bytecount));
       *pointer_array_addr = string_addr;
       memcpy(string_addr, argv + bytecount, strlen(argv + bytecount) + 1);
-      debug(SYSCALL, "COPIED %s\n", *pointer_array_addr);
       pointer_array_addr++;
       string_addr = string_addr + strlen(argv + bytecount) + 1;
       bytecount += strlen(argv + bytecount) + 1;

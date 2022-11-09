@@ -65,6 +65,11 @@ int execv(const char *path __attribute__((unused)), char *const argv[] __attribu
     temp_path[i+1] = '\0';
   }
 
+  if (argv == NULL){
+    //call with no arguments if NULL is provided
+    return __syscall( sc_execv, (size_t)temp_path, (size_t)0, 0, 0x00, 0x00);
+  }
+
   size_t char_counter = 0;
   //reserve PAGE_SIZE for arguments
   char temp_arg[PAGE_SIZE];
