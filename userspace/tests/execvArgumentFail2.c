@@ -11,7 +11,6 @@ int main(){
 
   printf("Starting simple execv...\n");
 
-
   printf("This SHOULD be printed now!!!! retval = %d\n",  execv("/usr/simplePrint.sweb", (char *const*)0x8000));
   return 0;
 }
