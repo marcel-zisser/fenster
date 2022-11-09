@@ -426,13 +426,3 @@ Condition &UserProcess::getRetvalCondition() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
   return retval_ready_;
 }
-
-const ustl::atomic<size_t> &UserProcess::getExecing() const {
-  return execing;
-}
-
-void UserProcess::setExecing(const size_t ex) {
-  execing.fetch_add(ex);
-}
-
-
