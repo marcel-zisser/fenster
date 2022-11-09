@@ -39,7 +39,9 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
 
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         Thread(parent_thread, child_process),
-        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
+        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
+        reserved_virtual_pages_range_(parent_thread.reserved_virtual_pages_range_),
+        guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0),
         thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_")
@@ -235,7 +237,6 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
-  virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
   assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
 
   ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
