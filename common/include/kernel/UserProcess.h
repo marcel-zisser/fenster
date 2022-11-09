@@ -53,12 +53,14 @@ class UserProcess
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
+    ustl::list<size_t> &getLocalFdList();
     UserThread* getUserThread(size_t thread_id);
     uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
 
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
+    Mutex &getLocalFdListLock();
 
     size_t getActiveThreadCount();
     void clearThreads();
@@ -87,13 +89,19 @@ class UserProcess
 
 private:
     size_t pid_;
+
     int32 fd_;
     int32 exec_fd_ = -1;
+
+    bool is_initialized_;
+    size_t is_finished_;
+
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
-    bool is_initialized_;
-    size_t is_finished_;
+
+    Mutex local_fd_list_lock_;
+    ustl::list<size_t> local_fd_list_;
 
     ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;

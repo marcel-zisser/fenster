@@ -27,8 +27,10 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 }
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
-        fs_info_(fs_info), filename_(filename), is_initialized_(true),
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
+        is_initialized_(true), is_finished_(false),
+        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
+        local_fd_list_lock_("UserProcess::local_fd_list_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_") {
   if (!loader_ || !fs_info_)
@@ -69,9 +71,11 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(ProcessRegistry::instance()->generateNextPid()),
         fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        is_initialized_(true), is_finished_(false),
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_), is_initialized_(true),
+        filename_(parent_process.filename_),
+        local_fd_list_lock_(parent_process.local_fd_list_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
@@ -184,8 +188,12 @@ ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
   return dead_thread_map_;
 }
 
-size_t UserProcess::generateNextTid()
-{
+ustl::list<size_t> &UserProcess::getLocalFdList() {
+  assert(local_fd_list_lock_.isHeldBy(currentThread));
+  return local_fd_list_;
+}
+
+size_t UserProcess::generateNextTid() {
   thread_map_lock_.acquire();
   dead_thread_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
@@ -227,6 +235,10 @@ Mutex &UserProcess::getThreadMapLock() {
 
 Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
+}
+
+Mutex &UserProcess::getLocalFdListLock() {
+  return local_fd_list_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {

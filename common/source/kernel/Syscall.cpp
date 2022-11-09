@@ -178,6 +178,11 @@ size_t Syscall::read(size_t fd, pointer buffer, size_t count)
 
 size_t Syscall::close(size_t fd)
 {
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdList();
+  current_process->getLocalFdListLock().release();
+
   return VfsSyscall::close(fd);
 }
 
@@ -187,7 +192,15 @@ size_t Syscall::open(size_t path, size_t flags)
   {
     return -1U;
   }
-  return VfsSyscall::open((char*) path, flags);
+
+  size_t fd = VfsSyscall::open((char*) path, flags);
+
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdList().push_back(fd);
+  current_process->getLocalFdListLock().release();
+
+  return fd;
 }
 
 void Syscall::outline(size_t port, pointer text)
