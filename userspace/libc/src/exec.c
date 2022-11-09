@@ -23,6 +23,7 @@
 #include "stdarg.h"
 #include "stdlib.h"
 #include "string.h"
+#include "stdio.h"
 
 /**
  * Creates a child process.
@@ -74,8 +75,14 @@ int execv(const char *path __attribute__((unused)), char *const argv[] __attribu
   //reserve PAGE_SIZE for arguments
   char temp_arg[4096];
   size_t argc = 0;
+  size_t bytecount = 0;
   //copy args to stack & get argument count
   for (size_t i = 0; argv[i]!=NULL; i++){
+    bytecount += strlen(argv[i]) + 1;
+    printf("Bytecount %lu\n", bytecount);
+    if (bytecount > 4096){
+      return -1;
+    }
     memcpy(temp_arg + char_counter, argv[i], strlen(argv[i]) + 1);
     char_counter += strlen(argv[i]) + 1;
     argc++;
