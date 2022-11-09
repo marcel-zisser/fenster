@@ -22,7 +22,8 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-    user_process->createUserThread(0, 0, 0, 0);
+  thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
+  user_process->createUserThread(0, 0, 0, default_attributes);
     return user_process;
 }
 
@@ -36,9 +37,9 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
     is_initialized_ = false;
 }
 
-UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
+UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
 {
-  UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
+  UserThread* new_thread = new UserThread(this, attr, start_routine, arg, pthread_wrapper);
 
   size_t active_threads = increaseActiveThreads();
 
@@ -128,9 +129,8 @@ void UserProcess::processExit(size_t exit_code) {
 
   ProcessRegistry::instance()->getDeadProcessMapLock().acquire();
   ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
-  ProcessRegistry::instance()->getDeadProcessMapLock().release();
-
   debug(USERPROCESS, "Return value %d is available\n", ProcessRegistry::instance()->getDeadProcessMap()[pid_]);
+  ProcessRegistry::instance()->getDeadProcessMapLock().release();
 
   for (auto & waiting_process_cond : waiting_cond_list_)
     waiting_process_cond->signal();
@@ -275,6 +275,7 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     rand = rand + expos;
     rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
 
+    thread_map_lock_.acquire();
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
       if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
@@ -283,6 +284,8 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
         break;
       }
     }
+    thread_map_lock_.release();
+
   } while(!found_page);
   return rand;
 }
@@ -293,6 +296,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
   debug(USERPROCESS, "Demanded page: %ld", vpn);
   bool found_page = true;
 
+  thread_map_lock_.acquire();
   for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
   {
     if (loader_->arch_memory_.isPageMapped(vpn + i) || isReservedVPN(vpn + i) || isGuadVPN(vpn + i))
@@ -301,6 +305,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
       break;
     }
   }
+  thread_map_lock_.release();
 
   if(found_page)
   {
@@ -355,14 +360,8 @@ void UserProcess::clearThreads(){
 
   for (auto thread_info : this->getThreadMap()) {
     if (thread_info.second && thread_info.second != ((UserThread *) currentThread)) {
-      thread_info.second->getCancelTypeLock().acquire();
       thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
-      thread_info.second->getCancelTypeLock().release();
-
-      thread_info.second->getCancelStateLock().acquire();
       thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
-      thread_info.second->getCancelStateLock().release();
-
       thread_info.second->requestCancellation();
     }
   }
@@ -372,6 +371,7 @@ void UserProcess::clearThreads(){
 
 bool UserProcess::isReservedVPN(size_t vpn) const
 {
+  assert(thread_map_lock_.isHeldBy(currentThread));
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second;
@@ -385,6 +385,7 @@ bool UserProcess::isReservedVPN(size_t vpn) const
 
 bool UserProcess::isGuadVPN(size_t vpn) const
 {
+  assert(thread_map_lock_.isHeldBy(currentThread));
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second;

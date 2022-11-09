@@ -33,11 +33,11 @@ struct sched_param {
     int sched_priority;
 };
 
-typedef struct
+typedef struct Attribute
 {
     unsigned int detach_state;
     unsigned int scope;
-        unsigned int inherit_scheduler;
+    unsigned int inherit_scheduler;
 
     struct sched_param sched_param;
     int sched_policy;
