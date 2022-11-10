@@ -25,6 +25,8 @@
 #include "string.h"
 #include "stdio.h"
 
+#define VALID_ADDRESS_BREAK 0x0000800000000000ULL
+
 /**
  * Creates a child process.
  * The new process will be nearly identical to the callee except for its
@@ -53,7 +55,7 @@ pid_t fork()
 int execv(const char *path __attribute__((unused)), char *const argv[] __attribute__((unused)))
 {
   //check if path is no kernel address / not null
-  if (path == NULL){
+  if (path == NULL || (size_t)path >= VALID_ADDRESS_BREAK || (size_t)argv >= VALID_ADDRESS_BREAK){
     return -1;
   }
 
@@ -79,7 +81,6 @@ int execv(const char *path __attribute__((unused)), char *const argv[] __attribu
   //copy args to stack & get argument count
   for (size_t i = 0; argv[i]!=NULL; i++){
     bytecount += strlen(argv[i]) + 1;
-    printf("Bytecount %lu\n", bytecount);
     if (bytecount > 4096){
       return -1;
     }

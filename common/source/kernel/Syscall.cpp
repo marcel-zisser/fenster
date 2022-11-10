@@ -463,9 +463,11 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   char** pointer_array_addr = 0;
   char* string_addr = 0;
 
+  //Wait until other thread is finished with execv
   while(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
     Scheduler::instance()->yield();
   }
+
   ArchThreads::atomic_set(current_process->is_execing, 1);
 
   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
