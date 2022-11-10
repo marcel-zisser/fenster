@@ -45,23 +45,25 @@ class ProcessRegistry : public Thread
     size_t forkProcess(UserProcess* parent_process);
     size_t waitProcess(size_t pid, int *status, size_t options);
     size_t generateNextPid();
-    UserProcess::Info* getProcessInfoFromMap(size_t pid);
     ustl::map<size_t, int> &getDeadProcessMap();
     Mutex &getProcessMapLock();
     Mutex &getDeadProcessMapLock();
 
     bool isInDeadProcessMap(size_t pid);
+    bool isInProcessMap(size_t pid);
+    UserProcess* getProcessFromProcessMap(size_t pid);
     int getProcessRetVal(size_t pid);
 
-    void removeFromProcessMap(size_t pid);
+    void deleteFromProcessMap(size_t pid);
 
   private:
 
+    ustl::atomic<size_t> pid_counter = 1;
     char const **progs_;
     uint32 progs_running_;
     Mutex counter_lock_;
     Condition all_processes_killed_;
-    ustl::map<size_t, UserProcess::Info*> process_map_;
+    ustl::map<size_t, UserProcess*> process_map_;
     ustl::map<size_t, int> dead_process_map_;
     Mutex process_map_lock_;
     Mutex dead_process_map_lock_;

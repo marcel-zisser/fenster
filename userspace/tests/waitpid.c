@@ -1,15 +1,23 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "wait.h"
-#include "assert.h"
 
-#define BASIC_WAITPID_TEST "Basic Waitpid Test"
+#define BASIC_WAITPID_TEST "Basic waitpid Test"
+#define WAIT_ON_SELF_TEST "Waiting on itself Test"
+#define WAIT_TWICE_TEST "Calling waitpid twice Test"
 
 int basicWaitpidTest();
+void waitOnSelf();
+void circularWait(); // TODO: implement tomorrow
+int callWaitPidTwice();
+void storeExitStatus(); // TODO: implement tomorrow
+void multipleThreadWait(); // TODO: implement tomorrow
 
 int main(int argc, char **argv)
 {
-  basicWaitpidTest();
+  //basicWaitpidTest();
+  //waitOnSelf();
+  callWaitPidTwice();
 }
 
 int basicWaitpidTest()
@@ -43,6 +51,45 @@ int basicWaitpidTest()
 
   size_t pid2_res = waitpid(id2, NULL, NULL);
   printf("Waited for %zu\n", pid2_res);
+
+  return 0;
+}
+
+void waitOnSelf()
+{
+  int ret = (int)waitpid(getpid(), NULL, NULL);
+  if (ret == -1)
+    printf("%s: Process %zu is attempting to wait on itself\n", WAIT_ON_SELF_TEST, getpid());
+  else
+    printf("%s: Failed to detect a deadlock in circular waitpid\n", WAIT_ON_SELF_TEST);
+}
+
+void circularWait()
+{
+
+}
+
+int callWaitPidTwice()
+{
+  int pid = fork();
+  if (pid == -1)
+  {
+    printf("%s: First call to fork failed\n", WAIT_TWICE_TEST);
+    return 1;
+  }
+  if (pid == 0) {
+    sleep(3);
+    printf("%s: Finished forking the process (%zu)\n", WAIT_TWICE_TEST, getpid());
+    exit(0);
+  }
+
+  size_t res1 = waitpid(pid, NULL, NULL);
+  size_t res2 = waitpid(pid, NULL, NULL);
+
+  if(res1 == pid && res2 == -1)
+    printf("%s: Passed\n", WAIT_TWICE_TEST);
+  else
+    printf("%s: Failed\n", WAIT_TWICE_TEST);
 
   return 0;
 }

@@ -22,7 +22,8 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-    user_process->createUserThread(0, 0, 0, 0);
+  thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
+  user_process->createUserThread(0, 0, 0, default_attributes);
     return user_process;
 }
 
@@ -32,14 +33,15 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
         local_fd_list_lock_("UserProcess::local_fd_list_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"), process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
 
-UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr* attr)
+UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
 {
-  UserThread* new_thread = new UserThread(this, start_routine, arg, pthread_wrapper, attr);
+  UserThread* new_thread = new UserThread(this, attr, start_routine, arg, pthread_wrapper);
 
   size_t active_threads = increaseActiveThreads();
 
@@ -77,7 +79,8 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_list_lock_(parent_process.local_fd_list_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -96,11 +99,6 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
         getPid(), child_thread->getTID(), active_threads, getThreadIDCount());
 
   return child_thread;
-}
-
-UserProcess::Info::Info(UserProcess *process) :
-        process_(process), process_requesting_wait(nullptr), waiting_processes_count_(0), is_retval_ready(false),
-        retval_(0), retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "ProcessRegistry::Info::wait_to_die_"){
 }
 
 UserProcess::~UserProcess() {
@@ -127,33 +125,21 @@ UserProcess::~UserProcess() {
 
 void UserProcess::processExit(size_t exit_code) {
 
+  assert(((UserThread*)currentThread)->getUserProcess() == this);
+  debug(USERPROCESS, "Thread %zu is exiting\n", currentThread->getTID());
+
   ProcessRegistry::instance()->getProcessMapLock().acquire();
-  auto *process_info_struct = ProcessRegistry::instance()->getProcessInfoFromMap(pid_);
+  debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
 
-  if (!process_info_struct->waiting_processes_count_) {
+  ProcessRegistry::instance()->getDeadProcessMapLock().acquire();
+  ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
+  debug(USERPROCESS, "Return value %d is available\n", ProcessRegistry::instance()->getDeadProcessMap()[pid_]);
+  ProcessRegistry::instance()->getDeadProcessMapLock().release();
 
-    assert(!process_info_struct->process_requesting_wait &&
-           "There should be no waiting process, when the waiting processes count is 0");
+  for (auto & waiting_process_cond : waiting_cond_list_)
+    waiting_process_cond->signal();
 
-    debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
-
-    ProcessRegistry::instance()->getDeadProcessMapLock().acquire();
-
-    ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
-
-    ProcessRegistry::instance()->getDeadProcessMapLock().release();
-
-    ProcessRegistry::instance()->removeFromProcessMap(pid_);
-  }
-
-  else {
-
-    process_info_struct->retval_ = (int)exit_code;
-    process_info_struct->is_retval_ready = true;
-    debug(USERTHREAD, "Return value %d is available\n", process_info_struct->retval_);
-
-    process_info_struct->retval_ready_.broadcast();
-  }
+  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
   setFinished();
@@ -262,7 +248,7 @@ size_t UserProcess::getActiveThreadCount() {
   return ArchThreads::atomic_add(active_threads_, 0);
 }
 
-void UserProcess::deleteFromMap(size_t tid){
+void UserProcess::deleteFromThreadMap(size_t tid){
   assert(thread_map_lock_.isHeldBy(currentThread));
 
   if (thread_map_.count(tid)) {
@@ -301,6 +287,7 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     rand = rand + expos;
     rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
 
+    thread_map_lock_.acquire();
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
       if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
@@ -309,6 +296,8 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
         break;
       }
     }
+    thread_map_lock_.release();
+
   } while(!found_page);
   return rand;
 }
@@ -319,6 +308,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
   debug(USERPROCESS, "Demanded page: %ld", vpn);
   bool found_page = true;
 
+  thread_map_lock_.acquire();
   for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
   {
     if (loader_->arch_memory_.isPageMapped(vpn + i) || isReservedVPN(vpn + i) || isGuadVPN(vpn + i))
@@ -327,6 +317,7 @@ uint64 UserProcess::getSpecificVPN(size_t num_stack_pages, size_t num_guard_page
       break;
     }
   }
+  thread_map_lock_.release();
 
   if(found_page)
   {
@@ -376,19 +367,13 @@ void UserProcess::clearThreads(){
 
   for (size_t tid : tid_list){
     debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
-    this->deleteFromMap(tid);
+    this->deleteFromThreadMap(tid);
   }*/
 
   for (auto thread_info : this->getThreadMap()) {
     if (thread_info.second && thread_info.second != ((UserThread *) currentThread)) {
-      thread_info.second->getCancelTypeLock().acquire();
       thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
-      thread_info.second->getCancelTypeLock().release();
-
-      thread_info.second->getCancelStateLock().acquire();
       thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
-      thread_info.second->getCancelStateLock().release();
-
       thread_info.second->requestCancellation();
     }
   }
@@ -398,6 +383,7 @@ void UserProcess::clearThreads(){
 
 bool UserProcess::isReservedVPN(size_t vpn) const
 {
+  assert(thread_map_lock_.isHeldBy(currentThread));
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second;
@@ -411,6 +397,7 @@ bool UserProcess::isReservedVPN(size_t vpn) const
 
 bool UserProcess::isGuadVPN(size_t vpn) const
 {
+  assert(thread_map_lock_.isHeldBy(currentThread));
   for(auto thread_map_entry : thread_map_)
   {
     UserThread* userThread = thread_map_entry.second;
@@ -430,6 +417,26 @@ void UserProcess::setFinished()
 bool UserProcess::isFinished()
 {
   return ArchThreads::atomic_add(is_finished_, 0);
+}
+
+UserProcess *UserProcess::getProcessToWaitOn() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  return process_to_wait_on_;
+}
+
+void UserProcess::setProcessToWaitOn(UserProcess* process) {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  process_to_wait_on_ = process;
+}
+
+ustl::list<Condition*>& UserProcess::getWaitCondList() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  return waiting_cond_list_;
+}
+
+Condition &UserProcess::getRetvalCondition() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  return retval_ready_;
 }
 
 

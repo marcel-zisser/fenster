@@ -26,7 +26,6 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
   if (current_user_thread->isCanceledOnSyscall())
     pthread_exit((size_t)-1);
 
-
   switch (syscall_number)
   {
     case sc_sched_yield:
@@ -98,6 +97,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
+
+  if (current_user_thread->isCanceledOnSyscall())
+    pthread_exit((size_t)-1);
+
   return return_value;
 }
 
@@ -264,30 +267,21 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  if (thread && (pointer)thread <= USER_BREAK) {
-    *thread = *thread;
-  }
-
-  if (attr && (pointer)attr <= USER_BREAK) {
-    *attr = *attr;
-  }
-
   UserThread* new_thread;
-
-  // TODO: Check arguments for correctness
+  thread_creation_attr attribute_copy = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
 
   if (attr && (pointer)attr <= USER_BREAK) {
-    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, (thread_creation_attr*)attr);
-  } else {
-    new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper);
+    attribute_copy = *(thread_creation_attr*)attr;
   }
 
-  Scheduler::instance()->addNewThread(new_thread);
+  new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attribute_copy);
 
   if (thread && (pointer) thread <= USER_BREAK)
   {
     *thread = new_thread->getTID();
   }
+
+  Scheduler::instance()->addNewThread(new_thread);
 
   return 0;
 }
@@ -331,13 +325,11 @@ size_t Syscall::pthread_setcancelstate(size_t state, size_t* oldstate)
 
     if ((CancelState(state) == CancelState::CANCEL_ENABLE || CancelState(state) == CancelState::CANCEL_DISABLE))
     {
-        current_user_thread->getCancelStateLock().acquire();
         if (oldstate && (pointer)oldstate <= USER_BREAK)
         {
             *oldstate = static_cast<size_t>(current_user_thread->getCancelState());
         }
         current_user_thread->setCancelState(CancelState(state));
-        current_user_thread->getCancelStateLock().release();
         return 0;
     }
 
@@ -362,12 +354,10 @@ size_t Syscall::pthread_setcanceltype(size_t type, size_t* oldtype)
 
     if ((CancelType(type) == CancelType::CANCEL_DEFERRED || CancelType(type) == CancelType::CANCEL_ASYNCHRONOUS))
     {
-        ScopeLock lock(currentUserThread->getCancelTypeLock());
         if (oldtype && (pointer)oldtype <= USER_BREAK)
         {
             *oldtype = static_cast<size_t>(currentUserThread->getCancelType());
         }
-        currentUserThread->setCancelType(CancelType(type));
         return 0;
     }
 
@@ -411,16 +401,14 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
     }
 
     // check if the thread is joinable
-    joinee_thread->getDetachedLock().acquire();
     if (joinee_thread->isDetached())
     {
       debug(SYSCALL, "Trying to join a detached thread\n");
-      joinee_thread->getDetachedLock().release();
       current_process->getThreadMapLock().release();
       goto exit;
     }
-    joinee_thread->getDetachedLock().release();
 
+    // check for the circular join
     for (check_thread_for_loop_join = joinee_thread->getThreadToJoin();
          check_thread_for_loop_join;
          check_thread_for_loop_join = check_thread_for_loop_join->getThreadToJoin()) {
@@ -429,7 +417,6 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
         debug(SYSCALL, "Deadlock: the join will create a loop deadlock\n");
         goto exit;
       }
-
     }
 
     debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
@@ -438,6 +425,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
     // waiting for the signal
     current_thread->getRetvalCondition().wait();
+    current_thread->setThreadToJoin(nullptr);
     current_process->getThreadMapLock().release();
 
 check_dead_thread_map:
@@ -466,9 +454,7 @@ size_t Syscall::pthread_detach(size_t thread_id) {
     auto detach_thread = current_process->getUserThread(thread_id);
 
     if (detach_thread){
-      detach_thread->getDetachedLock().acquire();
       detach_thread->setDetached(true);
-      detach_thread->getDetachedLock().release();
       return 0;
     } else {
       return -1;

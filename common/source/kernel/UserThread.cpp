@@ -10,25 +10,22 @@
 #include "ArchInterrupts.h"
 #include "Syscall.h"
 
-UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg, void* pthread_wrapper,
-                       thread_creation_attr* attr, uint32 terminal_number) :
+UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void* start_routine, void* arg, void* pthread_wrapper,
+                        uint32 terminal_number) :
         Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD,
                    user_process->generateNextTid(), user_process->getLoader()),
         user_process_(user_process), cancel_queued_(false),
-        cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_("UserThread::cancel_state_"),
-        cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_("UserThread::cancel_type_"),
-        detached_(false), detached_lock_("UserThread::detached_"), end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
+        cancel_state_((uint8)CancelState::CANCEL_ENABLE),
+        cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
+        detached_(false),  end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
         retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_")
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
-    if (attr && (pointer)attr <= USER_BREAK) {
-      applyCreationAttributes(attr);
-      createUserRegistersAndStack(attr->stacksize, attr->guardsize, attr->stackaddr);
-    } else {
-      createUserRegistersAndStack();
-    }
+    applyCreationAttributes(attr);
+    createUserRegistersAndStack(attr.stacksize, attr.guardsize, attr.stackaddr);
+
     initializeStartRoutineRegisters(start_routine, arg, pthread_wrapper);
 
     if (main_console->getTerminal(terminal_number))
@@ -43,9 +40,8 @@ UserThread::UserThread(UserProcess* user_process, void* start_routine, void* arg
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         Thread(parent_thread, child_process),
         user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
-        cancel_state_(CancelState::CANCEL_ENABLE), cancel_state_lock_(parent_thread.cancel_state_lock_.getName()),
-        cancel_type_(CancelType::CANCEL_DEFERRED), cancel_type_lock_(parent_thread.cancel_type_lock_.getName()),
-        detached_(false), detached_lock_(parent_thread.detached_lock_.getName()), end_of_sleep_rdtsc_(0),
+        cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
+        detached_(false),  end_of_sleep_rdtsc_(0),
         thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_")
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -99,8 +95,7 @@ bool UserThread::isCancelQueued() const {
  * @return Current cancel state
  */
 CancelState UserThread::getCancelState() const {
-    assert((!ArchInterrupts::testIFSet() || this->cancel_state_lock_.isHeldBy(currentThread)) && "Accessing cancel state Getter without locking it first!");
-    return cancel_state_;
+    return CancelState(cancel_state_.load());
 }
 
 /**
@@ -108,17 +103,15 @@ CancelState UserThread::getCancelState() const {
  * @param cancelState New cancel state
  */
 void UserThread::setCancelState(CancelState cancelState) {
-    assert(this->cancel_state_lock_.isHeldBy(currentThread) && "Accessing cancel state Setter without locking it first!");
-    cancel_state_ = cancelState;
+    cancel_state_.store((uint8)cancelState);
 }
 
 /**
  * Getter for the cancel type
  * @return Current cancel type
  */
-CancelType UserThread::getCancelType() const {
-    assert((!ArchInterrupts::testIFSet() || this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Getter without locking it first!");
-    return cancel_type_;
+CancelType UserThread::getCancelType() {
+    return CancelType(cancel_type_.load());
 }
 
 /**
@@ -126,24 +119,7 @@ CancelType UserThread::getCancelType() const {
  * @param cancelType New cancel type
  */
 void UserThread::setCancelType(CancelType cancelType) {
-    assert((this->cancel_type_lock_.isHeldBy(currentThread)) && "Accessing cancel type Setter without locking it first!");
-    cancel_type_ = cancelType;
-}
-
-/**
- * Getter for the cancel state lock
- * @return reference to the cancel state lock
- */
-Mutex &UserThread::getCancelStateLock() {
-    return cancel_state_lock_;
-}
-
-/**
-* Getter for the cancel type lock
-* @return reference to the cancel type lock
-*/
-Mutex &UserThread::getCancelTypeLock() {
-    return cancel_type_lock_;
+    cancel_type_.store((uint8)cancelType);
 }
 
 void UserThread::preDestructor(){
@@ -156,11 +132,11 @@ void UserThread::preDestructor(){
     debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
+  loader_->arch_memory_.getArchMemoryLock().release();
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
-  loader_->arch_memory_.getArchMemoryLock().release();
   this->kill();
 }
 
@@ -185,7 +161,7 @@ void UserThread::threadExit(size_t retval) {
       joiner->signal();
   }
 
-  user_process_->deleteFromMap(this->getTID());
+  user_process_->deleteFromThreadMap(this->getTID());
   user_process_->getThreadMapLock().release();
   this->preDestructor();
 
@@ -203,11 +179,6 @@ void UserThread::setDetached(bool detached) {
       for (auto & joiner : joiner_cond_list_)
         joiner->signal();
     }
-}
-
-Mutex &UserThread::getDetachedLock() {
-  return detached_lock_;
-
 }
 
 ustl::list<size_t> &UserThread::getVirtualPagesList() {
@@ -299,11 +270,10 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
   }
 }
 
-void UserThread::applyCreationAttributes(thread_creation_attr* attr)
+void UserThread::applyCreationAttributes(thread_creation_attr attr)
 {
-    assert(attr);
-    if (attr->detach_state == 0 || attr->detach_state == 1)
-      this->detached_ = attr->detach_state;
+    if (attr.detach_state == 0 || attr.detach_state == 1)
+      this->detached_ = attr.detach_state;
 }
 
 void* UserThread::getUserStackStartPointer() const {
@@ -327,7 +297,6 @@ bool UserThread::schedulable()
 
 bool UserThread::isCanceledOnSyscall()
 {
-  ScopeLock lock(cancel_state_lock_);
   if ((getCancelState() == CancelState::CANCEL_ENABLE) && isCancelQueued())
   {
     return true;
