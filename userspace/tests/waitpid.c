@@ -6,20 +6,21 @@
 #define BASIC_WAITPID_TEST "Basic waitpid Test"
 #define WAIT_ON_SELF_TEST "Waiting on itself Test"
 #define WAIT_TWICE_TEST "Calling waitpid twice Test"
+#define CIRCULAR_WAIT_TEST "Circular call to waitpid Test"
 
 int basicWaitpidTest();
 void waitOnSelf();
-void circularWait(); // TODO: implement tomorrow
+void circularWait();
 int callWaitPidTwice();
-void storeExitStatus(); // TODO: implement tomorrow
-void multipleThreadWait(); // TODO: implement tomorrow
+void storeExitStatus();
 
 int main(int argc, char **argv)
 {
   //basicWaitpidTest();
   //waitOnSelf();
   //callWaitPidTwice();
-  storeExitStatus();
+  //storeExitStatus();
+  circularWait();
 }
 
 int basicWaitpidTest()
@@ -27,7 +28,7 @@ int basicWaitpidTest()
   int id1 = fork();
   if (id1 == -1)
   {
-    printf("%s: First call to fork failed\n", BASIC_WAITPID_TEST);
+    DEBUG(BASIC_WAITPID_TEST, "First call to fork failed");
     return 1;
   }
   if (id1 == 0) {
@@ -39,7 +40,7 @@ int basicWaitpidTest()
   int id2 = fork();
   if (id2 == -1)
   {
-    printf("%s: Second call to fork failed\n", BASIC_WAITPID_TEST);
+    DEBUG(BASIC_WAITPID_TEST, "Second call to fork failed");
     return 2;
   }
   if (id2 == 0) {
@@ -63,12 +64,44 @@ void waitOnSelf()
   if (ret == -1)
     printf("%s: Process %zu is attempting to wait on itself\n", WAIT_ON_SELF_TEST, getpid());
   else
-    printf("%s: Failed to detect a deadlock in circular waitpid\n", WAIT_ON_SELF_TEST);
+  DEBUG(WAIT_ON_SELF_TEST, "Failed to detect a deadlock in circular waitpid");
 }
 
 void circularWait()
 {
+  size_t ret0 = 0, ret1 = 0, ret2 = 0;
+  size_t parent_process_id = getpid();
 
+  int pid1 = fork();
+  ASSERT_TRUE(pid1 != -1, "First fork failed");
+
+  if(pid1 == 0) {
+    DEBUG(CIRCULAR_WAIT_TEST, "We are running in the first child process");
+    ret0 = waitpid(parent_process_id, NULL, NULL);
+    printf("Return value waitpid - first child call: %zu\n", ret0);
+    exit(1);
+  }
+
+  int pid2 = fork();
+  ASSERT_TRUE(pid2 != -1, "Second fork failed");
+
+  if(pid2 == 0)
+  {
+    DEBUG(CIRCULAR_WAIT_TEST, "We are running in the second child process");
+    ret1 = waitpid(pid1, NULL, NULL);
+    printf("Return value waitpid - second child call: %zu\n", ret1);
+    exit(2);
+  }
+
+  if(getpid() == parent_process_id)
+  {
+    DEBUG(CIRCULAR_WAIT_TEST, "We are running in the parent process");
+    ret2 = waitpid(pid2, NULL, NULL);
+    printf("Return value waitpid - parent process call: %zu\n", ret2);
+    exit(3);
+  }
+
+  ASSERT_TRUE((ret0 == -1) || (ret1 == -1) || (ret2 == -1), "Circular deadlock has not been detected!\n");
 }
 
 int callWaitPidTwice()
@@ -76,7 +109,7 @@ int callWaitPidTwice()
   int pid = fork();
   if (pid == -1)
   {
-    printf("%s: First call to fork failed\n", WAIT_TWICE_TEST);
+    DEBUG(WAIT_TWICE_TEST, "First call to fork failed");
     return 1;
   }
   if (pid == 0) {
@@ -106,8 +139,9 @@ void storeExitStatus() {
 
   int ret = waitpid(pid, &status, NULL);
   ASSERT_TRUE(ret == pid, "Waitpid failed to return process id\n");
-  printf("Process return value is: %d\n", status);
 
+  printf("Process return value is: %d\n", status);
 }
+
 
 
