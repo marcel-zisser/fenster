@@ -34,6 +34,8 @@ class ArchMemory
 public:
     ArchMemory();
 
+    ArchMemory(ArchMemory &parent_arch_memory);
+
 /** 
  *
  * maps a virtual page to a physical page (pde and pte need to be set up first)

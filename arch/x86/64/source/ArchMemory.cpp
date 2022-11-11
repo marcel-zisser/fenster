@@ -21,6 +21,22 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
   memset(new_pml4, 0, PAGE_SIZE / 2); // should be zero, this is just for safety
 }
 
+ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
+
+  ustl::list<uint64> pages_to_allocate = preallocatePages(getMappedPagesCount());
+
+}
+
+ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {
+
+  ustl::list<uint64> pages;
+
+  for (size_t page_counter = 0; page_counter < page_count; page_counter++)
+    pages[page_counter] = PageManager::instance()->allocPPN();
+
+  return pages;
+}
+
 template<typename T>
 bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
 {
@@ -341,18 +357,22 @@ size_t ArchMemory::getMappedPagesCount() {
     if (pml4[pml4_counter].present == 1)
     {
       ++page_counter;
-      auto *pdtp = (PageDirPointerTableEntry*) getIdentAddressOfPPN(pml4[pml4_counter].page_ppn);
+      auto *pdpt = (PageDirPointerTableEntry*) getIdentAddressOfPPN(pml4[pml4_counter].page_ppn);
       for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++) // going through pdpt table
       {
-        if (pdtp[pdpt_counter].pd.present == 1)
+        if (pdpt[pdpt_counter].pd.present == 1)
         {
           ++page_counter;
-          auto pd = (PageDirEntry*) getIdentAddressOfPPN(pdtp[pdpt_counter].pd.page_ppn);
+
+          assert(pdpt[pdpt_counter].pd.size == 0);
+          auto pd = (PageDirEntry*) getIdentAddressOfPPN(pdpt[pdpt_counter].pd.page_ppn);
           for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)  // going through pd table
           {
             if (pd[pd_counter].pt.present == 1)
             {
               ++page_counter;
+
+              assert(pd[pd_counter].pt.size == 0);
               auto pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pd_counter].pt.page_ppn);
               for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++) // going through pt table
               {
@@ -371,12 +391,3 @@ size_t ArchMemory::getMappedPagesCount() {
   return page_counter;
 }
 
-ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {
-
-  ustl::list<uint64> pages;
-
-  for (size_t page_counter = 0; page_counter < page_count; page_counter++)
-    pages[page_counter] = PageManager::instance()->allocPPN();
-
-  return pages;
-}
