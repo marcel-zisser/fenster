@@ -23,7 +23,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
-  ustl::list<uint64> pages_to_allocate = preallocatePages(getMappedPagesCount());
+  ustl::list<uint64> pages_to_allocate = preallocatePages(parent_arch_memory.getMappedPagesCount());
 
 }
 
