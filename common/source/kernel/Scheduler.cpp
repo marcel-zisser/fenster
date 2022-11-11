@@ -39,7 +39,7 @@ Scheduler::Scheduler()
 
 uint32 Scheduler::schedule()
 {
-  static uint8 user_thread_delay_rounds = 15;
+  static uint8 user_thread_delay_rounds = DELAY_USER_THREAD_ROUNDS;
 
   assert(!ArchInterrupts::testIFSet() && "Tried to schedule with Interrupts enabled");
   if (block_scheduling_ != 0)
@@ -48,24 +48,25 @@ uint32 Scheduler::schedule()
     return 0;
   }
 
-  bool user_thread_exists = false;
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
-    // during booting, delay user threads for clock calibration
-    if ((*it)->loader_ && user_thread_delay_rounds){
-      user_thread_exists = true;
-      continue;
-    }
+    // during booting, delay user threads for
+    if ((*it)->loader_) {
 
-    if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
-    {
-        currentThread = *it;
+      if (user_thread_delay_rounds)
+        continue;
+
+      if (((UserThread*)*it)->schedulable())
         break;
+
+    } else if ((*it)->schedulable()) {
+      break;
     }
   }
+  currentThread = *it;
 
-  if (user_thread_exists && !currentThread->loader_) {
+  if (user_threads_in_scheduler_ && user_thread_delay_rounds) {
     user_thread_delay_rounds--;
   }
 
@@ -109,7 +110,12 @@ void Scheduler::addNewThread(Thread *thread)
   lockScheduling();
   KernelMemoryManager::instance()->getKMMLock().release();
   threads_.push_back(thread);
+
+  if (thread->switch_to_userspace_)
+    user_threads_in_scheduler_ = true;
+
   unlockScheduling();
+
 }
 
 void Scheduler::sleep()

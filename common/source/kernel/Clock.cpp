@@ -2,6 +2,7 @@
 #include "Clock.h"
 #include "Scheduler.h"
 #include "debug.h"
+#include "Scheduler.h"
 
 size_t Clock::rdtsc_increment_per_second_ = 0;
 Clock* Clock::current_clock_ = nullptr;
@@ -14,33 +15,19 @@ void Clock::startOfMeasurement()
 void Clock::endOfMeasurement()
 {
   size_t cpu_time_on_deschedule = getCurrentRdtsc();
-  debug(CLOCK, "%zu  \n", rdtsc_increment_per_second_);
-  // MAN page: to get the number of seconds used, divide by CLOCKS_PER_SEC.
-  // to get the seconds passed divide by rdtsc_increment_per_second_
-  // then multiply by CLOCKS_PER_SEC so that the division mentioned in posix then gives the seconds
-
-  // switch the division and multiplication because the numbers are too close o eachother resulting in 0
-  rdtsc_time_accumulator_ += ((cpu_time_on_deschedule - rdtsc_on_schedule_) * 1000000 / rdtsc_increment_per_second_);
+  rdtsc_accumulator_ += cpu_time_on_deschedule - rdtsc_on_schedule_;
 }
 
 size_t Clock::getCurrentCpuTimeUsage() const
 {
-  debug(CLOCK, "getCurrentCpuTimeUsage\n");
-  debug(CLOCK, "rdtsc_time_accumulator_: %zu\n", rdtsc_time_accumulator_);
-  debug(CLOCK, "rdtsc_on_schedule_: %zu\n", rdtsc_on_schedule_);
-  debug(CLOCK, "rdtsc_increment_per_second_: %zu\n", rdtsc_increment_per_second_);
-
-
   size_t cpu_time_on_request = getCurrentRdtsc();
-  debug(CLOCK, "cpu_time_on_request: %zu\n", cpu_time_on_request);
-
-  return (rdtsc_time_accumulator_ +  ((cpu_time_on_request - rdtsc_on_schedule_) * 1000000 / rdtsc_increment_per_second_ ));
+  return (rdtsc_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_)) * 1000000 / rdtsc_increment_per_second_;
 }
 
 void Clock::calculateRdtscPerSecondDuringBoot()
 {
-  static uint8_t skip_measurements = 5;
-  static uint8_t take_measurements = 10;
+  static uint8 skip_measurements = SKIP_RDTSC_MEASUREMENTS;
+  static uint8 take_measurements = TAKE_RDTSC_MEASUREMENTS;
 
   if (take_measurements <= 0) { // check first because it will most often fail
     return;
@@ -61,7 +48,7 @@ void Clock::calculateRdtscPerSecondDuringBoot()
     size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
 
     size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
-    size_t rdtsc_increment_per_second_current = (rdtsc_difference * 182065) / 10000; // we can't do floating point calculations
+    size_t rdtsc_increment_per_second_current = rdtsc_difference * 182065 / 10000; // we can't do floating point calculations
 
     rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
   }
