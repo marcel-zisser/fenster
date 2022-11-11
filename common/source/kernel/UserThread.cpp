@@ -227,8 +227,10 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
         getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
 
+  size_t* stack_pointer = (size_t*) getUserStackStartPointer();
+  stack_pointer--;
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
-                                   getUserStackStartPointer(), getKernelStackStartPointer());
+                                   (void*)stack_pointer, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
   loader_->arch_memory_.getArchMemoryLock().release();

@@ -1,5 +1,7 @@
 #include "pthread.h"
 #include "sys/syscall.h"
+#include "stdio.h"
+#include "sched.h"
 
 /**
  * function stub
@@ -17,7 +19,13 @@ int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
  */
 int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
-  return -1;
+  pthread_spin_init(&mutex->mutex_lock, 0);
+  mutex->lock_status = 0;
+  mutex->sleeper = 0;
+  mutex->thread_pointer = 0;
+  mutex->init = 1;
+
+  return 0;
 }
 
 /**
@@ -89,7 +97,41 @@ int pthread_mutex_destroy(pthread_mutex_t *mutex)
  */
 int pthread_mutex_lock(pthread_mutex_t *mutex)
 {
-  return -1;
+  size_t i;
+  size_t* x;
+  size_t* sleeper_iterator;
+
+  asm ("mov %%rbp, %0\n\t"
+          : "=r" (i));
+
+  printf("Base-Pointer: %zx\n", i);
+  while(i != 0) {
+    x = (size_t*) i;
+    i = *x;
+  }
+  i = (size_t) x;
+  printf("%zx\n", i);
+  pthread_spin_lock(&mutex->mutex_lock);
+  while (mutex->lock_status == 1){
+    if (mutex->sleeper == 0) {
+      mutex->sleeper = x;
+      printf("Sleeper: %p %zx\n", mutex->sleeper, *mutex->sleeper);
+    } else {
+      sleeper_iterator = mutex->sleeper;
+      while(*sleeper_iterator != 0){
+        printf("Iterating through sleeper list %p %zx\n", sleeper_iterator, *sleeper_iterator);
+        sleeper_iterator = (size_t*)*sleeper_iterator;
+      }
+      *sleeper_iterator = (size_t)x;
+    }
+    pthread_spin_unlock(&mutex->mutex_lock);
+    sched_yield();
+    pthread_spin_lock(&mutex->mutex_lock);
+  }
+  mutex->thread_pointer = x;
+  mutex->lock_status = 1;
+  pthread_spin_unlock(&mutex->mutex_lock);
+  return 0;
 }
 
 /**
