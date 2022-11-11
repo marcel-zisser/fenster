@@ -16,6 +16,7 @@ void increaseGlobal()
   pthread_mutex_lock(&lock);
   global = global + 1;
   printf("Increased global to: %d\n", global);
+  //for (unsigned long long i = 0; i < 1000000000ULL; ++i){}
   pthread_mutex_unlock(&lock);
 }
 
@@ -24,21 +25,18 @@ int main()
   pthread_t threadList[THREADCOUNT];
 
   pthread_mutex_init(&lock, NULL);
-  pthread_mutex_lock(&lock);
-  pthread_create(&threadList[0], NULL, (void*(*)(void*))&increaseGlobal, NULL);
-  getchar();
-  pthread_create(&threadList[1], NULL, (void*(*)(void*))&increaseGlobal, NULL);
-  getchar();
-  pthread_create(&threadList[2], NULL, (void*(*)(void*))&increaseGlobal, NULL);
-  getchar();
-  /*for(int i = 0; i < THREADCOUNT; i++)
+  for(int i = 0; i < THREADCOUNT; i++)
   {
     pthread_create(&threadList[i], NULL, (void*(*)(void*))&increaseGlobal, NULL);
   }
 
+  for(int i = 0; i < 3; i++)
+  {
+    printf("Join retVal: %d\n", pthread_join(threadList[i], NULL));
+  }
 
-  pthread_mutex_destroy(&lock);
+  //pthread_mutex_destroy(&lock);
 
   printf("[MAIN] Global is: %d\n", global);
-  ASSERT_TRUE(global == 100, "Race-Condition detected");*/
+  ASSERT_TRUE(global == 100, "Race-Condition detected");
 }

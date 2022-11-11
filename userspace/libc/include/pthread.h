@@ -46,7 +46,7 @@ typedef struct
     unsigned int lock_status;
     pthread_spinlock_t mutex_lock;
     pthread_t* thread_pointer;
-    pthread_t* sleeper;
+    pthread_t* sleeper_list_start;
     unsigned int init;
 } pthread_mutex_t;
 

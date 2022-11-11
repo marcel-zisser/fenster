@@ -16,6 +16,7 @@
 #include "UserThread.h"
 #include "Syscall.h"
 #include "ProcessRegistry.h"
+#include "Loader.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
@@ -51,11 +52,23 @@ uint32 Scheduler::schedule()
   {
     if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
     {
+      if ((*it)->loader_) {
+        if (((UserThread *) *it)->schedulable()) {
+          size_t* mutex_schedule = ((UserThread *) *it)->getMutexSchedule();
+          //size_t* mutex_sleeper_pointer = ((UserThread *) *it)->getMutexSleeperPointer();
+          //debug(SCHEDULER, "SCHEDULE VARIABLE: %p %lu\n", mutex_sleeper_pointer, *mutex_schedule);
+          if (*mutex_schedule == 1){
+            currentThread = *it;
+            break;
+          }
+        }
+      } else {
         currentThread = *it;
         break;
+      }
     }
   }
-
+  //debug(SCHEDULER, "SCHEDULED %lu\n", currentThread->getTID());
   assert(it != threads_.end() && "No schedulable thread found");
 
   ustl::rotate(threads_.begin(), it + 1, threads_.end()); // no new/delete here - important because interrupts are disabled
