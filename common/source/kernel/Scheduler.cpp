@@ -70,10 +70,11 @@ uint32 Scheduler::schedule()
     ((UserThread*)currentThread)->setupCanceledOnSchedule();
   }
 
+  Clock::switchClocks(currentThread->loader_ ?  ((UserThread*)currentThread)->getUserProcess()->getClock() : nullptr);
+
   if (currentThread->switch_to_userspace_)
   {
     currentThreadRegisters = currentThread->user_registers_;
-    ((UserThread*)currentThread)->getUserProcess()->getClock().startOfMeasurement();
   }
   else
   {
@@ -123,9 +124,6 @@ void Scheduler::yield()
              currentThread, currentThread->name_.c_str());
     currentThread->printBacktrace();
   }
-
-  if (currentThread->switch_to_userspace_)
-    ((UserThread*)currentThread)->getUserProcess()->getClock().endOfMeasurement();
 
   ArchThreads::yield();
 }

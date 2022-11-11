@@ -4,26 +4,23 @@
 #include "debug.h"
 
 size_t Clock::rdtsc_increment_per_second_ = 0;
+Clock* Clock::current_clock_ = nullptr;
 
 void Clock::startOfMeasurement()
 {
-  cpu_time_on_schedule = getCurrentRdtsc();
+  rdtsc_on_schedule_ = getCurrentRdtsc();
 }
 
 void Clock::endOfMeasurement()
 {
   size_t cpu_time_on_deschedule = getCurrentRdtsc();
-  cpu_time_accumulator += cpu_time_on_deschedule - cpu_time_on_schedule;
+  rdtsc_time_accumulator_ += cpu_time_on_deschedule - rdtsc_on_schedule_;
 }
 
 size_t Clock::getCurrentCpuTimeUsage() const
 {
   size_t cpu_time_on_request = getCurrentRdtsc();
-  debug(CLOCK, "cpu_time_on_request: %zu", cpu_time_on_request);
-  debug(CLOCK, "cpu_time_accumulator: %zu", cpu_time_accumulator);
-  debug(CLOCK, "cpu_time_on_schedule: %zu", cpu_time_on_schedule);
-
-  return (cpu_time_accumulator + (cpu_time_on_request - cpu_time_on_schedule));
+  return (rdtsc_time_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_));
 }
 
 void Clock::calculateRdtscPerSecondDuringBoot()
@@ -67,5 +64,15 @@ size_t Clock::getCurrentRdtsc() {
   size_t high = 0, low = 0;
   asm volatile("rdtsc" : "=a" (low), "=d" (high));
   return (low) | (high << 32);
+}
+
+void Clock::switchClocks(Clock *clock) {
+  if (current_clock_)
+    current_clock_->endOfMeasurement();
+
+  current_clock_ = clock;
+
+  if (current_clock_)
+    current_clock_->startOfMeasurement();
 }
 

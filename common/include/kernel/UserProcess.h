@@ -42,7 +42,7 @@ class UserProcess
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
-    Clock& getClock();
+    Clock* getClock();
     UserThread* getUserThread(size_t thread_id);
     uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);

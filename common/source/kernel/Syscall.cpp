@@ -456,7 +456,7 @@ void Syscall::sleep(size_t seconds) {
 }
 
 size_t Syscall::clock() {
-  return ((UserThread*) currentThread)->getUserProcess()->getClock().getCurrentCpuTimeUsage();
+  return ((UserThread*) currentThread)->getUserProcess()->getClock()->getCurrentCpuTimeUsage();
 }
 
 // TODO: Only one thread should be able to perform exec at a time (Flag like in pthread_create)
