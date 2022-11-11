@@ -427,4 +427,9 @@ Condition &UserProcess::getRetvalCondition() {
   return retval_ready_;
 }
 
+Clock& UserProcess::getClock()
+{
+  return clock;
+}
+
 

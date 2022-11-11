@@ -11,6 +11,7 @@
 #define sc_open 5
 #define sc_close 6
 #define sc_sleep 10
+#define sc_clock 11
 #define sc_lseek 19
 #define sc_pseudols 43
 #define sc_outline 105

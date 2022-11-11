@@ -64,6 +64,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_sleep:
       sleep(arg1);
       break;
+    case sc_clock:
+      return_value = clock();
+      break;
     case sc_pthread_create:
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
@@ -450,6 +453,10 @@ size_t Syscall::pthread_detach(size_t thread_id) {
 
 void Syscall::sleep(size_t seconds) {
   ((UserThread*)currentThread)->sleep(seconds);
+}
+
+size_t Syscall::clock() {
+  return ((UserThread*) currentThread)->getUserProcess()->getClock().getCurrentCpuTimeUsage();
 }
 
 // TODO: Only one thread should be able to perform exec at a time (Flag like in pthread_create)
