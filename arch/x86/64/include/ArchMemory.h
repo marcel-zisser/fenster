@@ -121,6 +121,8 @@ public:
 
   Mutex &getArchMemoryLock();
 
+  size_t getMappedPagesCount();
+
 private:
     Mutex arch_memory_lock_;
 

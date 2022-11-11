@@ -325,3 +325,48 @@ PageMapLevel4Entry* ArchMemory::getRootOfKernelPagingStructure()
 Mutex &ArchMemory::getArchMemoryLock() {
   return arch_memory_lock_;
 }
+
+size_t ArchMemory::getMappedPagesCount() {
+
+  // TODO: remove the count for mapped pages, since they will not be copied when COW gets implemented
+
+  size_t page_counter = 1; // start with 1 since at least pml4 has to be mapped
+  ScopeLock lock (arch_memory_lock_);
+
+  // PML4 -> PDPT -> PD -> PT -> PAGE
+
+  auto *pml4 = (PageMapLevel4Entry*) getIdentAddressOfPPN(page_map_level_4_);
+  for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES/2; pml4_counter++) // going through pml4 table
+  {
+    if (pml4[pml4_counter].present == 1)
+    {
+      ++page_counter;
+      auto *pdtp = (PageDirPointerTableEntry*) getIdentAddressOfPPN(pml4[pml4_counter].page_ppn);
+      for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++) // going through pdpt table
+      {
+        if (pdtp[pdpt_counter].pd.present == 1)
+        {
+          ++page_counter;
+          auto pd = (PageDirEntry*) getIdentAddressOfPPN(pdtp[pdpt_counter].pd.page_ppn);
+          for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)  // going through pd table
+          {
+            if (pd[pd_counter].pt.present == 1)
+            {
+              ++page_counter;
+              auto pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pd_counter].pt.page_ppn);
+              for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++) // going through pt table
+              {
+                if (pt[pt_counter].present == 1)
+                {
+                  ++page_counter;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return page_counter;
+}
