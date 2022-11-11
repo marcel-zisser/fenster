@@ -370,3 +370,13 @@ size_t ArchMemory::getMappedPagesCount() {
 
   return page_counter;
 }
+
+ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {
+
+  ustl::list<uint64> pages;
+
+  for (size_t page_counter = 0; page_counter < page_count; page_counter++)
+    pages[page_counter] = PageManager::instance()->allocPPN();
+
+  return pages;
+}
