@@ -39,6 +39,8 @@ Scheduler::Scheduler()
 
 uint32 Scheduler::schedule()
 {
+  static uint8 user_thread_delay_rounds = 15;
+
   assert(!ArchInterrupts::testIFSet() && "Tried to schedule with Interrupts enabled");
   if (block_scheduling_ != 0)
   {
@@ -46,14 +48,25 @@ uint32 Scheduler::schedule()
     return 0;
   }
 
+  bool user_thread_exists = false;
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
+    // during booting, delay user threads for clock calibration
+    if ((*it)->loader_ && user_thread_delay_rounds){
+      user_thread_exists = true;
+      continue;
+    }
+
     if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
     {
         currentThread = *it;
         break;
     }
+  }
+
+  if (user_thread_exists && !currentThread->loader_) {
+    user_thread_delay_rounds--;
   }
 
   assert(it != threads_.end() && "No schedulable thread found");

@@ -14,21 +14,32 @@ void Clock::startOfMeasurement()
 void Clock::endOfMeasurement()
 {
   size_t cpu_time_on_deschedule = getCurrentRdtsc();
+  debug(CLOCK, "%zu  \n", rdtsc_increment_per_second_);
   // MAN page: to get the number of seconds used, divide by CLOCKS_PER_SEC.
   // to get the seconds passed divide by rdtsc_increment_per_second_
   // then multiply by CLOCKS_PER_SEC so that the division mentioned in posix then gives the seconds
-  rdtsc_time_accumulator_ += ((cpu_time_on_deschedule - rdtsc_on_schedule_) / rdtsc_increment_per_second_) * 1000000;
+
+  // switch the division and multiplication because the numbers are too close o eachother resulting in 0
+  rdtsc_time_accumulator_ += ((cpu_time_on_deschedule - rdtsc_on_schedule_) * 1000000 / rdtsc_increment_per_second_);
 }
 
 size_t Clock::getCurrentCpuTimeUsage() const
 {
+  debug(CLOCK, "getCurrentCpuTimeUsage\n");
+  debug(CLOCK, "rdtsc_time_accumulator_: %zu\n", rdtsc_time_accumulator_);
+  debug(CLOCK, "rdtsc_on_schedule_: %zu\n", rdtsc_on_schedule_);
+  debug(CLOCK, "rdtsc_increment_per_second_: %zu\n", rdtsc_increment_per_second_);
+
+
   size_t cpu_time_on_request = getCurrentRdtsc();
-  return (rdtsc_time_accumulator_ +  ((cpu_time_on_request - rdtsc_on_schedule_) / rdtsc_increment_per_second_ ) * 1000000);
+  debug(CLOCK, "cpu_time_on_request: %zu\n", cpu_time_on_request);
+
+  return (rdtsc_time_accumulator_ +  ((cpu_time_on_request - rdtsc_on_schedule_) * 1000000 / rdtsc_increment_per_second_ ));
 }
 
 void Clock::calculateRdtscPerSecondDuringBoot()
 {
-  static uint8_t skip_measurements = 0;
+  static uint8_t skip_measurements = 5;
   static uint8_t take_measurements = 10;
 
   if (take_measurements <= 0) { // check first because it will most often fail

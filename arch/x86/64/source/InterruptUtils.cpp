@@ -168,6 +168,7 @@ extern "C" void irqHandler_0()
   ++outstanding_EOIs;
   ArchCommon::drawHeartBeat();
   Scheduler::instance()->incTicks();
+
   Clock::calculateRdtscPerSecondDuringBoot();
 
   Scheduler::instance()->schedule();
