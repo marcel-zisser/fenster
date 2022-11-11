@@ -209,49 +209,6 @@ void Scheduler::incTicks()
   ++ticks_;
 }
 
-size_t Scheduler::getEndOfSleepRdtsc(size_t seconds)
-{
-  return getCurrentRdtsc() + rdtsc_increment_per_second_ * seconds;
-}
-
-size_t Scheduler::getCurrentRdtsc() {
-  size_t high = 0, low = 0;
-  asm volatile("rdtsc" : "=a" (low), "=d" (high));
-  return (low) | (high << 32);
-}
-
-void Scheduler::calculateRdtscPerSecondDuringBoot()
-{
-  static uint8_t skip_measurements = 5;
-  static uint8_t take_measurements = 10;
-
-  if (take_measurements <= 0) { // check first because it will most often fail
-    return;
-  }
-
-  if (skip_measurements > 0) {
-    --skip_measurements;
-    return;
-  }
-
-  --take_measurements;
-
-  static size_t rdtsc_previous = 0; // note that it will get initialized and set to 0 only the first time the function is called
-  size_t rdtsc_current = getCurrentRdtsc();
-
-  if (rdtsc_previous)
-  {
-    size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
-
-    size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
-    size_t rdtsc_increment_per_second_current = (rdtsc_difference * 182065) / 10000; // we can't do floating point calculations
-
-    rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
-  }
-
-  rdtsc_previous = rdtsc_current;
-}
-
 void Scheduler::printStackTraces()
 {
   lockScheduling();

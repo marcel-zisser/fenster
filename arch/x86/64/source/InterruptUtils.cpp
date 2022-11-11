@@ -29,6 +29,8 @@
 #include "paging-definitions.h"
 #include "PageFaultHandler.h"
 
+#include "Clock.h"
+
 #include "8259.h"
 
 #define LO_WORD(x) (((uint32)(x)) & 0x0000FFFFULL)
@@ -166,7 +168,7 @@ extern "C" void irqHandler_0()
   ++outstanding_EOIs;
   ArchCommon::drawHeartBeat();
   Scheduler::instance()->incTicks();
-  Scheduler::instance()->calculateRdtscPerSecondDuringBoot();
+  Clock::calculateRdtscPerSecondDuringBoot();
 
   Scheduler::instance()->schedule();
 
