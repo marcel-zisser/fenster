@@ -222,6 +222,20 @@ size_t Scheduler::getCurrentRdtsc() {
 
 void Scheduler::calculateRdtscPerSecondDuringBoot()
 {
+  static uint8_t skip_measurements = 5;
+  static uint8_t take_measurements = 10;
+
+  if (take_measurements <= 0) { // check first because it will most often fail
+    return;
+  }
+
+  if (skip_measurements > 0) {
+    --skip_measurements;
+    return;
+  }
+
+  --take_measurements;
+
   static size_t rdtsc_previous = 0; // note that it will get initialized and set to 0 only the first time the function is called
   size_t rdtsc_current = getCurrentRdtsc();
 
