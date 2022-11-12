@@ -291,7 +291,7 @@ size_t* UserThread::moveStackForLockAttributes(size_t ppn){
 
   debug(USERTHREAD, "Address: %p %lu\n", physical_stack, *physical_stack);
 
-  size_t* stack_pointer = (size_t*) getUserStackStartPointer();
+  size_t* stack_pointer = (size_t*) getUserStackPageStart();
   stack_pointer--;
   stack_pointer--;
 
@@ -304,7 +304,7 @@ void UserThread::applyCreationAttributes(thread_creation_attr attr)
       this->detached_ = attr.detach_state;
 }
 
-void* UserThread::getUserStackStartPointer() const {
+void* UserThread::getUserStackPageStart() const {
   //assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
 }

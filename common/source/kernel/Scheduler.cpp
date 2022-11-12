@@ -52,7 +52,7 @@ uint32 Scheduler::schedule()
   {
     if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
     {
-      if ((*it)->loader_) {
+      /*if ((*it)->loader_) {
         if (((UserThread *) *it)->schedulable()) {
           size_t* mutex_schedule = ((UserThread *) *it)->getMutexSchedule();
           //size_t* mutex_sleeper_pointer = ((UserThread *) *it)->getMutexSleeperPointer();
@@ -62,10 +62,10 @@ uint32 Scheduler::schedule()
             break;
           }
         }
-      } else {
+      } else {*/
         currentThread = *it;
         break;
-      }
+      //}
     }
   }
   //debug(SCHEDULER, "SCHEDULED %lu\n", currentThread->getTID());
