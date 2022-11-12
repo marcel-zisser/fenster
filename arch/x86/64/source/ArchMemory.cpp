@@ -123,7 +123,7 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
 
 ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {
 
-  ustl::list<uint64> pages;
+  ustl::list<uint64> pages(page_count);
 
   for (size_t page_counter = 0; page_counter < page_count; page_counter++)
     pages[page_counter] = PageManager::instance()->allocPPN();
