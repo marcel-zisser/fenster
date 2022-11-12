@@ -19,6 +19,7 @@ class Syscall
   static size_t read(size_t fd, pointer buffer, size_t count);
   static size_t close(size_t fd);
   static size_t open(size_t path, size_t flags);
+  static size_t pipe(int file_descriptor_array[2]);
   static void pseudols(const char *pathname, char *buffer, size_t size);
 
   static size_t createprocess(size_t path, size_t sleep);

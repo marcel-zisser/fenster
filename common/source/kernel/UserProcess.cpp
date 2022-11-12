@@ -427,4 +427,24 @@ Condition &UserProcess::getRetvalCondition() {
   return retval_ready_;
 }
 
+ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
+  return open_pipes_;
+}
 
+size_t UserProcess::closePipeFileDescriptor(size_t fd) {
+  size_t retVal = -1;
+
+  for(auto &pair : open_pipes_)
+  {
+    if (pair.first == fd || pair.second)
+    {
+      retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
+      if (pair.first == fd)
+        pair.first = -1;
+      else
+        pair.second = -1;
+    }
+  }
+
+  return retVal;
+}

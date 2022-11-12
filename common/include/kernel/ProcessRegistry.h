@@ -48,6 +48,7 @@ class ProcessRegistry : public Thread
     ustl::map<size_t, int> &getDeadProcessMap();
     Mutex &getProcessMapLock();
     Mutex &getDeadProcessMapLock();
+    Mutex &getPipeListLock();
 
     bool isInDeadProcessMap(size_t pid);
     bool isInProcessMap(size_t pid);
@@ -56,17 +57,28 @@ class ProcessRegistry : public Thread
 
     void deleteFromProcessMap(size_t pid);
 
+    ustl::list<Pipe*> &getPipeList();
+    Pipe* createPipe();
+    size_t closePipeFileDescriptor(size_t fd);
+    size_t writeToPipe(size_t fd, char *buffer, size_t size);
+    size_t readFromPipe(size_t fd, char *buffer, size_t count);
+
   private:
 
     ustl::atomic<size_t> pid_counter = 1;
     char const **progs_;
     uint32 progs_running_;
-    Mutex counter_lock_;
-    Condition all_processes_killed_;
+
     ustl::map<size_t, UserProcess*> process_map_;
     ustl::map<size_t, int> dead_process_map_;
+    ustl::list<Pipe*> pipe_list_;
+
     Mutex process_map_lock_;
     Mutex dead_process_map_lock_;
+    Mutex pipe_list_lock_;
+    Mutex counter_lock_;
+    Condition all_processes_killed_;
+
     static ProcessRegistry* instance_;
 };
 

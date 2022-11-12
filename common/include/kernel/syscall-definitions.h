@@ -12,6 +12,7 @@
 #define sc_close 6
 #define sc_sleep 10
 #define sc_lseek 19
+#define sc_pipe 22
 #define sc_pseudols 43
 #define sc_outline 105
 #define sc_sched_yield 158

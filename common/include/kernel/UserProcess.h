@@ -5,6 +5,7 @@
 #include "UserThread.h"
 #include "syscall-definitions.h"
 #include "ulist.h"
+#include "Pipe.h"
 
 class UserThread;
 
@@ -41,6 +42,8 @@ class UserProcess
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
+    ustl::list<ustl::pair<size_t, size_t>> &getOpenPipes();
+
     UserThread* getUserThread(size_t thread_id);
     uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
@@ -78,6 +81,8 @@ class UserProcess
     ustl::list<Condition*>& getWaitCondList();
     Condition & getRetvalCondition();
 
+    size_t closePipeFileDescriptor(size_t fd);
+
 private:
     size_t pid_;
     int32 fd_;
@@ -90,6 +95,8 @@ private:
 
     ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
+    ustl::list<ustl::pair<size_t, size_t>> open_pipes_;
+
     size_t thread_id_counter_ = 0;
     size_t active_threads_ = 0;
 

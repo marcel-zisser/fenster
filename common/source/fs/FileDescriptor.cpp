@@ -15,7 +15,7 @@ FileDescriptorList global_fd_list;
 static size_t fd_num_ = 3;
 
 FileDescriptor::FileDescriptor(File* file) :
-    fd_(ArchThreads::atomic_add(fd_num_, 1)),
+    fd_(FileDescriptorList::getNextFdNumber()),
     file_(file)
 {
     debug(VFS_FILE, "Create file descriptor %u\n", getFd());
@@ -87,4 +87,9 @@ FileDescriptor* FileDescriptorList::getFileDescriptor(uint32 fd_num)
   }
 
   return nullptr;
+}
+
+size_t FileDescriptorList::getNextFdNumber()
+{
+  return ArchThreads::atomic_add(fd_num_, 1);
 }
