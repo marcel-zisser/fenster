@@ -1,30 +1,30 @@
 
-#include "Clock.h"
+#include "TimeLord.h"
 #include "Scheduler.h"
 #include "debug.h"
 #include "Scheduler.h"
 
-size_t Clock::rdtsc_increment_per_second_ = 0;
-Clock* Clock::current_clock_ = nullptr;
+size_t TimeLord::rdtsc_increment_per_second_ = 0;
+TimeLord* TimeLord::current_lord_ = nullptr;
 
-void Clock::startOfMeasurement()
+void TimeLord::startOfMeasurement()
 {
   rdtsc_on_schedule_ = getCurrentRdtsc();
 }
 
-void Clock::endOfMeasurement()
+void TimeLord::endOfMeasurement()
 {
   size_t cpu_time_on_deschedule = getCurrentRdtsc();
   rdtsc_accumulator_ += cpu_time_on_deschedule - rdtsc_on_schedule_;
 }
 
-size_t Clock::getCurrentCpuTimeUsage() const
+size_t TimeLord::getCurrentCpuTimeUsage() const
 {
   size_t cpu_time_on_request = getCurrentRdtsc();
-  return (rdtsc_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_)) * 1000000 / rdtsc_increment_per_second_;
+  return (rdtsc_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_)) * 1000000 / rdtsc_increment_per_second_ ;
 }
 
-void Clock::calculateRdtscPerSecondDuringBoot()
+void TimeLord::calculateRdtscPerSecondDuringBoot()
 {
   static uint8 skip_measurements = SKIP_RDTSC_MEASUREMENTS;
   static uint8 take_measurements = TAKE_RDTSC_MEASUREMENTS;
@@ -48,7 +48,7 @@ void Clock::calculateRdtscPerSecondDuringBoot()
     size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
 
     size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
-    size_t rdtsc_increment_per_second_current = rdtsc_difference * 182065 / 10000; // we can't do floating point calculations
+    size_t rdtsc_increment_per_second_current = rdtsc_difference * 182065ULL / 10000ULL;
 
     rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
   }
@@ -56,24 +56,24 @@ void Clock::calculateRdtscPerSecondDuringBoot()
   rdtsc_previous = rdtsc_current;
 }
 
-size_t Clock::getEndOfSleepRdtsc(size_t seconds)
+size_t TimeLord::getEndOfSleepRdtsc(size_t usec)
 {
-  return getCurrentRdtsc() + rdtsc_increment_per_second_ * seconds;
+  return getCurrentRdtsc() + rdtsc_increment_per_second_ * usec / 1000000ULL;
 }
 
-size_t Clock::getCurrentRdtsc() {
+size_t TimeLord::getCurrentRdtsc() {
   size_t high = 0, low = 0;
   asm volatile("rdtsc" : "=a" (low), "=d" (high));
   return (low) | (high << 32);
 }
 
-void Clock::switchClocks(Clock *clock) {
-  if (current_clock_)
-    current_clock_->endOfMeasurement();
+void TimeLord::switchLords(TimeLord *lord) {
+  if (current_lord_)
+    current_lord_->endOfMeasurement();
 
-  current_clock_ = clock;
+  current_lord_ = lord;
 
-  if (current_clock_)
-    current_clock_->startOfMeasurement();
+  if (current_lord_)
+    current_lord_->startOfMeasurement();
 }
 

@@ -453,9 +453,9 @@ Condition &UserProcess::getRetvalCondition() {
   return retval_ready_;
 }
 
-Clock* UserProcess::getClock()
+TimeLord* UserProcess::getTimeLord()
 {
-  return &clock;
+  return &time_;
 }
 
 
