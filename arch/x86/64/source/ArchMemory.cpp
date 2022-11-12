@@ -21,6 +21,117 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
   memset(new_pml4, 0, PAGE_SIZE / 2); // should be zero, this is just for safety
 }
 
+ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
+
+  ustl::list<uint64> pages_to_allocate = preallocatePages(parent_arch_memory.getMappedPagesCount());
+  uint64 initial_page_count = pages_to_allocate.size();
+
+  while (true)
+  {
+    // TODO: acquire a lock
+
+    uint64 required_page_count = parent_arch_memory.getMappedPagesCount();
+    debug (A_MEMORY, "Required number of pages to get allocated: %lu; Pre-allocated number of pages: %lu\n",
+          required_page_count, initial_page_count);
+
+    if (initial_page_count == required_page_count) {
+      debug(A_MEMORY, "Number of pages to allocate - before allocation %zu\n", required_page_count);
+      break;
+    }
+
+    while (initial_page_count > required_page_count)
+    {
+      PageManager::instance()->freePPN(pages_to_allocate.back());
+      initial_page_count--;
+    }
+
+    // TODO: release the lock since allocation cannot fail
+    while (initial_page_count < required_page_count)
+    {
+      pages_to_allocate.push_back(PageManager::instance()->allocPPN());
+      initial_page_count++;
+    }
+  }
+  // TODO: check if locking is needed
+
+  page_map_level_4_ = pages_to_allocate.back();
+  pages_to_allocate.pop_back();
+  debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+
+  auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
+  auto *child_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(page_map_level_4_);
+  memcpy(child_pml4, parent_pml4, PAGE_SIZE);
+
+  for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES / 2; pml4_counter++)
+  {
+    if (parent_pml4[pml4_counter].present == 1)
+    {
+      child_pml4[pml4_counter].page_ppn = pages_to_allocate.back();
+      pages_to_allocate.pop_back();
+      debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+
+      auto *parent_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(parent_pml4[pml4_counter].page_ppn);
+      auto *child_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(child_pml4[pml4_counter].page_ppn);
+      memcpy(child_pdpt, parent_pdpt, PAGE_SIZE);
+
+      for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++)
+      {
+        if (parent_pdpt[pdpt_counter].pd.present == 1)
+        {
+          child_pdpt[pdpt_counter].pd.page_ppn = pages_to_allocate.back();
+          pages_to_allocate.pop_back();
+          debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+
+          auto *parent_pd = (PageDirEntry *) getIdentAddressOfPPN(parent_pdpt[pdpt_counter].pd.page_ppn);
+          auto *child_pd = (PageDirEntry *) getIdentAddressOfPPN(child_pdpt[pdpt_counter].pd.page_ppn);
+          memcpy(child_pd, parent_pd, PAGE_SIZE);
+
+          for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)
+          {
+            if (parent_pd[pd_counter].pt.present == 1)
+            {
+              child_pd[pd_counter].pt.page_ppn = pages_to_allocate.back();
+              pages_to_allocate.pop_back();
+              debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+
+              auto *parent_pt = (PageTableEntry *) getIdentAddressOfPPN(parent_pd[pd_counter].pt.page_ppn);
+              auto *child_pt = (PageTableEntry *) getIdentAddressOfPPN(child_pd[pd_counter].pt.page_ppn);
+              memcpy(child_pt, parent_pt, PAGE_SIZE);
+
+              for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++)
+              {
+                if (parent_pt[pt_counter].present == 1)
+                {
+                  child_pt[pt_counter].page_ppn = pages_to_allocate.back();
+                  pages_to_allocate.pop_back();
+                  debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+
+                  auto *parent_page = (uint64 *) getIdentAddressOfPPN(parent_pt[pt_counter].page_ppn);
+                  auto *child_page = (uint64  *) getIdentAddressOfPPN(child_pt[pt_counter].page_ppn);
+                  memcpy(child_page, parent_page, PAGE_SIZE);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  debug(A_MEMORY, "All pages should be copied %zu - should be zero", pages_to_allocate.size());
+  assert(pages_to_allocate.empty());
+}
+
+ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {
+
+  ustl::list<uint64> pages(page_count);
+
+  for (size_t page_counter = 0; page_counter < page_count; page_counter++)
+    pages[page_counter] = PageManager::instance()->allocPPN();
+
+  return pages;
+}
+
+
 template<typename T>
 bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
 {
@@ -325,3 +436,54 @@ PageMapLevel4Entry* ArchMemory::getRootOfKernelPagingStructure()
 Mutex &ArchMemory::getArchMemoryLock() {
   return arch_memory_lock_;
 }
+
+size_t ArchMemory::getMappedPagesCount() {
+
+  // TODO: remove the count for mapped pages, since they will not be copied when COW gets implemented
+
+  size_t page_counter = 1; // start with 1 since at least pml4 has to be mapped
+  ScopeLock lock (arch_memory_lock_);
+
+  // PML4 -> PDPT -> PD -> PT -> PAGE
+
+  auto *pml4 = (PageMapLevel4Entry*) getIdentAddressOfPPN(page_map_level_4_);
+  for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES/2; pml4_counter++) // going through pml4 table
+  {
+    if (pml4[pml4_counter].present == 1)
+    {
+      ++page_counter;
+      auto *pdpt = (PageDirPointerTableEntry*) getIdentAddressOfPPN(pml4[pml4_counter].page_ppn);
+      for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++) // going through pdpt table
+      {
+        if (pdpt[pdpt_counter].pd.present == 1)
+        {
+          ++page_counter;
+
+          assert(pdpt[pdpt_counter].pd.size == 0);
+          auto pd = (PageDirEntry*) getIdentAddressOfPPN(pdpt[pdpt_counter].pd.page_ppn);
+          for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)  // going through pd table
+          {
+            if (pd[pd_counter].pt.present == 1)
+            {
+              ++page_counter;
+
+              assert(pd[pd_counter].pt.size == 0);
+              auto pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pd_counter].pt.page_ppn);
+              for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++) // going through pt table
+              {
+                if (pt[pt_counter].present == 1)
+                {
+                  ++page_counter;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return page_counter;
+}
+
+

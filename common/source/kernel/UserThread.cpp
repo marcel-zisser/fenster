@@ -236,12 +236,12 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
-  assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
+  //assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
 
   ArchThreads::copyUserRegisters(user_registers_, parent_thread->user_registers_, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
-  for (size_t virtual_page_index = 0; virtual_page_index < virtual_pages_list_.size(); ++virtual_page_index)
+  /*for (size_t virtual_page_index = 0; virtual_page_index < virtual_pages_list_.size(); ++virtual_page_index)
   {
     size_t stack_physical_page = PageManager::instance()->allocPPN();
     bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_[virtual_page_index], stack_physical_page, 1);
@@ -249,7 +249,7 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
     uint64 parent_ppn = parent_thread->loader_->arch_memory_.resolveMapping(parent_thread->virtual_pages_list_[virtual_page_index]).page_ppn;
     memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
-  }
+  }*/
 
   loader_->arch_memory_.getArchMemoryLock().release();
 }
