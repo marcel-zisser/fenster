@@ -439,8 +439,6 @@ Mutex &ArchMemory::getArchMemoryLock() {
 
 size_t ArchMemory::getMappedPagesCount() {
 
-  // TODO: remove the count for mapped pages, since they will not be copied when COW gets implemented
-
   size_t page_counter = 1; // start with 1 since at least pml4 has to be mapped
   ScopeLock lock (arch_memory_lock_);
 
@@ -467,7 +465,7 @@ size_t ArchMemory::getMappedPagesCount() {
             {
               ++page_counter;
 
-              assert(pd[pd_counter].pt.size == 0);
+              /*assert(pd[pd_counter].pt.size == 0);
               auto pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pd_counter].pt.page_ppn);
               for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++) // going through pt table
               {
@@ -475,7 +473,7 @@ size_t ArchMemory::getMappedPagesCount() {
                 {
                   ++page_counter;
                 }
-              }
+              }*/
             }
           }
         }
