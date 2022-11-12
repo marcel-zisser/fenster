@@ -117,7 +117,7 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       }
     }
   }
-  debug(A_MEMORY, "All pages should be copied %zu", pages_to_allocate.size());
+  debug(A_MEMORY, "All pages should be copied %zu - should be zero", pages_to_allocate.size());
   assert(pages_to_allocate.empty());
 }
 
