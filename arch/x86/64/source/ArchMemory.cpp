@@ -131,16 +131,6 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
 
                   parent_pt[pt_counter].writeable = 0; // switch to non-writable to trigger a page fault
                   child_pt[pt_counter].writeable = 0;  // switch to non-writable to trigger a page fault
-
-                  /*child_pt[pt_counter].page_ppn = pages_to_allocate.back();
-                  pages_to_allocate.pop_back();
-                  debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
-
-                  auto *parent_page = (uint64 *) getIdentAddressOfPPN(parent_pt[pt_counter].page_ppn);
-                  auto *child_page = (uint64  *) getIdentAddressOfPPN(child_pt[pt_counter].page_ppn);
-                  memcpy(child_page, parent_page, PAGE_SIZE);*/
-
-
                 }
               }
             }
