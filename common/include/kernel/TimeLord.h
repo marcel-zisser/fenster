@@ -19,15 +19,11 @@ public:
   static size_t getCurrentRdtsc();
   static size_t getEndOfSleepRdtsc(size_t usec) ;
 
-  static size_t getBootSchedulingDelay();
-
 private:
   size_t rdtsc_accumulator_ = 0;
   size_t rdtsc_on_schedule_ = 0;
 
-  static size_t rdtsc_increment_per_usec_;
-  static uint8 skip_measurements_;
-  static uint8 take_measurements_;
+  static size_t rdtsc_increment_per_second_;
   static TimeLord* current_lord_;
 };
 

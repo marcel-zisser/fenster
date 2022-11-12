@@ -4,7 +4,7 @@
 #include "debug.h"
 #include "Scheduler.h"
 
-size_t TimeLord::rdtsc_increment_per_usec_ = 0;
+size_t TimeLord::rdtsc_increment_per_second_ = 0;
 TimeLord* TimeLord::current_lord_ = nullptr;
 
 void TimeLord::startOfMeasurement()
@@ -21,7 +21,7 @@ void TimeLord::endOfMeasurement()
 size_t TimeLord::getCurrentCpuTimeUsage() const
 {
   size_t cpu_time_on_request = getCurrentRdtsc();
-  return (rdtsc_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_)) / rdtsc_increment_per_usec_ ;
+  return (rdtsc_accumulator_ + (cpu_time_on_request - rdtsc_on_schedule_)) * 1000000 / rdtsc_increment_per_second_ ;
 }
 
 void TimeLord::calculateRdtscPerSecondDuringBoot()
@@ -45,12 +45,12 @@ void TimeLord::calculateRdtscPerSecondDuringBoot()
 
   if (rdtsc_previous)
   {
-    size_t rdtsc_increment_per_usec_previous = rdtsc_increment_per_usec_;
+    size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
 
     size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
-    size_t rdtsc_increment_per_usec_current = rdtsc_difference * 18206500;
+    size_t rdtsc_increment_per_second_current = rdtsc_difference * 182065ULL / 10000ULL;
 
-    rdtsc_increment_per_usec_ = (rdtsc_increment_per_usec_previous + rdtsc_increment_per_usec_current) / 2;
+    rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
   }
 
   rdtsc_previous = rdtsc_current;
@@ -58,7 +58,7 @@ void TimeLord::calculateRdtscPerSecondDuringBoot()
 
 size_t TimeLord::getEndOfSleepRdtsc(size_t usec)
 {
-  return getCurrentRdtsc() + rdtsc_increment_per_usec_ * usec;
+  return getCurrentRdtsc() + rdtsc_increment_per_second_ * usec / 1000000ULL;
 }
 
 size_t TimeLord::getCurrentRdtsc() {
