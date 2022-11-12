@@ -320,8 +320,8 @@ bool UserThread::isSleeping() const {
 
 bool UserThread::schedulable()
 {
-  //bool retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
-  bool retval = Thread::schedulable() && !isSleeping();
+  bool retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_);
+  //bool retval = Thread::schedulable() && !isSleeping();
   if (retval == true){
     //debug(SCHEDULER, "THREAD %lu %p %d schedulable\n", this->getTID(), this->mutex_sleeper_pointer_, *mutex_schedule_);
   }
