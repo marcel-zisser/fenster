@@ -282,12 +282,12 @@ void* UserThread::getUserStackStartPointer() const {
 }
 
 void UserThread::sleep(size_t seconds) {
-  end_of_sleep_rdtsc_ = Scheduler::instance()->getEndOfSleepRdtsc(seconds);
+  end_of_sleep_rdtsc_ = Clock::getEndOfSleepRdtsc(seconds);
   Scheduler::instance()->yield();
 }
 
 bool UserThread::isSleeping() const {
-  return end_of_sleep_rdtsc_ > Scheduler::instance()->getCurrentRdtsc();
+  return end_of_sleep_rdtsc_ > Clock::getCurrentRdtsc();
 }
 
 bool UserThread::schedulable()
