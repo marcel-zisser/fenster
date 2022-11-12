@@ -43,18 +43,18 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
     debug (A_MEMORY, "Required number of pages to get allocated: %lu; Pre-allocated number of pages: %lu\n",
           required_page_count, initial_page_count);
 
-    if (initial_page_count == required_page_count) {
-      debug(A_MEMORY, "Number of pages to allocate - before allocation %zu\n", required_page_count);
-      break;
-    }
-
     while (initial_page_count > required_page_count)
     {
       PageManager::instance()->freePPN(pages_to_allocate.back());
       initial_page_count--;
     }
 
-    // release the locks since allocation cannot fail
+    if (initial_page_count == required_page_count) {
+      debug(A_MEMORY, "Number of pages to allocate - before allocation %zu\n", required_page_count);
+      break;
+    }
+
+    // release the locks
     if (&parent_arch_memory.arch_memory_lock_ < &arch_memory_lock_)
     {
       arch_memory_lock_.release();
@@ -72,8 +72,6 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       initial_page_count++;
     }
   }
-
-  // TODO: check if locking is needed
 
   page_map_level_4_ = pages_to_allocate.back();
   pages_to_allocate.pop_back();
@@ -139,6 +137,19 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       }
     }
   }
+
+  // release the locks
+  if (&parent_arch_memory.arch_memory_lock_ < &arch_memory_lock_)
+  {
+    arch_memory_lock_.release();
+    parent_arch_memory.arch_memory_lock_.release();
+  }
+  else
+  {
+    parent_arch_memory.arch_memory_lock_.release();
+    arch_memory_lock_.release();
+  }
+
   debug(A_MEMORY, "All pages should be copied %zu - should be zero", pages_to_allocate.size());
   assert(pages_to_allocate.empty());
 }
@@ -486,16 +497,6 @@ size_t ArchMemory::getMappedPagesCount() {
             if (pd[pd_counter].pt.present == 1)
             {
               ++page_counter;
-
-              /*assert(pd[pd_counter].pt.size == 0);
-              auto pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pd_counter].pt.page_ppn);
-              for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++) // going through pt table
-              {
-                if (pt[pt_counter].present == 1)
-                {
-                  ++page_counter;
-                }
-              }*/
             }
           }
         }
@@ -505,5 +506,6 @@ size_t ArchMemory::getMappedPagesCount() {
 
   return page_counter;
 }
+
 
 
