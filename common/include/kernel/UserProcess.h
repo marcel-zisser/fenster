@@ -52,6 +52,7 @@ class UserProcess
 
     Mutex &getThreadMapLock();
     Mutex &getDeadThreadMapLock();
+    Mutex &getOpenPipesLock();
 
     size_t getActiveThreadCount();
     void clearThreads();
@@ -104,6 +105,7 @@ private:
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
+    Mutex open_pipes_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

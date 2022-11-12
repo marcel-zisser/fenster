@@ -221,7 +221,9 @@ size_t Syscall::pipe(int file_descriptor_array[2])
   if(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK)
   {
     Pipe* pipe = ProcessRegistry::instance()->createPipe();
+    current_process->getOpenPipesLock().acquire();
     current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
+    current_process->getOpenPipesLock().release();
     pipe->changeOpenFiledescriptors(2);
 
     file_descriptor_array[0] = pipe->getReadPipeFd();
