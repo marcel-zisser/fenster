@@ -93,6 +93,7 @@ Condition &Pipe::getContentAvailable() {
 
 void Pipe::changeOpenFiledescriptors(size_t amount) {
   this->number_open_fds += amount;
+  debug(PROCESS_REG, "New number of open fd's for this pipe: %ld\n", this->number_open_fds.load());
 }
 
 size_t Pipe::getNumberOfOpenFileDescriptors() const {

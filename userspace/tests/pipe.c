@@ -35,11 +35,12 @@ int main()
     exit(EXIT_SUCCESS);
 
   } else {            /* Parent writes argv[1] to pipe */
+    sleep(3);
     char* str1 = "TEST";
-    // char* str2 = "BLABLABLA";
+    char* str2 = "BLABLABLA";
     close(pipefd[0]);          /* Close unused read end */
     write(pipefd[1], str1, strlen(str1));
-    // write(pipefd[1], str2, strlen(str2));
+    write(pipefd[1], str2, strlen(str2));
     close(pipefd[1]);          /* Reader will see EOF */
     waitpid(cpid, NULL, NULL);                /* Wait for child */
     exit(EXIT_SUCCESS);

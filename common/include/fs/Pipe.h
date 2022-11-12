@@ -41,7 +41,7 @@ private:
     size_t read_offset = 0;
     size_t write_pipe_fd_;
     size_t write_offset = 0;
-    size_t eof_ = -1;
+    size_t eof_ = 0;
 
     size_t ppn_;
 

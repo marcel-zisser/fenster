@@ -136,6 +136,7 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
     return -1U;
   }
   debug(PROCESS_REG, "Forked user process %ld: %s\n", child_process->getPid(), child_process->getFilename().c_str());
+
   processStart();
 
   process_map_lock_.acquire();
@@ -294,7 +295,7 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
   {
     if (pipe->getWritePipeFd() == fd)
     {
-      debug(USERPROCESS, "Closing write pipe with file descriptor %ld\n", fd);
+      debug(PIPE, "Closing write pipe with file descriptor %ld\n", fd);
       pipe->setEof(pipe->getWriteOffset());
       pipe->changeOpenFiledescriptors(-1);
       retVal = 0;
@@ -302,13 +303,14 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
 
     if (pipe->getReadPipeFd() == fd)
     {
-      debug(USERPROCESS, "Closing read pipe with file descriptor %ld\n", fd);
+      debug(PIPE, "Closing read pipe with file descriptor %ld\n", fd);
       pipe->changeOpenFiledescriptors(-1);
       retVal = 0;
     }
 
     if (pipe->getNumberOfOpenFileDescriptors() == 0)
     {
+      debug(PIPE, "Deleting pipe with file descriptor %ld\n", fd);
       PageManager::instance()->freePPN(pipe->getPPN());
       pipe_list_.remove(pipe);
       delete pipe;
@@ -322,21 +324,21 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
 
 size_t ProcessRegistry::writeToPipe(size_t fd, __attribute((unused)) char *buffer, size_t size) {
   pipe_list_lock_.acquire();
-  for(auto &pipe : pipe_list_)
-  {
+  Pipe *pipe = getPipeFromList(fd);
+
+  if (pipe) {
     pipe->getPipeLock().acquire();
-    if (pipe->getWritePipeFd() == fd)
-    {
+    pipe_list_lock_.release();
+    if (pipe->getWritePipeFd() == fd) {
       size_t writable_size = (PAGE_SIZE - pipe->getWriteOffset() >= size) ? size : (PAGE_SIZE - pipe->getWriteOffset());
-      memcpy((void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) - pipe->getWriteOffset()), buffer, writable_size);
+      memcpy((void *) (ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getWriteOffset()), buffer,
+             writable_size);
       pipe->setWriteOffset(pipe->getWriteOffset() + writable_size);
 
       pipe->getContentAvailable().signal();
       pipe->getPipeLock().release();
-      pipe_list_lock_.release();
       return writable_size;
     }
-    pipe->getPipeLock().release();
   }
   pipe_list_lock_.release();
 
@@ -345,31 +347,35 @@ size_t ProcessRegistry::writeToPipe(size_t fd, __attribute((unused)) char *buffe
 
 size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
   pipe_list_lock_.acquire();
+  Pipe* pipe = getPipeFromList(fd);
 
-  for(auto &pipe : pipe_list_)
+  if (pipe)
   {
     pipe->getPipeLock().acquire();
+    pipe_list_lock_.release();
     if (pipe->getReadPipeFd() == fd)
     {
-      if (pipe->getEof() != -1U && pipe->getReadOffset() == pipe->getEof())
+      if (pipe->getEof() != 0 && pipe->getReadOffset() == pipe->getEof())
       {
         pipe->getPipeLock().release();
         return 0;
       }
-
+      debug(PROCESS_REG, "Read offset: %ld \t Write offset: %ld\n", pipe->getReadOffset(), pipe->getWriteOffset());
       if(pipe->getReadOffset() == pipe->getWriteOffset())
+      {
         pipe->getContentAvailable().wait();
+      }
 
       size_t readable_size = (count < pipe->getWriteOffset() - pipe->getReadOffset()) ? count : (pipe->getWriteOffset() - pipe->getReadOffset());
-      memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) - pipe->getReadOffset()), readable_size);
+      memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getReadOffset()), readable_size);
       pipe->setReadOffset(pipe->getReadOffset() + readable_size);
       pipe->getPipeLock().release();
-      pipe_list_lock_.release();
       return readable_size;
     }
     pipe->getPipeLock().release();
   }
   pipe_list_lock_.release();
+
   return -1;
 }
 
@@ -380,4 +386,17 @@ Pipe* ProcessRegistry::createPipe() {
   pipe_list_lock_.release();
 
   return pipe;
+}
+
+Pipe *ProcessRegistry::getPipeFromList(size_t fd) {
+  assert(pipe_list_lock_.isHeldBy(currentThread));
+  Pipe* retVal = nullptr;
+
+  for(auto pipe : pipe_list_)
+  {
+    if (fd == pipe->getReadPipeFd() || fd == pipe->getWritePipeFd())
+      retVal = pipe;
+  }
+
+  return retVal;
 }

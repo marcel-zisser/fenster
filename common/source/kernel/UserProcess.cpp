@@ -63,6 +63,31 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     return nullptr;
   }
 
+
+  for (auto &pair : child_process->open_pipes_)
+  {
+    size_t open_fds = 0;
+    Pipe* pipe = nullptr;
+    if(pair.first != -1U)
+    {
+      open_fds++;
+      ProcessRegistry::instance()->getPipeListLock().acquire();
+      pipe = ProcessRegistry::instance()->getPipeFromList(pair.first);
+      ProcessRegistry::instance()->getPipeListLock().release();
+    }
+    if(pair.second != -1U) {
+      open_fds++;
+      if(!pipe) {
+        ProcessRegistry::instance()->getPipeListLock().acquire();
+        pipe = ProcessRegistry::instance()->getPipeFromList(pair.second);
+        ProcessRegistry::instance()->getPipeListLock().release();
+      }
+    }
+
+    if (pipe)
+      pipe->changeOpenFiledescriptors(open_fds);
+  }
+
   auto* child_thread = child_process->copyUserThread((UserThread*)currentThread);
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), child_thread->getTID());
@@ -74,6 +99,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_), is_initialized_(true),
+        open_pipes_(ustl::list<ustl::pair<size_t, size_t>>(parent_process.open_pipes_)),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
@@ -442,13 +468,19 @@ size_t UserProcess::closePipeFileDescriptor(size_t fd) {
 
   for(auto &pair : open_pipes_)
   {
-    if (pair.first == fd || pair.second)
+    if (pair.first == fd || pair.second == fd)
     {
       retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
       if (pair.first == fd)
         pair.first = -1;
       else
         pair.second = -1;
+    }
+
+    if (pair.first == -1U && pair.second == -1U)
+    {
+      open_pipes_.remove(pair);
+      return retVal;
     }
   }
 
