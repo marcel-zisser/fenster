@@ -295,7 +295,6 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
   {
     if (pipe->getWritePipeFd() == fd)
     {
-      debug(PIPE, "Closing write pipe with file descriptor %ld\n", fd);
       pipe->setEof(pipe->getWriteOffset());
       pipe->changeOpenFiledescriptors(-1);
       retVal = 0;
@@ -303,14 +302,12 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
 
     if (pipe->getReadPipeFd() == fd)
     {
-      debug(PIPE, "Closing read pipe with file descriptor %ld\n", fd);
       pipe->changeOpenFiledescriptors(-1);
       retVal = 0;
     }
 
     if (pipe->getNumberOfOpenFileDescriptors() == 0)
     {
-      debug(PIPE, "Deleting pipe with file descriptor %ld\n", fd);
       PageManager::instance()->freePPN(pipe->getPPN());
       pipe_list_.remove(pipe);
       delete pipe;
@@ -360,7 +357,6 @@ size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
         pipe->getPipeLock().release();
         return 0;
       }
-      debug(PROCESS_REG, "Read offset: %ld \t Write offset: %ld\n", pipe->getReadOffset(), pipe->getWriteOffset());
       if(pipe->getReadOffset() == pipe->getWriteOffset())
       {
         pipe->getContentAvailable().wait();

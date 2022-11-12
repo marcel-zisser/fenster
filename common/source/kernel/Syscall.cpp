@@ -100,7 +100,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = getpid();
       break;
     case sc_pipe:
-      return_value = pipe((int*) arg1);
+      // return_value = pipe((int*) arg1);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
