@@ -3,6 +3,7 @@
 #include "types.h"
 #include "ScopeLock.h"
 #include "Lock.h"
+
 class Thread;
 
 class Mutex: public Lock

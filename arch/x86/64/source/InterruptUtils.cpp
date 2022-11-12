@@ -29,7 +29,7 @@
 #include "paging-definitions.h"
 #include "PageFaultHandler.h"
 
-#include "Clock.h"
+#include "TimeLord.h"
 
 #include "8259.h"
 
@@ -169,7 +169,7 @@ extern "C" void irqHandler_0()
   ArchCommon::drawHeartBeat();
   Scheduler::instance()->incTicks();
 
-  Clock::calculateRdtscPerSecondDuringBoot();
+  TimeLord::calculateRdtscPerSecondDuringBoot();
 
   Scheduler::instance()->schedule();
 

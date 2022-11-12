@@ -5,7 +5,7 @@
 #include "UserThread.h"
 #include "syscall-definitions.h"
 #include "ulist.h"
-#include "Clock.h"
+#include "TimeLord.h"
 
 class UserThread;
 
@@ -42,7 +42,7 @@ class UserProcess
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
-    Clock* getClock();
+    TimeLord* getTimeLord();
     UserThread* getUserThread(size_t thread_id);
     uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
@@ -106,7 +106,7 @@ private:
     Condition retval_ready_;
     ustl::list<Condition*> waiting_cond_list_;
 
-    Clock clock;
+    TimeLord time_;
 };
 
 
