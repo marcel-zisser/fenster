@@ -19,7 +19,7 @@ int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
  */
 int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
-  if (mutex->init != 0){
+  if (mutex == 0 || mutex->init != 0){
     return -1;
   }
 
@@ -93,7 +93,7 @@ int pthread_detach(pthread_t thread)
  */
 int pthread_mutex_destroy(pthread_mutex_t *mutex)
 {
-  if (mutex->init != 1){
+  if (mutex == 0 || mutex->init != 1){
     return -1;
   }
   pthread_spin_lock(&mutex->mutex_lock);
@@ -125,7 +125,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 
   //printf("ENTERING LOCK\n");
 
-  if (mutex->init != 1){
+  if (mutex == 0 || mutex->init != 1){
     return -1;
   }
 
@@ -138,9 +138,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     thread_identification_pointer = (size_t*) rbp_iterator;
     rbp_iterator = *thread_identification_pointer;
   }
-  //printf("WAINTING FOR LOCK\n");
   pthread_spin_lock(&mutex->mutex_lock);
-  //printf("GAINED LOCK\n");
   while (mutex->lock_status == 1){
     if (mutex->sleeper_list_start == 0) {
       mutex->sleeper_list_start = thread_identification_pointer;
@@ -167,7 +165,6 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
       pthread_spin_unlock(&mutex->mutex_lock);
       *schedule_thread = 0;
     }
-    //printf("YIELDING\n");
     sched_yield();
     pthread_spin_lock(&mutex->mutex_lock);
     //printf("Lock Status: %u\n", mutex->lock_status);
@@ -175,6 +172,15 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 
   mutex->thread_pointer = thread_identification_pointer;
   mutex->lock_status = 1;
+
+  /*sleeper_iterator = mutex->sleeper_list_start;
+  if (sleeper_iterator != 0){
+    while(*sleeper_iterator != 0){
+      printf("Iterating through sleeper list %p %zx\n", sleeper_iterator, *sleeper_iterator);
+      sleeper_iterator = (size_t*)*sleeper_iterator;
+    }
+  }*/
+
 
   pthread_spin_unlock(&mutex->mutex_lock);
 
@@ -191,7 +197,7 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
   size_t* thread_identification_pointer;
   size_t* thread_to_wake_up;
 
-  if (mutex->init != 1){
+  if (mutex == 0 || mutex->init != 1){
     return -1;
   }
 
@@ -200,29 +206,30 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
           : "=r" (rbp_iterator));
 
   //jumping from bp to bp to get to the start of the stack
+  pthread_spin_lock(&mutex->mutex_lock);
   while(rbp_iterator != 0) {
     thread_identification_pointer = (size_t*) rbp_iterator;
+    if (mutex->thread_pointer == thread_identification_pointer){
+      break;
+    }
     rbp_iterator = *thread_identification_pointer;
   }
-
-  pthread_spin_lock(&mutex->mutex_lock);
 
   if (mutex->lock_status == 0 || mutex->thread_pointer != thread_identification_pointer){
     pthread_spin_unlock(&mutex->mutex_lock);
     return -1;
   }
-
   if (mutex->lock_status == 1 && mutex->thread_pointer == thread_identification_pointer){
     //printf("Releasing Mutex\n");
     mutex->lock_status = 0;
     mutex->thread_pointer = 0;
+    *thread_identification_pointer = 0;
 
     if (mutex->sleeper_list_start != 0){
-      //printf("Sleeper list not empty\n");
       thread_to_wake_up = mutex->sleeper_list_start;
+      mutex->sleeper_list_start = (size_t*)*mutex->sleeper_list_start;
       thread_to_wake_up++;
       *thread_to_wake_up = 1;
-      mutex->sleeper_list_start = (size_t*)mutex->sleeper_list_start;
     }
   }
   pthread_spin_unlock(&mutex->mutex_lock);
