@@ -277,7 +277,7 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
 
 size_t* UserThread::moveStackForLockAttributes(size_t ppn){
   size_t* physical_stack = (size_t*) ArchMemory::getIdentAddressOfPPN(ppn);
-  debug(USERTHREAD, "Address: %p\n", physical_stack);
+  //debug(USERTHREAD, "Address: %p\n", physical_stack);
 
   physical_stack = physical_stack + PAGE_SIZE/8;
 
@@ -289,7 +289,7 @@ size_t* UserThread::moveStackForLockAttributes(size_t ppn){
   mutex_sleeper_pointer_ = physical_stack;
   *physical_stack = 0;
 
-  debug(USERTHREAD, "Address: %p %lu\n", physical_stack, *physical_stack);
+  //debug(USERTHREAD, "Address: %p %lu\n", physical_stack, *physical_stack);
 
   size_t* stack_pointer = (size_t*) getUserStackPageStart();
   stack_pointer--;
@@ -320,7 +320,7 @@ bool UserThread::isSleeping() const {
 
 bool UserThread::schedulable()
 {
-  return Thread::schedulable() && !isSleeping();
+  return Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
 }
 
 bool UserThread::isCanceledOnSyscall()

@@ -430,7 +430,7 @@ check_dead_thread_map:
 exit:
   if (value_ptr && syscall_return_value == 0)
     *value_ptr = (void*)thread_return_value;
-
+  debug(SYSCALL, "RETURN FROM JOIN\n");
   return syscall_return_value;
 }
 

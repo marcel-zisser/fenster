@@ -62,10 +62,12 @@ uint32 Scheduler::schedule()
             break;
           }
         }
-      } else {*/
+      } else {
         currentThread = *it;
         break;
-      //}
+      }*/
+      currentThread = *it;
+      break;
     }
   }
   //debug(SCHEDULER, "SCHEDULED %lu\n", currentThread->getTID());
