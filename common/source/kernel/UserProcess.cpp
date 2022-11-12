@@ -427,6 +427,12 @@ Condition &UserProcess::getRetvalCondition() {
   return retval_ready_;
 }
 
+Clock* UserProcess::getClock()
+{
+  return &clock;
+}
+
+
 ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
   return open_pipes_;
 }

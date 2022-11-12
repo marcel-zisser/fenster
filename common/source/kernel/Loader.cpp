@@ -17,12 +17,21 @@
 #include "UserThread.h"
 #include "UserProcess.h"
 
-Loader::Loader(ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(), program_binary_lock_("Loader::program_binary_lock_"),
-                              userspace_debug_info_(nullptr) {}
+Loader::Loader(ssize_t fd) :
+  fd_(fd),
+  hdr_(nullptr),
+  phdrs_(),
+  program_binary_lock_("Loader::program_binary_lock_"),
+  userspace_debug_info_(nullptr) {}
 
-Loader::Loader(Loader &parent_loader, ssize_t fd) : fd_(fd), hdr_(nullptr), phdrs_(),
-                                        program_binary_lock_(parent_loader.program_binary_lock_.getName()),
-                                        userspace_debug_info_(nullptr) {}
+Loader::Loader(Loader &parent_loader, ssize_t fd) :
+  arch_memory_(parent_loader.arch_memory_),
+  fd_(fd),
+  hdr_(nullptr),
+  phdrs_(),
+  program_binary_lock_(parent_loader.program_binary_lock_.getName()),
+  userspace_debug_info_(nullptr) {}
+
 Loader::~Loader()
 {
   delete userspace_debug_info_;

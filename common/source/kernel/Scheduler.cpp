@@ -39,6 +39,8 @@ Scheduler::Scheduler()
 
 uint32 Scheduler::schedule()
 {
+  static uint8 user_thread_delay_rounds = DELAY_USER_THREAD_ROUNDS;
+
   assert(!ArchInterrupts::testIFSet() && "Tried to schedule with Interrupts enabled");
   if (block_scheduling_ != 0)
   {
@@ -49,11 +51,23 @@ uint32 Scheduler::schedule()
   auto it = threads_.begin();
   for(; it != threads_.end(); ++it)
   {
-    if((*it)->loader_ ? ((UserThread*)*it)->schedulable() : (*it)->schedulable())
-    {
-        currentThread = *it;
+    // during booting, delay user threads for
+    if ((*it)->loader_) {
+
+      if (user_thread_delay_rounds)
+        continue;
+
+      if (((UserThread*)*it)->schedulable())
         break;
+
+    } else if ((*it)->schedulable()) {
+      break;
     }
+  }
+  currentThread = *it;
+
+  if (user_threads_in_scheduler_ && user_thread_delay_rounds) {
+    user_thread_delay_rounds--;
   }
 
   assert(it != threads_.end() && "No schedulable thread found");
@@ -69,6 +83,8 @@ uint32 Scheduler::schedule()
     debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
     ((UserThread*)currentThread)->setupCanceledOnSchedule();
   }
+
+  Clock::switchClocks(currentThread->loader_ ?  ((UserThread*)currentThread)->getUserProcess()->getClock() : nullptr);
 
   if (currentThread->switch_to_userspace_)
   {
@@ -94,7 +110,12 @@ void Scheduler::addNewThread(Thread *thread)
   lockScheduling();
   KernelMemoryManager::instance()->getKMMLock().release();
   threads_.push_back(thread);
+
+  if (thread->switch_to_userspace_)
+    user_threads_in_scheduler_ = true;
+
   unlockScheduling();
+
 }
 
 void Scheduler::sleep()
@@ -122,6 +143,7 @@ void Scheduler::yield()
              currentThread, currentThread->name_.c_str());
     currentThread->printBacktrace();
   }
+
   ArchThreads::yield();
 }
 
@@ -202,49 +224,6 @@ uint32 Scheduler::getTicks()
 void Scheduler::incTicks()
 {
   ++ticks_;
-}
-
-size_t Scheduler::getEndOfSleepRdtsc(size_t seconds)
-{
-  return getCurrentRdtsc() + rdtsc_increment_per_second_ * seconds;
-}
-
-size_t Scheduler::getCurrentRdtsc() {
-  size_t high = 0, low = 0;
-  asm volatile("rdtsc" : "=a" (low), "=d" (high));
-  return (low) | (high << 32);
-}
-
-void Scheduler::calculateRdtscPerSecondDuringBoot()
-{
-  static uint8_t skip_measurements = 5;
-  static uint8_t take_measurements = 10;
-
-  if (take_measurements <= 0) { // check first because it will most often fail
-    return;
-  }
-
-  if (skip_measurements > 0) {
-    --skip_measurements;
-    return;
-  }
-
-  --take_measurements;
-
-  static size_t rdtsc_previous = 0; // note that it will get initialized and set to 0 only the first time the function is called
-  size_t rdtsc_current = getCurrentRdtsc();
-
-  if (rdtsc_previous)
-  {
-    size_t rdtsc_increment_per_second_previous = rdtsc_increment_per_second_;
-
-    size_t rdtsc_difference = rdtsc_current - rdtsc_previous;
-    size_t rdtsc_increment_per_second_current = (rdtsc_difference * 182065) / 10000; // we can't do floating point calculations
-
-    rdtsc_increment_per_second_ = (rdtsc_increment_per_second_previous + rdtsc_increment_per_second_current) / 2;
-  }
-
-  rdtsc_previous = rdtsc_current;
 }
 
 void Scheduler::printStackTraces()

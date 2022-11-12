@@ -6,6 +6,7 @@
 #include "syscall-definitions.h"
 #include "ulist.h"
 #include "Pipe.h"
+#include "Clock.h"
 
 class UserThread;
 
@@ -42,6 +43,7 @@ class UserProcess
     size_t getThreadIDCount();
     ustl::map<size_t, UserThread*> &getThreadMap();
     ustl::map<size_t, size_t> &getDeadThreadMap();
+    Clock* getClock();
     ustl::list<ustl::pair<size_t, size_t>> &getOpenPipes();
 
     UserThread* getUserThread(size_t thread_id);
@@ -110,6 +112,8 @@ private:
     UserProcess* process_to_wait_on_;
     Condition retval_ready_;
     ustl::list<Condition*> waiting_cond_list_;
+
+    Clock clock;
 };
 
 
