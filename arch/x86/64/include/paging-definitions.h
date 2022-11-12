@@ -142,10 +142,11 @@ typedef struct
   uint64 dirty                     :1;
   uint64 size                      :1;
   uint64 global                    :1;
-  uint64 ignored_2                 :3;
+  uint64 cow                       :1;
+  uint64 ignored_2                 :2;
   uint64 page_ppn                  :28;
   uint64 reserved_1                :12; // must be 0
-  uint64 ignored_1                 :11;
+  uint64 reference_count           :11; // for now leave it to 11 bits
   uint64 execution_disabled        :1;
 } __attribute__((__packed__)) PageTableEntry;
 
