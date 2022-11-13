@@ -33,7 +33,6 @@ public:
     int add(FileDescriptor* fd);
     int remove(FileDescriptor* fd);
     FileDescriptor* getFileDescriptor(uint32 fd);
-    static size_t getNextFdNumber();
 
 private:
     ustl::list<FileDescriptor*> fds_;

@@ -107,7 +107,7 @@ private:
 
     Mutex local_fd_map_lock_;
     ustl::map<size_t, int32> local_fd_map_;
-    ustl::atomic<size_t> local_fd_counter_ = 2;
+    ustl::atomic<size_t> local_fd_counter_ = 4;
 
     ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;

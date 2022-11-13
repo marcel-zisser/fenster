@@ -224,7 +224,7 @@ size_t UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   size_t local_fd;
   do {
     local_fd = local_fd_counter_++;
-  } while(local_fd_map_.count(local_fd) && local_fd != 0 && local_fd != 1 && local_fd != (size_t)-1);
+  } while(local_fd_map_.count(local_fd) && local_fd != fd_stdin && local_fd != fd_stdout && local_fd != fd_stderr && local_fd != fd_pipes && local_fd != (size_t)-1);
 
   local_fd_map_[local_fd] = global_fd;
   debug(USERPROCESS, "Inserted local/kernel fd %zu/%d into the local fd map\n", local_fd, global_fd);

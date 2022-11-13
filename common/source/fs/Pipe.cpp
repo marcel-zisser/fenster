@@ -7,9 +7,10 @@
 #include "FileDescriptor.h"
 #include "debug.h"
 
-Pipe::Pipe(): pipe_lock_("Pipe::pipe_lock_"), content_available_(&pipe_lock_, "Pipe::content_available_"){
-  this->read_pipe_fd_ = FileDescriptorList::getNextFdNumber();
-  this->write_pipe_fd_ = FileDescriptorList::getNextFdNumber();
+Pipe::Pipe(size_t local_fd_read, size_t local_fd_write):
+        read_pipe_fd_(local_fd_read), write_pipe_fd_(local_fd_write),
+        pipe_lock_("Pipe::pipe_lock_"), content_available_(&pipe_lock_, "Pipe::content_available_")
+{
   this->ppn_ = PageManager::instance()->allocPPN();
 }
 

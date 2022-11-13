@@ -12,7 +12,7 @@
 
 class Pipe {
   public:
-    Pipe();
+    Pipe(size_t local_fd_read, size_t local_fd_write);
     Pipe(const Pipe& pipe);
     Pipe& operator=(const Pipe& other);
     friend bool operator==(const Pipe& lhs, const Pipe& rhs);

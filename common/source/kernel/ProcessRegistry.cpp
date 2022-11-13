@@ -376,9 +376,9 @@ size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
   return -1;
 }
 
-Pipe* ProcessRegistry::createPipe() {
+Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
   pipe_list_lock_.acquire();
-  Pipe* pipe = new Pipe();
+  Pipe* pipe = new Pipe(local_fd_read, local_fd_write);
   pipe_list_.push_back(pipe);
   pipe_list_lock_.release();
 
