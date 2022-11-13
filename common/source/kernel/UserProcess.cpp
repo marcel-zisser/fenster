@@ -531,13 +531,20 @@ size_t UserProcess::closePipeFileDescriptor(size_t fd) {
   open_pipes_lock_.acquire();
   for(auto &pair : open_pipes_)
   {
-    if (pair.first == fd || pair.second == fd)
-    {
+    if (pair.first == fd || pair.second == fd) {
       retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
       if (pair.first == fd)
+      {
+        int32 global_fd = deleteFromLocalFdMap(fd);
+        assert(global_fd == fd_pipes);
         pair.first = -1;
+      }
       else
+      {
+        int32 global_fd = deleteFromLocalFdMap(fd);
+        assert(global_fd == fd_pipes);
         pair.second = -1;
+      }
     }
 
     if (pair.first == -1U && pair.second == -1U)
@@ -548,6 +555,6 @@ size_t UserProcess::closePipeFileDescriptor(size_t fd) {
   }
   open_pipes_lock_.release();
 
-  deleteFromLocalFdMap(fd);
+
   return retVal;
 }
