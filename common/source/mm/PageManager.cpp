@@ -136,8 +136,10 @@ PageManager::PageManager() : lock_("PageManager::lock_")
 
   for (size_t i = 0; i < boot_bitmap_size; ++i)
   {
-    if (Bitmap::getBit(page_usage_table,i))
+    if (Bitmap::getBit(page_usage_table,i)) {
       page_usage_table_->setBit(i);
+      page_ref_counts_.push_back(1);
+    }
   }
 
   debug(PM, "Ctor: find lowest unreserved page\n");
