@@ -251,7 +251,10 @@ size_t Syscall::pipe(int file_descriptor_array[2])
 
     Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read, local_fd_write);
 
+    current_process->getOpenPipesLock().acquire();
     current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
+    current_process->getOpenPipesLock().release();
+
     pipe->changeOpenFiledescriptors(2);
 
     file_descriptor_array[0] = pipe->getReadPipeFd();
