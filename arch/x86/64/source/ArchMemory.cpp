@@ -509,11 +509,13 @@ size_t ArchMemory::getMappedPagesCount() {
   return page_counter;
 }
 
-void ArchMemory::handleCOW(size_t address) {
+bool ArchMemory::handleCOW(size_t address) {
 
   uint64 page_ppn = PageManager::instance()->allocPPN();
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
-  assert(mapping.pt[mapping.pti].cow == 1);
+
+  if (mapping.pt[mapping.pti].cow == 0)
+    return false;
 
   uint64 ppn;
   PageManager::instance()->getPageManagerSpinLock().acquire();
@@ -533,11 +535,13 @@ void ArchMemory::handleCOW(size_t address) {
   }
 
   assert(PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn] > 0 &&
-         "reference count for a page should never be below one");
+         "reference count for a page should not be below one - for now");
 
   PageManager::instance()->getPageManagerSpinLock().release();
 
   mapping.pt[mapping.pti].page_ppn = ppn;
   mapping.pt[mapping.pti].cow = 0;
   mapping.pt[mapping.pti].writeable = 1;
+
+  return true;
 }
