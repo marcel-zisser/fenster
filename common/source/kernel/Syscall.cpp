@@ -153,8 +153,6 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     return -1U;
   }
 
-  debug(SYSCALL, "local_fd: %zu", local_fd);
-
   if (local_fd == fd_stdout) //stdout
   {
     debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
@@ -164,7 +162,8 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   int32 global_fd = current_process->getGlobalFd(local_fd);
-  debug(SYSCALL, "global_fd: %d\n", global_fd);
+  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
+
   if (global_fd == -1)
   {
     return -1U;
@@ -186,7 +185,6 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     return -1U;
   }
 
-  debug(SYSCALL, "local_fd: %zu", local_fd);
   size_t num_read = 0;
 
   if (local_fd == fd_stdin)
@@ -199,7 +197,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   int32 global_fd = current_process->getGlobalFd(local_fd);
-  debug(SYSCALL, "global_fd: %d\n", global_fd);
+  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
   if (global_fd == -1)
   {
     return -1U;
@@ -221,7 +219,7 @@ size_t Syscall::close(size_t local_fd)
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   int32 global_fd = current_process->deleteFromLocalFdMap(local_fd);
 
-  if (global_fd != -1)
+  if (global_fd != fd_pipes)
     return VfsSyscall::close(global_fd);
   else
     return current_process->closePipeFileDescriptor(local_fd);

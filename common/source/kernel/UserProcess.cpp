@@ -17,7 +17,9 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"), process_to_wait_on_(nullptr),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        open_pipes_lock_("UserProcess::open_pipes_"),
+        process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -32,7 +34,8 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
+        open_pipes_lock_(parent_process.open_pipes_lock_.getName()), process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
 {
   if (!loader_ || !fs_info_)
@@ -63,16 +66,6 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
     return user_process;
 }
 
-UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
-        fs_info_(fs_info), filename_(filename), is_initialized_(true),
-        thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"), open_pipes_lock_("UserProcess::open_pipes_"),
-        process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
-}
 
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
 {
@@ -125,22 +118,6 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
 
   child_process->copyUserThread((UserThread*)currentThread);
   return child_process;
-}
-UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(ProcessRegistry::instance()->generateNextPid()),
-        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
-        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_), is_initialized_(true),
-        open_pipes_(ustl::list<ustl::pair<size_t, size_t>>(parent_process.open_pipes_)),
-        thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        open_pipes_lock_(parent_process.open_pipes_lock_.getName()),
-        process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
-{
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
 }
 
 UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
@@ -243,7 +220,7 @@ int32 UserProcess::deleteFromLocalFdMap(size_t local_fd) {
 
   int32 global_kd = local_fd_map_[local_fd];
   local_fd_map_.erase(local_fd);
-  debug(USERPROCESS, "Deleted local/kernel local_fd %zu/%d from the local local_fd map\n", local_fd, global_kd);
+  debug(USERPROCESS, "Deleted local/global fd %zu/%d from the local fd map\n", local_fd, global_kd);
 
   return global_kd;
 }
@@ -258,7 +235,7 @@ size_t UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   } while(local_fd_map_.count(local_fd) && local_fd != fd_stdin && local_fd != fd_stdout && local_fd != fd_stderr && local_fd != fd_pipes && local_fd != (size_t)-1);
 
   local_fd_map_[local_fd] = global_fd;
-  debug(USERPROCESS, "Inserted local/kernel fd %zu/%d into the local fd map\n", local_fd, global_fd);
+  debug(USERPROCESS, "Inserted local/global fd %zu/%d into the local fd map\n", local_fd, global_fd);
 
   return local_fd;
 }
