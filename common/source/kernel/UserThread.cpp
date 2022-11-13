@@ -301,7 +301,7 @@ bool UserThread::isCanceledOnSyscall()
   {
     return true;
   }
-  else if (user_process_->isFinished())
+  else if (user_process_->isExiting())
   {
     return true;
   }
@@ -314,7 +314,7 @@ bool UserThread::isCanceledOnSchedule()
   {
     return true;
   }
-  else if (user_process_->isFinished())
+  else if (user_process_->isExiting())
   {
     return true;
   }

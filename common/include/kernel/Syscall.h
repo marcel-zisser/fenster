@@ -15,9 +15,9 @@ class Syscall
   static size_t fork();
   static void outline(size_t port, pointer text);
 
-  static size_t write(size_t fd, pointer buffer, size_t size);
-  static size_t read(size_t fd, pointer buffer, size_t count);
-  static size_t close(size_t fd);
+  static size_t write(size_t local_fd, pointer buffer, size_t size);
+  static size_t read(size_t local_fd, pointer buffer, size_t count);
+  static size_t close(size_t local_fd);
   static size_t open(size_t path, size_t flags);
   static void pseudols(const char *pathname, char *buffer, size_t size);
 

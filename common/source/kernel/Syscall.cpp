@@ -134,7 +134,7 @@ size_t Syscall::fork()
   return child_process_id;
 }
 
-size_t Syscall::write(size_t fd, pointer buffer, size_t size)
+size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
 {
   //WARNING: this might fail if Kernel PageFaults are not handled
   if ((buffer >= USER_BREAK) || (buffer + size > USER_BREAK))
@@ -142,9 +142,10 @@ size_t Syscall::write(size_t fd, pointer buffer, size_t size)
     return -1U;
   }
 
+  debug(SYSCALL, "local_fd: %zu", local_fd);
   size_t num_written = 0;
 
-  if (fd == fd_stdout) //stdout
+  if (local_fd == fd_stdout) //stdout
   {
     debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
     kprintf("%.*s", (int)size, (char*) buffer);
@@ -152,21 +153,31 @@ size_t Syscall::write(size_t fd, pointer buffer, size_t size)
   }
   else
   {
-    num_written = VfsSyscall::write(fd, (char*) buffer, size);
+    UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+    int32 global_fd = current_process->getGlobalFd(local_fd);
+    debug(SYSCALL, "global_fd: %d\n", global_fd);
+    if (global_fd == -1)
+    {
+      return -1U;
+    }
+
+    num_written = VfsSyscall::write(global_fd, (char*) buffer, size);
   }
+  debug(SYSCALL, "num_written: %zu\n", num_written);
   return num_written;
 }
 
-size_t Syscall::read(size_t fd, pointer buffer, size_t count)
+size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 {
   if ((buffer >= USER_BREAK) || (buffer + count > USER_BREAK))
   {
     return -1U;
   }
 
+  debug(SYSCALL, "local_fd: %zu", local_fd);
   size_t num_read = 0;
 
-  if (fd == fd_stdin)
+  if (local_fd == fd_stdin)
   {
     //this doesn't! terminate a string with \0, gotta do that yourself
     num_read = currentThread->getTerminal()->readLine((char*) buffer, count);
@@ -174,19 +185,27 @@ size_t Syscall::read(size_t fd, pointer buffer, size_t count)
   }
   else
   {
-    num_read = VfsSyscall::read(fd, (char*) buffer, count);
+    UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+    int32 global_fd = current_process->getGlobalFd(local_fd);
+    debug(SYSCALL, "global_fd: %d\n", global_fd);
+
+    if (global_fd == -1)
+    {
+      return -1U;
+    }
+
+    debug(SYSCALL, "num_read: %zu\n", num_read);
+    num_read = VfsSyscall::read(global_fd, (char*) buffer, count);
   }
+
   return num_read;
 }
 
-size_t Syscall::close(size_t fd)
+size_t Syscall::close(size_t local_fd)
 {
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  current_process->getLocalFdListLock().acquire();
-  current_process->getLocalFdList();
-  current_process->getLocalFdListLock().release();
-
-  return VfsSyscall::close(fd);
+  int32 kernel_fd = current_process->deleteFromLocalFdMap(local_fd);
+  return VfsSyscall::close(kernel_fd);
 }
 
 size_t Syscall::open(size_t path, size_t flags)
@@ -196,14 +215,11 @@ size_t Syscall::open(size_t path, size_t flags)
     return -1U;
   }
 
-  size_t fd = VfsSyscall::open((char*) path, flags);
-
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  current_process->getLocalFdListLock().acquire();
-  current_process->getLocalFdList().push_back(fd);
-  current_process->getLocalFdListLock().release();
 
-  return fd;
+  int32 kernel_fd = VfsSyscall::open((char*) path, flags);
+  size_t local_fd = current_process->insertIntoLocalFdMap(kernel_fd);
+  return local_fd;
 }
 
 void Syscall::outline(size_t port, pointer text)

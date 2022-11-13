@@ -11,6 +11,38 @@
 #include "offsets.h"
 #include "UserThread.h"
 
+UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
+        is_initialized_(true), is_exiting_(false),
+        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
+        local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
+        thread_map_lock_("UserProcess::thread_map_"),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"), process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+}
+
+UserProcess::UserProcess(UserProcess &parent_process) :
+        pid_(ProcessRegistry::instance()->generateNextPid()),
+        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        is_initialized_(true), is_exiting_(false),
+        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
+        filename_(parent_process.filename_),
+        local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
+        thread_map_lock_(parent_process.thread_map_lock_.getName()),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
+{
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+
+  for (auto fd_pair : parent_process.local_fd_map_) {
+    local_fd_map_[fd_pair.first] = VfsSyscall::copy(fd_pair.second);
+  }
+}
+
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
@@ -24,34 +56,19 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
 
   thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
   user_process->createUserThread(0, 0, 0, default_attributes);
-    return user_process;
-}
-
-UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
-        is_initialized_(true), is_finished_(false),
-        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
-        local_fd_list_lock_("UserProcess::local_fd_list_lock_"),
-        thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"), process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
+  return user_process;
 }
 
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
 {
   UserThread* new_thread = new UserThread(this, attr, start_routine, arg, pthread_wrapper);
-
   size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new_thread;
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
-        active_threads);
-
+  debug(USERPROCESS, "[%ld] Thread added: %ld, Active threads: %zu\n", getPid(), new_thread->getTID(), active_threads);
   return new_thread;
 }
 
@@ -65,25 +82,8 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     return nullptr;
   }
 
-  auto* child_thread = child_process->copyUserThread((UserThread*)currentThread);
-
-  debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), child_thread->getTID());
+  child_process->copyUserThread((UserThread*)currentThread);
   return child_process;
-}
-UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(ProcessRegistry::instance()->generateNextPid()),
-        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
-        is_initialized_(true), is_finished_(false),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
-        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_),
-        local_fd_list_lock_(parent_process.local_fd_list_lock_.getName()),
-        thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
-{
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
 }
 
 UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
@@ -95,9 +95,7 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   thread_map_[child_thread->getTID()] = child_thread;
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
-        getPid(), child_thread->getTID(), active_threads, getThreadIDCount());
-
+  debug(USERPROCESS, "[%ld] Thread added: %ld, Active threads: %zu\n", getPid(), child_thread->getTID(), active_threads);
   return child_thread;
 }
 
@@ -142,7 +140,7 @@ void UserProcess::processExit(size_t exit_code) {
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
-  setFinished();
+  setExiting();
 }
 size_t UserProcess::getPid() const {
   return pid_;
@@ -174,9 +172,46 @@ ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
   return dead_thread_map_;
 }
 
-ustl::list<size_t> &UserProcess::getLocalFdList() {
-  assert(local_fd_list_lock_.isHeldBy(currentThread));
-  return local_fd_list_;
+ustl::map<size_t, int32> &UserProcess::getLocalFdMap() {
+  assert(local_fd_map_lock_.isHeldBy(currentThread));
+  return local_fd_map_;
+}
+
+int32 UserProcess::deleteFromLocalFdMap(size_t local_fd) {
+  ScopeLock lock(local_fd_map_lock_);
+
+  if (!local_fd_map_.count(local_fd)) {
+    return -1;
+  }
+
+  int32 global_kd = local_fd_map_[local_fd];
+  local_fd_map_.erase(local_fd);
+  debug(USERPROCESS, "Deleted local/kernel local_fd %zu/%d from the local local_fd map\n", local_fd, global_kd);
+
+  return global_kd;
+}
+size_t UserProcess::insertIntoLocalFdMap(int32 global_fd) {
+  if (global_fd == -1) return -1;
+
+  ScopeLock lock(local_fd_map_lock_);
+
+  size_t local_fd;
+  do {
+    local_fd = local_fd_counter_++;
+  } while(local_fd_map_.count(local_fd) && local_fd != 0 && local_fd != 1 && local_fd != (size_t)-1);
+
+  local_fd_map_[local_fd] = global_fd;
+  debug(USERPROCESS, "Inserted local/kernel fd %zu/%d into the local fd map\n", local_fd, global_fd);
+
+  return local_fd;
+}
+
+int32 UserProcess::getGlobalFd(size_t local_fd)
+{
+  if (!local_fd_map_.count(local_fd)) {
+    return -1;
+  }
+  return local_fd_map_[local_fd];
 }
 
 size_t UserProcess::generateNextTid() {
@@ -224,15 +259,19 @@ Mutex &UserProcess::getDeadThreadMapLock() {
 }
 
 Mutex &UserProcess::getLocalFdListLock() {
-  return local_fd_list_lock_;
+  return local_fd_map_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
-  return ArchThreads::atomic_add(thread_id_counter_, 1);
+  size_t tid;
+  do {
+    tid = thread_id_counter_++;
+  } while(!tid);
+  return tid;
 }
 
 size_t UserProcess::getThreadIDCount() {
-  return ArchThreads::atomic_add(thread_id_counter_, 0);
+  return thread_id_counter_;
 }
 
 
@@ -257,7 +296,6 @@ void UserProcess::deleteFromThreadMap(size_t tid){
     return;
   }
 
-  debug(USERPROCESS, "The thread %zu is not in the thread map\n", tid);
   assert(false && "You are trying to delete a thread that is not in the thread map");
 }
 
@@ -270,7 +308,6 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
     return;
   }
 
-  debug(USERPROCESS, "The thread %zu is not in the dead thread map\n", tid);
   assert(false && "You are trying to delete a thread that is not in the dead thread thread map");
 }
 
@@ -409,14 +446,14 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
-void UserProcess::setFinished()
+void UserProcess::setExiting()
 {
-  ArchThreads::atomic_set(is_finished_, 1);
+  ArchThreads::atomic_set(is_exiting_, 1);
 }
 
-bool UserProcess::isFinished()
+bool UserProcess::isExiting()
 {
-  return ArchThreads::atomic_add(is_finished_, 0);
+  return ArchThreads::atomic_add(is_exiting_, 0);
 }
 
 UserProcess *UserProcess::getProcessToWaitOn() {

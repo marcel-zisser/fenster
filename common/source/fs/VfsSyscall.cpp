@@ -253,6 +253,8 @@ int32 VfsSyscall::rmdir(const char* pathname)
 
 int32 VfsSyscall::close(uint32 fd)
 {
+  if (fd == (uint32)-1) return -1;
+
   debug(VFSSYSCALL, "(close) Close fd num %u\n", fd);
   FileDescriptor* file_descriptor = getFileDescriptor(fd);
 
@@ -369,6 +371,22 @@ int32 VfsSyscall::open(const char* pathname, uint32 flag)
     debug(VFSSYSCALL, "(open) Error: File not found\n");
   }
   return -1;
+}
+
+int32 VfsSyscall::copy(int32 fd)
+{
+  if (fd == -1) return -1;
+
+  FileDescriptor* file_descriptor = getFileDescriptor(fd);
+
+  if (file_descriptor == 0)
+  {
+    debug(VFSSYSCALL, "(copy) Error: the fd does not exist.\n");
+    return -1;
+  }
+
+  FileDescriptor* new_fd = file_descriptor->getFile()->openFd();
+  return new_fd->getFd();
 }
 
 int32 VfsSyscall::read(uint32 fd, char* buffer, uint32 count)

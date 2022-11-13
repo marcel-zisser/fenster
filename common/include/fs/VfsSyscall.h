@@ -64,6 +64,8 @@ class VfsSyscall
      */
     static int32 open(const char* pathname, uint32 flag);
 
+    static int32 copy(int32 fd);
+
     /**
      * The close() closes a file descriptor.
      * @param fd the file descriptor
