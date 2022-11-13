@@ -136,21 +136,23 @@ PageManager::PageManager() : lock_("PageManager::lock_")
 
   for (size_t i = 0; i < boot_bitmap_size; ++i)
   {
-    if (Bitmap::getBit(page_usage_table,i)) {
+    if (Bitmap::getBit(page_usage_table,i))
       page_usage_table_->setBit(i);
-      page_ref_counts_.push_back(1);
-    }
   }
 
   debug(PM, "Ctor: find lowest unreserved page\n");
   for (size_t p = 0; p < number_of_pages_; ++p)
   {
+    page_ref_counts_.push_back(1);
+
     if (!page_usage_table_->getBit(p))
     {
       lowest_unreserved_page_ = p;
       break;
     }
   }
+
+  debug(PM, "Size of refCount list: %zu\n", page_ref_counts_.size());
   debug(PM, "Ctor: Physical pages - free: %zu used: %zu total: %u\n", page_usage_table_->getNumFreeBits(),
         page_usage_table_->getNumBitsSet(), number_of_pages_);
   assert(lowest_unreserved_page_ < number_of_pages_);

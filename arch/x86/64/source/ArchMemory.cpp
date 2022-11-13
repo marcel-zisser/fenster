@@ -23,7 +23,11 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
-  ustl::list<uint64> pages_to_allocate = preallocatePages(parent_arch_memory.getMappedPagesCount());
+  parent_arch_memory.arch_memory_lock_.acquire();
+  auto count = parent_arch_memory.getMappedPagesCount();
+  parent_arch_memory.arch_memory_lock_.release();
+
+  ustl::list<uint64> pages_to_allocate = preallocatePages(count);
   uint64 initial_page_count = pages_to_allocate.size();
 
   while (true)
@@ -119,10 +123,14 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
 
               for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++)
               {
+                debug(A_MEMORY, "pt_counter: %zu\n", pt_counter);
                 if (parent_pt[pt_counter].present == 1)
                 {
                   // increment reference page count
                   PageManager::instance()->getPageManagerSpinLock().acquire();
+                  debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
+                  debug(A_MEMORY, "parent_pt[pt_counter].page_ppn: %zu\n", parent_pt[pt_counter].page_ppn);
+
                   PageManager::instance()->getPageRefCounts()[parent_pt[pt_counter].page_ppn]++;
                   PageManager::instance()->getPageManagerSpinLock().release();
 
@@ -475,7 +483,6 @@ Mutex &ArchMemory::getArchMemoryLock() {
 size_t ArchMemory::getMappedPagesCount() {
 
   size_t page_counter = 1; // start with 1 since at least pml4 has to be mapped
-  ScopeLock lock (arch_memory_lock_);
 
   // PML4 -> PDPT -> PD -> PT -> PAGE
 
@@ -511,13 +518,14 @@ size_t ArchMemory::getMappedPagesCount() {
 
 bool ArchMemory::handleCOW(size_t address) {
 
-  uint64 page_ppn = PageManager::instance()->allocPPN();
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
-  if (mapping.pt[mapping.pti].cow == 0)
+  if (mapping.pt == nullptr|| mapping.pt[mapping.pti].cow == 0)
     return false;
 
+  uint64 page_ppn = PageManager::instance()->allocPPN();
   uint64 ppn;
+
   PageManager::instance()->getPageManagerSpinLock().acquire();
 
   if (PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn] > 1) {
