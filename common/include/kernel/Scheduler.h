@@ -5,6 +5,8 @@
 #include "IdleThread.h"
 #include "CleanupThread.h"
 
+#define DELAY_USER_THREAD_ROUNDS 15
+
 class Thread;
 class Mutex;
 class SpinLock;
@@ -26,9 +28,6 @@ class Scheduler
     bool isCurrentlyCleaningUp();
     void incTicks();
     uint32 getTicks();
-    size_t getCurrentRdtsc();
-    size_t getEndOfSleepRdtsc(size_t seconds);
-    void calculateRdtscPerSecondDuringBoot();
 
 
   /**
@@ -66,11 +65,11 @@ class Scheduler
 
     typedef ustl::list<Thread*> ThreadList;
     ThreadList threads_;
+    bool user_threads_in_scheduler_ = false;
 
     size_t block_scheduling_;
 
     size_t ticks_;
-    size_t rdtsc_increment_per_second_;
 
     IdleThread idle_thread_;
     CleanupThread cleanup_thread_;

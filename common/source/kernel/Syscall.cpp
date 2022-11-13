@@ -10,6 +10,8 @@
 #include "Loader.h"
 #include "ArchThreads.h"
 #include "PageManager.h"
+#include "Pipe.h"
+#include "FileDescriptor.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -64,6 +66,12 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_sleep:
       sleep(arg1);
       break;
+    case sc_usleep:
+      usleep(arg1);
+      break;
+    case sc_clock:
+      return_value = clock();
+      break;
     case sc_pthread_create:
       return_value = pthread_create((size_t*)arg1, (size_t*)arg2, (void*)arg3, (void*)arg4, (void*)arg5);
       break;
@@ -93,6 +101,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_getpid:
       return_value = getpid();
+      break;
+    case sc_pipe:
+      return_value = pipe((int*) arg1);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -151,6 +162,10 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     kprintf("%.*s", (int)size, (char*) buffer);
     num_written = size;
   }
+  else if (!VfsSyscall::getFileDescriptor(fd))
+  {
+    num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
+  }
   else
   {
     UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
@@ -183,6 +198,10 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = currentThread->getTerminal()->readLine((char*) buffer, count);
     debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
   }
+  else if (!VfsSyscall::getFileDescriptor(fd))
+  {
+    num_read = ProcessRegistry::instance()->readFromPipe(fd, (char*) buffer, count);
+  }
   else
   {
     UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
@@ -203,6 +222,13 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 
 size_t Syscall::close(size_t local_fd)
 {
+  // TODO: merge
+//  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+//  if (VfsSyscall::getFileDescriptor(fd))
+//    return VfsSyscall::close(fd);
+//  else
+//    return current_process->closePipeFileDescriptor(fd);
+
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   int32 kernel_fd = current_process->deleteFromLocalFdMap(local_fd);
   return VfsSyscall::close(kernel_fd);
@@ -220,6 +246,23 @@ size_t Syscall::open(size_t path, size_t flags)
   int32 kernel_fd = VfsSyscall::open((char*) path, flags);
   size_t local_fd = current_process->insertIntoLocalFdMap(kernel_fd);
   return local_fd;
+}
+
+size_t Syscall::pipe(int file_descriptor_array[2])
+{
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+  if(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK)
+  {
+    Pipe* pipe = ProcessRegistry::instance()->createPipe();
+    current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
+    pipe->changeOpenFiledescriptors(2);
+
+    file_descriptor_array[0] = pipe->getReadPipeFd();
+    file_descriptor_array[1] = pipe->getWritePipeFd();
+    return 0;
+  }
+
+  return -1;
 }
 
 void Syscall::outline(size_t port, pointer text)
@@ -478,7 +521,15 @@ size_t Syscall::pthread_detach(size_t thread_id) {
 }
 
 void Syscall::sleep(size_t seconds) {
-  ((UserThread*)currentThread)->sleep(seconds);
+  usleep(seconds * 1000000);
+}
+
+void Syscall::usleep(size_t usec) {
+  ((UserThread *) currentThread)->usleep(usec);
+}
+
+size_t Syscall::clock() {
+  return ((UserThread *) currentThread)->getUserProcess()->getTimeLord()->getCurrentCpuTimeUsage();
 }
 
 // TODO: Only one thread should be able to perform exec at a time (Flag like in pthread_create)

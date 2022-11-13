@@ -5,6 +5,8 @@
 #include "UserThread.h"
 #include "syscall-definitions.h"
 #include "ulist.h"
+#include "TimeLord.h"
+#include "Pipe.h"
 
 class UserThread;
 
@@ -37,8 +39,9 @@ class UserProcess
     int32 getFd() const;
     int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
+    TimeLord* getTimeLord();
 
-    uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+  uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
 
     Mutex &getThreadMapLock();
@@ -86,6 +89,9 @@ class UserProcess
     ustl::list<Condition*>& getWaitCondList();
     Condition & getRetvalCondition();
 
+    ustl::list<ustl::pair<size_t, size_t>> &getOpenPipes();
+    size_t closePipeFileDescriptor(size_t fd);
+
 private:
     size_t pid_;
 
@@ -108,6 +114,8 @@ private:
     ustl::atomic<size_t> thread_id_counter_ = 1;
     size_t active_threads_ = 0;
 
+    ustl::list<ustl::pair<size_t, size_t>> open_pipes_;
+
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
 
@@ -118,6 +126,8 @@ private:
     UserProcess* process_to_wait_on_;
     Condition retval_ready_;
     ustl::list<Condition*> waiting_cond_list_;
+
+    TimeLord time_;
 };
 
 

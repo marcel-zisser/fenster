@@ -54,9 +54,9 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-  thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
-  user_process->createUserThread(0, 0, 0, default_attributes);
-  return user_process;
+    thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
+    user_process->createUserThread(0, 0, 0, default_attributes);
+    return user_process;
 }
 
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
@@ -80,6 +80,32 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", child_process->filename_.c_str());
     delete child_process;
     return nullptr;
+  }
+
+  child_process->copyUserThread((UserThread*)currentThread);
+
+  for (auto &pair : child_process->open_pipes_)
+  {
+    size_t open_fds = 0;
+    Pipe* pipe = nullptr;
+    if(pair.first != -1U)
+    {
+      open_fds++;
+      ProcessRegistry::instance()->getPipeListLock().acquire();
+      pipe = ProcessRegistry::instance()->getPipeFromList(pair.first);
+      ProcessRegistry::instance()->getPipeListLock().release();
+    }
+    if(pair.second != -1U) {
+      open_fds++;
+      if(!pipe) {
+        ProcessRegistry::instance()->getPipeListLock().acquire();
+        pipe = ProcessRegistry::instance()->getPipeFromList(pair.second);
+        ProcessRegistry::instance()->getPipeListLock().release();
+      }
+    }
+
+    if (pipe)
+      pipe->changeOpenFiledescriptors(open_fds);
   }
 
   child_process->copyUserThread((UserThread*)currentThread);
@@ -476,4 +502,36 @@ Condition &UserProcess::getRetvalCondition() {
   return retval_ready_;
 }
 
+TimeLord* UserProcess::getTimeLord()
+{
+  return &time_;
+}
 
+
+ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
+  return open_pipes_;
+}
+
+size_t UserProcess::closePipeFileDescriptor(size_t fd) {
+  size_t retVal = -1;
+
+  for(auto &pair : open_pipes_)
+  {
+    if (pair.first == fd || pair.second == fd)
+    {
+      retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
+      if (pair.first == fd)
+        pair.first = -1;
+      else
+        pair.second = -1;
+    }
+
+    if (pair.first == -1U && pair.second == -1U)
+    {
+      open_pipes_.remove(pair);
+      return retVal;
+    }
+  }
+
+  return retVal;
+}

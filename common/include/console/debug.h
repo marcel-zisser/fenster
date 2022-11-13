@@ -41,6 +41,7 @@ const size_t KPRINTF            = Ansi_Yellow;
 const size_t LOCK               = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t LOADER             = Ansi_White   | OUTPUT_ENABLED;
 const size_t SCHEDULER          = Ansi_Yellow  | OUTPUT_ENABLED;
+const size_t CLOCK          = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t SYSCALL            = Ansi_Blue    | OUTPUT_ENABLED;
 const size_t PTHREAD            = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t MAIN               = Ansi_Red     | OUTPUT_ENABLED;
@@ -48,6 +49,7 @@ const size_t THREAD             = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t USERPROCESS        = Ansi_Cyan    | OUTPUT_ENABLED;
 const size_t USERTHREAD         = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t PROCESS_REG        = Ansi_Yellow  | OUTPUT_ENABLED;
+const size_t PIPE               = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t BACKTRACE          = Ansi_Cyan    | OUTPUT_ENABLED;
 const size_t USERTRACE          = Ansi_Red     | OUTPUT_ENABLED;
 

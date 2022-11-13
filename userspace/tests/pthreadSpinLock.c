@@ -13,7 +13,6 @@ void increaseGlobal()
 {
     pthread_spin_lock(&lock);
     global = global + 1;
-    printf("Increased global to: %d\n", global);
     pthread_spin_unlock(&lock);
 }
 

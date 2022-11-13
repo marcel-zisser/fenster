@@ -1,0 +1,48 @@
+//
+// Created by marcel on 11.11.22.
+//
+
+#include "unistd.h"
+#include "stdio.h"
+#include "assert.h"
+#include "string.h"
+#include "wait.h"
+
+int main()
+{
+  int pipefd[2];
+  pid_t cpid;
+  char buf;
+
+  if (pipe(pipefd) == -1) {
+    printf("Pipe failed!\n");
+    exit(EXIT_FAILURE);
+  }
+
+  cpid = fork();
+  if (cpid == -1) {
+    exit(EXIT_FAILURE);
+  }
+
+  if (cpid == 0) {    /* Child reads from pipe */
+    close(pipefd[1]);          /* Close unused write end */
+
+    while (read(pipefd[0], &buf, 1) > 0)
+      write(STDOUT_FILENO, &buf, 1);
+
+    write(STDOUT_FILENO, "\n", 1);
+    close(pipefd[0]);
+    exit(EXIT_SUCCESS);
+
+  } else {            /* Parent writes argv[1] to pipe */
+    sleep(3);
+    char* str1 = "TEST";
+    char* str2 = "BLABLABLA";
+    close(pipefd[0]);          /* Close unused read end */
+    write(pipefd[1], str1, strlen(str1));
+    write(pipefd[1], str2, strlen(str2));
+    close(pipefd[1]);          /* Reader will see EOF */
+    waitpid(cpid, NULL, NULL);                /* Wait for child */
+    exit(EXIT_SUCCESS);
+  }
+}

@@ -10,8 +10,8 @@
 #define sc_write 4
 #define sc_open 5
 #define sc_close 6
-#define sc_sleep 10
 #define sc_lseek 19
+#define sc_pipe 22
 #define sc_pseudols 43
 #define sc_outline 105
 #define sc_sched_yield 158
@@ -28,6 +28,10 @@
 #define sc_pthread_setcancelstate 1005
 #define sc_pthread_setcanceltype 1006
 #define sc_pthread_detach 1007
+
+#define sc_sleep 2001
+#define sc_usleep 2002
+#define sc_clock 2003
 
 struct sched_param {
     int sched_priority;
