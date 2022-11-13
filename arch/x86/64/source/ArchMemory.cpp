@@ -121,8 +121,10 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
               {
                 if (parent_pt[pt_counter].present == 1)
                 {
-                  parent_pt[pt_counter].reference_count++;
-                  child_pt[pt_counter].reference_count++;
+                  // increment reference page count
+                  PageManager::instance()->getPageManagerSpinLock().acquire();
+                  PageManager::instance()->getPageRefCounts()[parent_pt[pt_counter].page_ppn]++;
+                  PageManager::instance()->getPageManagerSpinLock().release();
 
                   parent_pt[pt_counter].cow = 1;
                   child_pt[pt_counter].cow = 1;
@@ -507,5 +509,35 @@ size_t ArchMemory::getMappedPagesCount() {
   return page_counter;
 }
 
+void ArchMemory::handleCOW(size_t address) {
 
+  uint64 page_ppn = PageManager::instance()->allocPPN();
+  ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
+  assert(mapping.pt[mapping.pti].cow == 1);
 
+  uint64 ppn;
+  PageManager::instance()->getPageManagerSpinLock().acquire();
+
+  if (PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn] > 1) {
+
+    auto new_entry = getIdentAddressOfPPN(page_ppn);
+    auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
+    memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);
+
+    PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn]--;
+    ppn = page_ppn;
+
+  } else if (PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn] == 1) {
+    PageManager::instance()->freePPN(page_ppn);
+    ppn = mapping.page_ppn;
+  }
+
+  assert(PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn] > 0 &&
+         "reference count for a page should never be below one");
+
+  PageManager::instance()->getPageManagerSpinLock().release();
+
+  mapping.pt[mapping.pti].page_ppn = ppn;
+  mapping.pt[mapping.pti].cow = 0;
+  mapping.pt[mapping.pti].writeable = 1;
+}
