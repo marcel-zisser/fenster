@@ -4,6 +4,7 @@
 #include "paging-definitions.h"
 #include "SpinLock.h"
 #include "Bitmap.h"
+#include "ulist.h"
 
 #define DYNAMIC_KMM (0) // Please note that this means that the KMM depends on the page manager
 // and you will have a harder time implementing swapping. Pros only!
@@ -52,6 +53,9 @@ class PageManager
       page_usage_table_->bmprint();
     }
 
+    inline ustl::list<size_t> &getPageRefCounts() { return page_ref_counts_; }
+    inline SpinLock &getPageManagerSpinLock() { return lock_; }
+
   private:
     /**
      * used internally to mark pages as reserved
@@ -66,6 +70,7 @@ class PageManager
     Bitmap* page_usage_table_;
     uint32 number_of_pages_;
     uint32 lowest_unreserved_page_;
+    ustl::list<size_t> page_ref_counts_;
 
     SpinLock lock_;
 
