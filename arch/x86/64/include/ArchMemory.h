@@ -127,7 +127,7 @@ public:
   size_t getMappedPagesCount();
   static ustl::list<uint64> preallocatePages(size_t page_count);
 
-  void handleCOW(size_t address);
+  bool handleCOW(size_t address);
 
 private:
     Mutex arch_memory_lock_;
