@@ -18,7 +18,8 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),
         cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
-        retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_")
+        retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
+        mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -39,10 +40,13 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
 
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         Thread(parent_thread, child_process),
-        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_), cancel_queued_(false),
+        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
+        reserved_virtual_pages_range_(parent_thread.reserved_virtual_pages_range_),
+        guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0),
-        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_")
+        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_"),
+        mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
@@ -126,7 +130,8 @@ void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
-
+  mutex_schedule_ = nullptr;
+  mutex_sleeper_pointer_ = nullptr;
   for(auto vpn : virtual_pages_list_)
   {
     debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
@@ -225,8 +230,10 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
         getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
 
+  size_t* stack_pointer = moveStackForLockAttributes(stack_physical_page_);
+
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
-                                   getUserStackStartPointer(), getKernelStackStartPointer());
+                                   (void*)stack_pointer, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
 
   loader_->arch_memory_.getArchMemoryLock().release();
@@ -270,14 +277,37 @@ void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg,
   }
 }
 
+size_t* UserThread::moveStackForLockAttributes(size_t ppn){
+  size_t* physical_stack = (size_t*) ArchMemory::getIdentAddressOfPPN(ppn);
+  //debug(USERTHREAD, "Address: %p\n", physical_stack);
+
+  physical_stack = physical_stack + PAGE_SIZE/8;
+
+  physical_stack--;
+  mutex_schedule_ = physical_stack;
+  *physical_stack = 1;
+
+  physical_stack--;
+  mutex_sleeper_pointer_ = physical_stack;
+  *physical_stack = 0;
+
+  //debug(USERTHREAD, "Address: %p %lu\n", physical_stack, *physical_stack);
+
+  size_t* stack_pointer = (size_t*) getUserStackPageStart();
+  stack_pointer--;
+  stack_pointer--;
+
+  return stack_pointer;
+}
+
 void UserThread::applyCreationAttributes(thread_creation_attr attr)
 {
     if (attr.detach_state == 0 || attr.detach_state == 1)
       this->detached_ = attr.detach_state;
 }
 
-void* UserThread::getUserStackStartPointer() const {
-  assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
+void* UserThread::getUserStackPageStart() const {
+  //assert(loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
   return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
 }
 
@@ -292,7 +322,17 @@ bool UserThread::isSleeping() const {
 
 bool UserThread::schedulable()
 {
-  return Thread::schedulable() && !isSleeping();
+  bool retval;
+  if (this->mutex_schedule_ != nullptr){
+    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
+  } else {
+    retval = Thread::schedulable() && !isSleeping();
+  }
+  //bool retval = Thread::schedulable() && !isSleeping();
+  if (retval == true){
+    //debug(SCHEDULER, "THREAD %lu %p %d schedulable\n", this->getTID(), this->mutex_sleeper_pointer_, *mutex_schedule_);
+  }
+  return retval;
 }
 
 bool UserThread::isCanceledOnSyscall()
@@ -345,4 +385,12 @@ UserThread *UserThread::getThreadToJoin() {
 
 void UserThread::setThreadToJoin(UserThread *joiner) {
   thread_to_join_ = joiner;
+}
+
+size_t *UserThread::getMutexSleeperPointer() {
+  return mutex_sleeper_pointer_;
+}
+
+size_t *UserThread::getMutexSchedule() {
+  return mutex_schedule_;
 }

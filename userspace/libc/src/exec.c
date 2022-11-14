@@ -22,6 +22,10 @@
 #include "sys/syscall.h"
 #include "stdarg.h"
 #include "stdlib.h"
+#include "string.h"
+#include "stdio.h"
+
+#define VALID_ADDRESS_BREAK 0x0000800000000000ULL
 
 /**
  * Creates a child process.
@@ -50,7 +54,44 @@ pid_t fork()
  */
 int execv(const char *path __attribute__((unused)), char *const argv[] __attribute__((unused)))
 {
-  return __syscall( sc_execv, (size_t)path, (size_t)argv, 0x00, 0x00, 0x00);
+  //check if path is no kernel address / not null
+  if (path == NULL || (size_t)path >= VALID_ADDRESS_BREAK || (size_t)argv >= VALID_ADDRESS_BREAK){
+    return -1;
+  }
+
+  //reserve length of path + 1 for \0
+  char temp_path[strlen(path) + 1];
+
+  //copy path to stack (& deference them)
+  for (size_t i = 0; path[i]!='\0'; i++){
+    temp_path[i] = path[i];
+    temp_path[i+1] = '\0';
+  }
+
+  if (argv == NULL){
+    //call with no arguments if NULL is provided
+    return __syscall( sc_execv, (size_t)temp_path, (size_t)0, 0, 0x00, 0x00);
+  }
+
+  size_t char_counter = 0;
+  //reserve PAGE_SIZE for arguments
+  char temp_arg[4096];
+  size_t argc = 0;
+  size_t bytecount = 0;
+  //copy args to stack & get argument count
+  for (size_t i = 0; argv[i]!=NULL; i++){
+    bytecount += strlen(argv[i]) + 1;
+    if (bytecount > 4096){
+      return -1;
+    }
+    memcpy(temp_arg + char_counter, argv[i], strlen(argv[i]) + 1);
+    char_counter += strlen(argv[i]) + 1;
+    argc++;
+  }
+
+  temp_arg[char_counter] = '\0';
+
+  return __syscall( sc_execv, (size_t)temp_path, (size_t)temp_arg, argc, 0x00, 0x00);
 }
 
 /**

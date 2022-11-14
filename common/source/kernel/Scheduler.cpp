@@ -16,6 +16,7 @@
 #include "UserThread.h"
 #include "Syscall.h"
 #include "ProcessRegistry.h"
+#include "Loader.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
