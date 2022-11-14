@@ -6,7 +6,7 @@
 #include "sys/syscall.h"
 #include "wait.h"
 
-#define FORK_ENABLED 1
+#define FORK_ENABLED 0
 #define EXECUTABLE_PREFIX       "/usr/"
 #define EXECUTABLE_PREFIX_LEN   5
 #define BUFFER_SIZE 256
@@ -93,6 +93,7 @@ void handle_command(char* buffer, int buffer_size)
       }
       execv(executable, 0);
       printf("Command not understood\n");
+      //exit(0);
     }
     else
     {
