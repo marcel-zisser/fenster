@@ -363,7 +363,9 @@ void UserProcess::clearThreads(){
       thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
       thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
       thread_info.second->requestCancellation();
-      *(thread_info.second->getMutexSchedule()) = 1;
+      if (thread_info.second->getMutexSchedule() != nullptr){
+        *(thread_info.second->getMutexSchedule()) = 1;
+      }
     }
   }
 

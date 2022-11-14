@@ -130,7 +130,8 @@ void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
-
+  mutex_schedule_ = nullptr;
+  mutex_sleeper_pointer_ = nullptr;
   for(auto vpn : virtual_pages_list_)
   {
     debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
@@ -320,7 +321,12 @@ bool UserThread::isSleeping() const {
 
 bool UserThread::schedulable()
 {
-  bool retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_);
+  bool retval;
+  if (this->mutex_schedule_ != nullptr){
+    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
+  } else {
+    retval = Thread::schedulable() && !isSleeping();
+  }
   //bool retval = Thread::schedulable() && !isSleeping();
   if (retval == true){
     //debug(SCHEDULER, "THREAD %lu %p %d schedulable\n", this->getTID(), this->mutex_sleeper_pointer_, *mutex_schedule_);
