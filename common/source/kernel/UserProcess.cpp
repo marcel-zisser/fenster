@@ -31,7 +31,8 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
         fs_info_(fs_info), filename_(filename), is_initialized_(true),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"), process_to_wait_on_(nullptr),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"), open_pipes_lock_("UserProcess::open_pipes_"),
+        process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -63,6 +64,32 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     return nullptr;
   }
 
+  child_process->open_pipes_lock_.acquire();
+  for (auto &pair : child_process->open_pipes_)
+  {
+    size_t open_fds = 0;
+    Pipe* pipe = nullptr;
+    if(pair.first != -1U)
+    {
+      open_fds++;
+      ProcessRegistry::instance()->getPipeListLock().acquire();
+      pipe = ProcessRegistry::instance()->getPipeFromList(pair.first);
+      ProcessRegistry::instance()->getPipeListLock().release();
+    }
+    if(pair.second != -1U) {
+      open_fds++;
+      if(!pipe) {
+        ProcessRegistry::instance()->getPipeListLock().acquire();
+        pipe = ProcessRegistry::instance()->getPipeFromList(pair.second);
+        ProcessRegistry::instance()->getPipeListLock().release();
+      }
+    }
+
+    if (pipe)
+      pipe->changeOpenFiledescriptors(open_fds);
+  }
+  child_process->open_pipes_lock_.release();
+
   auto* child_thread = child_process->copyUserThread((UserThread*)currentThread);
 
   debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), child_thread->getTID());
@@ -74,8 +101,11 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_), is_initialized_(true),
+        open_pipes_(ustl::list<ustl::pair<size_t, size_t>>(parent_process.open_pipes_)),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
+        open_pipes_lock_(parent_process.open_pipes_lock_.getName()),
+        process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
 {
   if (!loader_ || !fs_info_)
@@ -115,8 +145,8 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-    if (is_initialized_)
-      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+  if (is_initialized_)
+    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
 }
 
 void UserProcess::processExit(size_t exit_code) {
@@ -213,6 +243,10 @@ Mutex &UserProcess::getThreadMapLock() {
 
 Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
+}
+
+Mutex &UserProcess::getOpenPipesLock() {
+  return open_pipes_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
@@ -428,4 +462,42 @@ ustl::list<Condition*>& UserProcess::getWaitCondList() {
 Condition &UserProcess::getRetvalCondition() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
   return retval_ready_;
+}
+
+TimeLord* UserProcess::getTimeLord()
+{
+  return &time_;
+}
+
+
+ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
+  assert(open_pipes_lock_.isHeldBy(currentThread));
+  return open_pipes_;
+}
+
+size_t UserProcess::closePipeFileDescriptor(size_t fd) {
+  size_t retVal = -1;
+
+  open_pipes_lock_.acquire();
+  for(auto &pair : open_pipes_)
+  {
+    if (pair.first == fd || pair.second == fd)
+    {
+      retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
+      if (pair.first == fd)
+        pair.first = -1;
+      else
+        pair.second = -1;
+    }
+
+    if (pair.first == -1U && pair.second == -1U)
+    {
+      open_pipes_.remove(pair);
+      open_pipes_lock_.release();
+      return retVal;
+    }
+  }
+  open_pipes_lock_.release();
+
+  return retVal;
 }

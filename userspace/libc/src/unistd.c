@@ -32,6 +32,12 @@ unsigned int sleep(unsigned int seconds)
 }
 
 
+extern int usleep(useconds_t usec)
+{
+  return __syscall(sc_usleep, usec, 0x00, 0x00, 0x00, 0x00);
+}
+
+
 /**
  * function stub
  * posix compatible signature - do not change the signature!

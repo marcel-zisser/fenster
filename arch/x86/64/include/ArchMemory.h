@@ -4,6 +4,7 @@
 #include "offsets.h"
 #include "paging-definitions.h"
 #include "Mutex.h"
+#include "ulist.h"
 
 class ArchMemoryMapping
 {
@@ -32,6 +33,8 @@ class ArchMemory
 {
 public:
     ArchMemory();
+
+    ArchMemory(ArchMemory &parent_arch_memory);
 
 /** 
  *
@@ -120,6 +123,11 @@ public:
   static const size_t RESERVED_END = 0xFFFFFFFFC0000ULL;
 
   Mutex &getArchMemoryLock();
+
+  size_t getMappedPagesCount();
+  static ustl::list<uint64> preallocatePages(size_t page_count);
+
+  bool handleCOW(size_t address);
 
 private:
     Mutex arch_memory_lock_;

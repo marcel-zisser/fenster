@@ -19,6 +19,7 @@ class Syscall
   static size_t read(size_t fd, pointer buffer, size_t count);
   static size_t close(size_t fd);
   static size_t open(size_t path, size_t flags);
+  static size_t pipe(int file_descriptor_array[2]);
   static void pseudols(const char *pathname, char *buffer, size_t size);
 
   static size_t createprocess(size_t path, size_t sleep);
@@ -36,6 +37,8 @@ class Syscall
   static int execv(const char* path, char* argv, size_t argc);
   static size_t waitpid(size_t pid, pointer status, size_t options);
   static void sleep(size_t seconds);
+  static void usleep(size_t usec);
+  static size_t clock();
   static size_t getpid();
 
 private:

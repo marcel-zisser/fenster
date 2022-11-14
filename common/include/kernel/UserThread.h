@@ -28,7 +28,7 @@ public:
     void* getUserStackPageStart() const;
     void threadExit(size_t retval);
 
-    void sleep(size_t seconds);
+    void usleep(size_t usec);
     bool isSleeping() const;
 
     ustl::list<size_t> &getVirtualPagesList();

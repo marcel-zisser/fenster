@@ -140,6 +140,9 @@ PageManager::PageManager() : lock_("PageManager::lock_")
       page_usage_table_->setBit(i);
   }
 
+  for (size_t p = 0; p < number_of_pages_; p++) // TODO: half the size
+    page_ref_counts_.push_back(1);
+
   debug(PM, "Ctor: find lowest unreserved page\n");
   for (size_t p = 0; p < number_of_pages_; ++p)
   {
@@ -149,6 +152,8 @@ PageManager::PageManager() : lock_("PageManager::lock_")
       break;
     }
   }
+
+  debug(PM, "Size of refCount list: %zu\n", page_ref_counts_.size());
   debug(PM, "Ctor: Physical pages - free: %zu used: %zu total: %u\n", page_usage_table_->getNumFreeBits(),
         page_usage_table_->getNumBitsSet(), number_of_pages_);
   assert(lowest_unreserved_page_ < number_of_pages_);
