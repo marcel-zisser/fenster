@@ -35,7 +35,9 @@ class Pipe {
     void setReadOffset(size_t readOffset);
     void setWriteOffset(size_t writeOffset);
     void setEof(size_t eof);
-    void changeOpenFiledescriptors(size_t amount);
+    void changeNumberOfOpenFiledescriptors(size_t amount);
+    void removeFd(size_t fd);
+
 private:
     size_t read_pipe_fd_;
     size_t read_offset = 0;

@@ -6,11 +6,14 @@
 #include "PageManager.h"
 #include "FileDescriptor.h"
 #include "debug.h"
+#include "ProcessRegistry.h"
 
 Pipe::Pipe(size_t local_fd_read, size_t local_fd_write):
-        read_pipe_fd_(local_fd_read), write_pipe_fd_(local_fd_write),
-        pipe_lock_("Pipe::pipe_lock_"), content_available_(&pipe_lock_, "Pipe::content_available_")
+        read_pipe_fd_(local_fd_read), write_pipe_fd_(local_fd_write), number_open_fds(2),
+        pipe_lock_("Pipe::pipe_lock_"), content_available_(&ProcessRegistry::instance()->getPipeListLock(), "Pipe::content_available_")
 {
+  assert(!FileDescriptor::isReservedFd(local_fd_read) && !FileDescriptor::isReservedFd(local_fd_write));
+
   this->ppn_ = PageManager::instance()->allocPPN();
 }
 
@@ -39,6 +42,7 @@ bool operator==(const Pipe &lhs, const Pipe &rhs) {
 
 Pipe::~Pipe()
 {
+  PageManager::instance()->freePPN(getPPN());
 }
 
 size_t Pipe::getReadPipeFd() const {
@@ -92,12 +96,28 @@ Condition &Pipe::getContentAvailable() {
   return content_available_;
 }
 
-void Pipe::changeOpenFiledescriptors(size_t amount) {
+void Pipe::changeNumberOfOpenFiledescriptors(size_t amount) {
   this->number_open_fds += amount;
   debug(PROCESS_REG, "New number of open fd's for this pipe: %ld\n", this->number_open_fds.load());
 }
 
 size_t Pipe::getNumberOfOpenFileDescriptors() const {
   return this->number_open_fds;
+}
+
+void Pipe::removeFd(size_t fd) {
+  if (write_pipe_fd_ == fd)
+  {
+    write_pipe_fd_ = -1;
+    setEof(getWriteOffset());
+    changeNumberOfOpenFiledescriptors(-1);
+  }
+  else if (read_pipe_fd_ == fd)
+  {
+    read_pipe_fd_ = -1;
+    changeNumberOfOpenFiledescriptors(-1);
+  }
+
+  assert(false && "the fd does not belong to this pipe or it has been closed\n");
 }
 

@@ -34,9 +34,14 @@
 #define sc_usleep 2002
 #define sc_clock 2003
 
+#ifndef _BITS_TYPES_STRUCT_SCHED_PARAM
+#define _BITS_TYPES_STRUCT_SCHED_PARAM 1
+
 struct sched_param {
     int sched_priority;
 };
+
+#endif
 
 typedef struct Attribute
 {

@@ -124,7 +124,7 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     }
 
     if (pipe)
-      pipe->changeOpenFiledescriptors(open_fds);
+      pipe->changeNumberOfOpenFiledescriptors(open_fds);
   }
   child_process->open_pipes_lock_.release();
 
@@ -532,41 +532,33 @@ TimeLord* UserProcess::getTimeLord()
 }
 
 
-ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
-  assert(open_pipes_lock_.isHeldBy(currentThread));
-  return open_pipes_;
-}
+//ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
+//  assert(open_pipes_lock_.isHeldBy(currentThread));
+//  return open_pipes_;
+//}
 
-size_t UserProcess::closePipeFileDescriptor(size_t fd) {
-  size_t retVal = -1;
+size_t UserProcess::closePipeFileDescriptor(size_t local_fd) {
+  return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
 
-  open_pipes_lock_.acquire();
-  for(auto &pair : open_pipes_)
-  {
-    if (pair.first == fd || pair.second == fd) {
-      retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
-      if (pair.first == fd)
-      {
-        int32 global_fd = deleteFromLocalFdMap(fd);
-        assert(global_fd == fd_pipes);
-        pair.first = -1;
-      }
-      else
-      {
-        int32 global_fd = deleteFromLocalFdMap(fd);
-        assert(global_fd == fd_pipes);
-        pair.second = -1;
-      }
-    }
+//  open_pipes_lock_.acquire();
+//  for(auto &pair : open_pipes_)
+//  {
+//    if (pair.first == local_fd || pair.second == local_fd) {
+//      if (pair.first == local_fd)
+//      {
+//        pair.first = -1;
+//      }
+//      else
+//      {
+//        pair.second = -1;
+//      }
+//    }
 
-    if (pair.first == -1U && pair.second == -1U)
-    {
-      open_pipes_.remove(pair);
-      break;
-    }
-  }
-  open_pipes_lock_.release();
-
-
-  return retVal;
+//    if (pair.first == -1U && pair.second == -1U)
+//    {
+//      open_pipes_.remove(pair);
+//      break;
+//    }
+//  }
+//  open_pipes_lock_.release();
 }

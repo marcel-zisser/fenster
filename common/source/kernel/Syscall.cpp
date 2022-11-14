@@ -103,7 +103,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = getpid();
       break;
     case sc_pipe:
-      return_value = pipe((size_t*) arg1);
+      return_value = pipe((int*) arg1);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -154,11 +154,12 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   }
 
   int32 global_fd = ((UserThread*)currentThread)->getUserProcess()->getGlobalFd(local_fd);
-  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
+  debug(SYSCALL, "global: %d, local: %zu\n", global_fd, local_fd);
 
   size_t num_written = 0;
 
   if (global_fd == fd_stdout) {
+    kprintf("%.*s", (int)size, (char*) buffer);
     num_written = size;
   }
   else if (global_fd == fd_pipes) {
@@ -184,7 +185,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
   }
 
   int32 global_fd = ((UserThread*)currentThread)->getUserProcess()->getGlobalFd(local_fd);
-  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
+  debug(SYSCALL, "global: %d, local: %zu\n", global_fd, local_fd);
 
   size_t num_read = 0;
 
@@ -210,10 +211,14 @@ size_t Syscall::close(size_t local_fd)
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   int32 global_fd = current_process->deleteFromLocalFdMap(local_fd);
 
-  if (global_fd != fd_pipes)
-    return VfsSyscall::close(global_fd);
-  else
+  if (global_fd == fd_pipes) {
     return current_process->closePipeFileDescriptor(local_fd);
+  }
+  else if (global_fd != -1) {
+    return VfsSyscall::close(global_fd);
+  }
+
+  return -1;
 }
 
 size_t Syscall::open(size_t path, size_t flags)
@@ -230,7 +235,7 @@ size_t Syscall::open(size_t path, size_t flags)
   return local_fd;
 }
 
-size_t Syscall::pipe(size_t file_descriptor_array[2])
+size_t Syscall::pipe(int file_descriptor_array[2])
 {
   if(!(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK))
   {
@@ -244,11 +249,9 @@ size_t Syscall::pipe(size_t file_descriptor_array[2])
 
   Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read, local_fd_write);
 
-  current_process->getOpenPipesLock().acquire();
-  current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
-  current_process->getOpenPipesLock().release();
-
-  pipe->changeOpenFiledescriptors(2);
+//  current_process->getOpenPipesLock().acquire();
+//  current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
+//  current_process->getOpenPipesLock().release();
 
   file_descriptor_array[0] = pipe->getReadPipeFd();
   file_descriptor_array[1] = pipe->getWritePipeFd();

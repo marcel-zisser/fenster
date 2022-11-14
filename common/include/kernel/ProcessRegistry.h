@@ -59,8 +59,8 @@ class ProcessRegistry : public Thread
 
     ustl::list<Pipe*> &getPipeList();
     Pipe* createPipe(size_t local_fd_read, size_t local_fd_write);
-    Pipe* getPipeFromList(size_t fd);
-    size_t closePipeFileDescriptor(size_t fd);
+    Pipe* getPipeFromList(size_t local_fd);
+    size_t closePipeFileDescriptor(size_t local_fd);
     size_t writeToPipe(size_t fd, char *buffer, size_t size);
     size_t readFromPipe(size_t fd, char *buffer, size_t count);
 
