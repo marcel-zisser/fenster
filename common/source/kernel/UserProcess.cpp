@@ -10,6 +10,7 @@
 #include "ArchThreads.h"
 #include "offsets.h"
 #include "UserThread.h"
+#include "FileDescriptor.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
@@ -21,6 +22,14 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         open_pipes_lock_("UserProcess::open_pipes_"),
         process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
+
+  // map reserved fds
+  local_fd_map_[fd_stdin] = fd_stdin;
+  local_fd_map_[fd_stdout] = fd_stdout;
+  local_fd_map_[fd_stderr] = fd_stderr;
+  // fd_pipes is never a valid fd, it is used internally to mark other fds as pipe fds
+  local_fd_map_[fd_pipes] = -1;
+
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 }
@@ -42,9 +51,12 @@ UserProcess::UserProcess(UserProcess &parent_process) :
     is_initialized_ = false;
 
   for (auto fd_pair : parent_process.local_fd_map_) {
-    if (fd_pair.second == fd_pipes)
+    if (FileDescriptor::isReservedFd(fd_pair.first)) {
+      local_fd_map_[fd_pair.first] = fd_pair.second;
+    }
+    else if (fd_pair.second == fd_pipes)
       local_fd_map_[fd_pair.first] = fd_pipes;
-    else{
+    else {
       local_fd_map_[fd_pair.first] = VfsSyscall::copy(fd_pair.second);
     }
   }
@@ -232,7 +244,7 @@ size_t UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   size_t local_fd;
   do {
     local_fd = local_fd_counter_++;
-  } while(local_fd_map_.count(local_fd) && local_fd != fd_stdin && local_fd != fd_stdout && local_fd != fd_stderr && local_fd != fd_pipes && local_fd != (size_t)-1);
+  } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
 
   local_fd_map_[local_fd] = global_fd;
   debug(USERPROCESS, "Inserted local/global fd %zu/%d into the local fd map\n", local_fd, global_fd);

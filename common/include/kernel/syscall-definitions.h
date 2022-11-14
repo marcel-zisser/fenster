@@ -3,7 +3,7 @@
 #define fd_stdin 0
 #define fd_stdout 1
 #define fd_stderr 2
-#define fd_pipes 3
+#define fd_pipes 3 // reserved fd for internal handling of pipes
 
 #define sc_exit 1
 #define sc_fork 2

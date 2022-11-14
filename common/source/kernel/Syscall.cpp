@@ -103,7 +103,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = getpid();
       break;
     case sc_pipe:
-      return_value = pipe((int*) arg1);
+      return_value = pipe((size_t*) arg1);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -153,28 +153,26 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     return -1U;
   }
 
-  if (local_fd == fd_stdout) //stdout
-  {
-    debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
-    kprintf("%.*s", (int)size, (char*) buffer);
-    return size;
-  }
-
-  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  int32 global_fd = current_process->getGlobalFd(local_fd);
+  int32 global_fd = ((UserThread*)currentThread)->getUserProcess()->getGlobalFd(local_fd);
   debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
 
-  if (global_fd == -1)
-  {
-    return -1U;
+  size_t num_written = 0;
+
+  if (global_fd == fd_stdout) {
+    num_written = size;
+  }
+  else if (global_fd == fd_pipes) {
+    num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
+  }
+  else if (global_fd != -1) {
+    num_written = VfsSyscall::write(global_fd, (char*) buffer, size);
+  }
+  else {
+    num_written = -1;
   }
 
-  if (global_fd == fd_pipes)
-  {
-    return ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
-  }
-
-  return VfsSyscall::write(global_fd, (char*) buffer, size);
+  debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
+  return num_written;
 
 }
 
@@ -185,32 +183,25 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     return -1U;
   }
 
+  int32 global_fd = ((UserThread*)currentThread)->getUserProcess()->getGlobalFd(local_fd);
+  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
+
   size_t num_read = 0;
 
-  if (local_fd == fd_stdin)
-  {
-    //this doesn't! terminate a string with \0, gotta do that yourself
-    num_read = currentThread->getTerminal()->readLine((char*) buffer, count);
-    debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
-    return num_read;
+  if (global_fd == fd_stdin) {
+    num_read = currentThread->getTerminal()->readLine((char*) buffer, count); //this doesn't! terminate a string with \0, gotta do that yourself
   }
-
-  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  int32 global_fd = current_process->getGlobalFd(local_fd);
-  debug(SYSCALL, "global: %d, local: %zu", global_fd, local_fd);
-  if (global_fd == -1)
-  {
-    return -1U;
-  }
-
-  if (global_fd == fd_pipes)
-  {
+  else if (global_fd == fd_pipes) {
     num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
-    return num_read;
+  }
+  else if (global_fd != -1) {
+    num_read = VfsSyscall::read(global_fd, (char*) buffer, count);
+  }
+  else {
+    num_read = -1;
   }
 
-//  debug(SYSCALL, "num_read: %zu\n", num_read);
-  num_read = VfsSyscall::read(global_fd, (char*) buffer, count);
+  debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
   return num_read;
 }
 
@@ -239,28 +230,29 @@ size_t Syscall::open(size_t path, size_t flags)
   return local_fd;
 }
 
-size_t Syscall::pipe(int file_descriptor_array[2])
+size_t Syscall::pipe(size_t file_descriptor_array[2])
 {
-  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  if(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK)
+  if(!(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK))
   {
-    size_t local_fd_read = current_process->insertIntoLocalFdMap(fd_pipes);
-    size_t local_fd_write = current_process->insertIntoLocalFdMap(fd_pipes);
-
-    Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read, local_fd_write);
-
-    current_process->getOpenPipesLock().acquire();
-    current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
-    current_process->getOpenPipesLock().release();
-
-    pipe->changeOpenFiledescriptors(2);
-
-    file_descriptor_array[0] = pipe->getReadPipeFd();
-    file_descriptor_array[1] = pipe->getWritePipeFd();
-    return 0;
+    return -1;
   }
 
-  return -1;
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  size_t local_fd_read = current_process->insertIntoLocalFdMap(fd_pipes);
+  size_t local_fd_write = current_process->insertIntoLocalFdMap(fd_pipes);
+
+  Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read, local_fd_write);
+
+  current_process->getOpenPipesLock().acquire();
+  current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
+  current_process->getOpenPipesLock().release();
+
+  pipe->changeOpenFiledescriptors(2);
+
+  file_descriptor_array[0] = pipe->getReadPipeFd();
+  file_descriptor_array[1] = pipe->getWritePipeFd();
+  return 0;
 }
 
 void Syscall::outline(size_t port, pointer text)

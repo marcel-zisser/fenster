@@ -20,6 +20,7 @@ class FileDescriptor
     virtual ~FileDescriptor();
     uint32 getFd() { return fd_; }
     File* getFile() { return file_; }
+    static bool isReservedFd(uint32 fd);
 
     friend File;
 };

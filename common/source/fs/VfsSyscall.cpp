@@ -26,7 +26,6 @@ FileDescriptor* VfsSyscall::getFileDescriptor(uint32 fd)
   return global_fd_list.getFileDescriptor(fd);
 }
 
-
 int32 VfsSyscall::mkdir(const char* pathname, int32)
 {
   debug(VFSSYSCALL, "(mkdir) Path: %s\n", pathname);
