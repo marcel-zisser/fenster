@@ -325,7 +325,6 @@ ArchMemory::~ArchMemory()
                 {
                   continue;
                 }
-
                 pt[pti].present = 0;
 
                 PageManager::instance()->getPageManagerSpinLock().acquire();
