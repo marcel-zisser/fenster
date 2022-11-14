@@ -84,7 +84,7 @@ uint32 Scheduler::schedule()
     ((UserThread*)currentThread)->setupCanceledOnSchedule();
   }
 
-  Clock::switchClocks(currentThread->loader_ ?  ((UserThread*)currentThread)->getUserProcess()->getClock() : nullptr);
+  TimeLord::switchLords(currentThread->loader_ ? ((UserThread *) currentThread)->getUserProcess()->getTimeLord() : nullptr);
 
   if (currentThread->switch_to_userspace_)
   {

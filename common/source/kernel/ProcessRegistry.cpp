@@ -7,16 +7,19 @@
 #include "VfsSyscall.h"
 #include "VirtualFileSystem.h"
 #include "UserThread.h"
+#include "ArchMemory.h"
+#include "PageManager.h"
 
 
 ProcessRegistry* ProcessRegistry::instance_ = 0;
 
 ProcessRegistry::ProcessRegistry(FileSystemInfo *root_fs_info, char const *progs[]) :
         Thread(root_fs_info, "ProcessRegistry", Thread::KERNEL_THREAD), progs_(progs), progs_running_(0),
-        counter_lock_("ProcessRegistry::counter_lock_"),
-        all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_"),
         process_map_lock_("ProcessRegistry::process_map_"),
-        dead_process_map_lock_("ProcessRegistry::dead_process_map_lock_")
+        dead_process_map_lock_("ProcessRegistry::dead_process_map_lock_"),
+        pipe_list_lock_("ProcessRegistry::pipe:list_lock_"),
+        counter_lock_("ProcessRegistry::counter_lock_"),
+        all_processes_killed_(&counter_lock_, "ProcessRegistry::all_processes_killed_")
 {
   instance_ = this; // instance_ is static! -> Singleton-like behaviour
 }
@@ -133,6 +136,7 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
     return -1U;
   }
   debug(PROCESS_REG, "Forked user process %ld: %s\n", child_process->getPid(), child_process->getFilename().c_str());
+
   processStart();
 
   process_map_lock_.acquire();
@@ -253,6 +257,10 @@ Mutex &ProcessRegistry::getDeadProcessMapLock() {
   return dead_process_map_lock_;
 }
 
+Mutex &ProcessRegistry::getPipeListLock() {
+  return pipe_list_lock_;
+}
+
 ustl::map<size_t, int> &ProcessRegistry::getDeadProcessMap() {
   assert(dead_process_map_lock_.isHeldBy(currentThread));
   return dead_process_map_;
@@ -272,4 +280,120 @@ UserProcess *ProcessRegistry::getProcessFromProcessMap(size_t pid) {
   if (process_map_.count(pid))
     return process_map_[pid];
   return nullptr;
+}
+
+ustl::list<Pipe*> &ProcessRegistry::getPipeList() {
+  assert(pipe_list_lock_.isHeldBy(currentThread));
+  return pipe_list_;
+}
+
+size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
+  size_t retVal = -1;
+
+  ScopeLock lock(pipe_list_lock_);
+  Pipe* pipe = getPipeFromList(fd);
+
+  if (pipe->getWritePipeFd() == fd)
+  {
+    pipe->setEof(pipe->getWriteOffset());
+    pipe->changeOpenFiledescriptors(-1);
+    retVal = 0;
+  }
+  else if (pipe->getReadPipeFd() == fd)
+  {
+    pipe->changeOpenFiledescriptors(-1);
+    retVal = 0;
+  }
+
+  if (pipe->getNumberOfOpenFileDescriptors() == 0)
+  {
+    PageManager::instance()->freePPN(pipe->getPPN());
+    pipe_list_.remove(pipe);
+    delete pipe;
+    return retVal;
+  }
+  return retVal;
+}
+
+size_t ProcessRegistry::writeToPipe(size_t fd, __attribute((unused)) char *buffer, size_t size) {
+  pipe_list_lock_.acquire();
+  Pipe *pipe = getPipeFromList(fd);
+
+  if (pipe) {
+    ScopeLock lock(pipe->getPipeLock());
+    pipe_list_lock_.release();
+
+    if (pipe->getWritePipeFd() == fd)
+    {
+      size_t writable_size = (PAGE_SIZE - pipe->getWriteOffset() >= size) ? size : (PAGE_SIZE - pipe->getWriteOffset());
+      memcpy((void *) (ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getWriteOffset()), buffer,
+             writable_size);
+      pipe->setWriteOffset(pipe->getWriteOffset() + writable_size);
+
+      pipe->getContentAvailable().signal();
+      return writable_size;
+    }
+    else
+    {
+      return -1;
+    }
+  }
+  pipe_list_lock_.release();
+  return -1;
+}
+
+size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
+  pipe_list_lock_.acquire();
+  Pipe* pipe = getPipeFromList(fd);
+
+  if (pipe)
+  {
+    ScopeLock lock(pipe->getPipeLock());
+    pipe_list_lock_.release();
+    if (pipe->getReadPipeFd() == fd)
+    {
+      if (pipe->getEof() != 0 && pipe->getReadOffset() == pipe->getEof())
+      {
+        return 0;
+      }
+      if(pipe->getReadOffset() == pipe->getWriteOffset())
+      {
+        pipe->getContentAvailable().wait();
+      }
+
+      size_t readable_size = (count < pipe->getWriteOffset() - pipe->getReadOffset()) ? count : (pipe->getWriteOffset() - pipe->getReadOffset());
+      memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getReadOffset()), readable_size);
+      pipe->setReadOffset(pipe->getReadOffset() + readable_size);
+      return readable_size;
+    }
+    else
+    {
+      return -1;
+    }
+  }
+
+  pipe_list_lock_.release();
+  return -1;
+}
+
+Pipe* ProcessRegistry::createPipe() {
+  pipe_list_lock_.acquire();
+  Pipe* pipe = new Pipe();
+  pipe_list_.push_back(pipe);
+  pipe_list_lock_.release();
+
+  return pipe;
+}
+
+Pipe *ProcessRegistry::getPipeFromList(size_t fd) {
+  assert(pipe_list_lock_.isHeldBy(currentThread));
+  Pipe* retVal = nullptr;
+
+  for(auto pipe : pipe_list_)
+  {
+    if (fd == pipe->getReadPipeFd() || fd == pipe->getWritePipeFd())
+      retVal = pipe;
+  }
+
+  return retVal;
 }

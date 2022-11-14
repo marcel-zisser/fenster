@@ -281,13 +281,13 @@ void* UserThread::getUserStackStartPointer() const {
   return (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_pages_list_[0] - 1));
 }
 
-void UserThread::sleep(size_t seconds) {
-  end_of_sleep_rdtsc_ = Clock::getEndOfSleepRdtsc(seconds);
+void UserThread::usleep(size_t usec) {
+  end_of_sleep_rdtsc_ = TimeLord::getEndOfSleepRdtsc(usec);
   Scheduler::instance()->yield();
 }
 
 bool UserThread::isSleeping() const {
-  return end_of_sleep_rdtsc_ > Clock::getCurrentRdtsc();
+  return end_of_sleep_rdtsc_ > TimeLord::getCurrentRdtsc();
 }
 
 bool UserThread::schedulable()
