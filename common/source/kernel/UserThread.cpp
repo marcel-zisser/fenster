@@ -324,8 +324,9 @@ bool UserThread::isCanceledOnSchedule()
 void UserThread::setupCanceledOnSchedule()
 {
   switch_to_userspace_ = 0;
-  kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
   kernel_registers_->rdi = (pointer)-1;
+  kernel_registers_->rip = (pointer)&Syscall::pthread_exit;
+  currentThreadRegisters = kernel_registers_;
 }
 
 ustl::list<Condition*>& UserThread::getJoinerCondList() {

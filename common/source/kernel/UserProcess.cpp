@@ -115,8 +115,8 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-    if (is_initialized_)
-      ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+  if (is_initialized_)
+    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
 }
 
 void UserProcess::processExit(size_t exit_code) {
