@@ -59,9 +59,6 @@ class UserProcess
     int32 deleteFromLocalFdMap(size_t local_fd);
     size_t insertIntoLocalFdMap(int32 global_fd);
     int32 getGlobalFd(size_t local_fd);
-
-    Mutex &getOpenPipesLock();
-    ustl::list<ustl::pair<size_t, size_t>> &getOpenPipes();
     size_t closePipeFileDescriptor(size_t local_fd);
 
     void clearThreads();
@@ -116,11 +113,8 @@ private:
     ustl::atomic<size_t> thread_id_counter_ = 1;
     size_t active_threads_ = 0;
 
-//    ustl::list<ustl::pair<size_t, size_t>> open_pipes_;
-
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
-//    Mutex open_pipes_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

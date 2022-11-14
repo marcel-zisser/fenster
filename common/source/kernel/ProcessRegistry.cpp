@@ -285,6 +285,7 @@ ustl::list<Pipe*> &ProcessRegistry::getPipeList() {
 size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
   ScopeLock lock(pipe_list_lock_);
 
+  debug(PROCESS_REG, "closing file descriptor: %zu\n", local_fd);
   Pipe* pipe = getPipeFromList(local_fd);
   if (!pipe) {
     return -1;
@@ -294,28 +295,25 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
 
   if (pipe->getNumberOfOpenFileDescriptors() == 0)
   {
+    pipe->getContentAvailable().broadcast();
     pipe_list_.remove(pipe);
     delete pipe;
   }
+
   return 0;
 }
 
-size_t ProcessRegistry::writeToPipe(size_t fd, __attribute((unused)) char *buffer, size_t size) {
+size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char *buffer, size_t count) {
   ScopeLock lock(pipe_list_lock_);
-  Pipe *pipe = getPipeFromList(fd);
-  debug(PROCESS_REG, "write: write fd: %zu, read fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+  Pipe *pipe = getPipeFromList(local_fd);
+  debug(PROCESS_REG, "write: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
 
-  if (!pipe || pipe->getWritePipeFd() != fd)
+  if (!pipe || pipe->getWritePipeFd() != local_fd)
   {
     return -1;
   }
 
-  size_t writable_size = (PAGE_SIZE - pipe->getWriteOffset() >= size) ? size : (PAGE_SIZE - pipe->getWriteOffset());
-  memcpy((void *) (ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getWriteOffset()), buffer, writable_size);
-  pipe->setWriteOffset(pipe->getWriteOffset() + writable_size);
-  pipe->getContentAvailable().signal();
-
-  return writable_size;
+  return pipe->write(buffer, count);
 }
 
 size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
@@ -327,20 +325,8 @@ size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
     return -1;
   }
 
-  if (pipe->getEof() != 0 && pipe->getReadOffset() == pipe->getEof())
-  {
-    return 0;
-  }
 
-  if(pipe->getReadOffset() == pipe->getWriteOffset())
-  {
-    pipe->getContentAvailable().wait();
-  }
-
-  size_t readable_size = (count < pipe->getWriteOffset() - pipe->getReadOffset()) ? count : (pipe->getWriteOffset() - pipe->getReadOffset());
-  memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getReadOffset()), readable_size);
-  pipe->setReadOffset(pipe->getReadOffset() + readable_size);
-  return readable_size;
+  return pipe->read(buffer, count);
 }
 
 Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
@@ -355,13 +341,12 @@ Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
 
 Pipe *ProcessRegistry::getPipeFromList(size_t local_fd) {
   assert(pipe_list_lock_.isHeldBy(currentThread));
-  Pipe* retVal = nullptr;
 
   for(auto pipe : pipe_list_)
   {
     if (local_fd == pipe->getReadPipeFd() || local_fd == pipe->getWritePipeFd())
-      retVal = pipe;
+      return pipe;
   }
 
-  return retVal;
+  return nullptr;
 }

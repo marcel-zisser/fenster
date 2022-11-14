@@ -61,7 +61,7 @@ class ProcessRegistry : public Thread
     Pipe* createPipe(size_t local_fd_read, size_t local_fd_write);
     Pipe* getPipeFromList(size_t local_fd);
     size_t closePipeFileDescriptor(size_t local_fd);
-    size_t writeToPipe(size_t fd, char *buffer, size_t size);
+    size_t writeToPipe(size_t local_fd, char *buffer, size_t count);
     size_t readFromPipe(size_t fd, char *buffer, size_t count);
 
   private:

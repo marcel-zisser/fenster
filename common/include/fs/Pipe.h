@@ -26,17 +26,18 @@ class Pipe {
     size_t getEof() const;
     size_t getPPN() const;
     size_t getNumberOfOpenFileDescriptors() const;
-    Mutex &getPipeLock();
     Condition &getContentAvailable();
 
     // Setters
-    void setReadPipeFd(size_t readPipe);
-    void setWritePipeFd(size_t writePipe);
     void setReadOffset(size_t readOffset);
     void setWriteOffset(size_t writeOffset);
     void setEof(size_t eof);
-    void changeNumberOfOpenFiledescriptors(size_t amount);
+
     void removeFd(size_t fd);
+    void changeNumberOfOpenFiledescriptors(size_t amount);
+
+    size_t write(char* buffer, size_t count);
+    size_t read(char* buffer, size_t count);
 
 private:
     size_t read_pipe_fd_;
@@ -49,7 +50,6 @@ private:
 
     ustl::atomic<size_t> number_open_fds;
 
-    Mutex pipe_lock_;
     Condition content_available_;
 };
 

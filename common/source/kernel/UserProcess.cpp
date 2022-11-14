@@ -19,7 +19,6 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        open_pipes_lock_("UserProcess::open_pipes_"),
         process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
 
@@ -43,22 +42,39 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        open_pipes_lock_(parent_process.open_pipes_lock_.getName()), process_to_wait_on_(nullptr),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
 {
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 
-  for (auto fd_pair : parent_process.local_fd_map_) {
-    if (FileDescriptor::isReservedFd(fd_pair.first)) {
-      local_fd_map_[fd_pair.first] = fd_pair.second;
+  if (is_initialized_)
+  {
+    parent_process.local_fd_map_lock_.acquire();
+
+    for (auto fd_pair: parent_process.local_fd_map_)
+    {
+      size_t local_fd = fd_pair.first;
+      int32 global_fd = fd_pair.second;
+
+      if (FileDescriptor::isReservedFd(local_fd))
+      {
+        local_fd_map_[local_fd] = global_fd;
+      }
+      else if (global_fd == fd_pipes)
+      {
+        local_fd_map_[local_fd] = fd_pipes;
+
+        ProcessRegistry::instance()->getPipeListLock().acquire();
+        ProcessRegistry::instance()->getPipeFromList(local_fd)->changeNumberOfOpenFiledescriptors(1);
+        ProcessRegistry::instance()->getPipeListLock().release();
+      }
+      else
+      {
+        local_fd_map_[local_fd] = VfsSyscall::copy(global_fd);
+      }
     }
-    else if (fd_pair.second == fd_pipes)
-      local_fd_map_[fd_pair.first] = fd_pipes;
-    else {
-      local_fd_map_[fd_pair.first] = VfsSyscall::copy(fd_pair.second);
-    }
+    parent_process.local_fd_map_lock_.release();
   }
 }
 
@@ -101,32 +117,6 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     delete child_process;
     return nullptr;
   }
-
-  child_process->open_pipes_lock_.acquire();
-  for (auto &pair : child_process->open_pipes_)
-  {
-    size_t open_fds = 0;
-    Pipe* pipe = nullptr;
-    if(pair.first != -1U)
-    {
-      open_fds++;
-      ProcessRegistry::instance()->getPipeListLock().acquire();
-      pipe = ProcessRegistry::instance()->getPipeFromList(pair.first);
-      ProcessRegistry::instance()->getPipeListLock().release();
-    }
-    if(pair.second != -1U) {
-      open_fds++;
-      if(!pipe) {
-        ProcessRegistry::instance()->getPipeListLock().acquire();
-        pipe = ProcessRegistry::instance()->getPipeFromList(pair.second);
-        ProcessRegistry::instance()->getPipeListLock().release();
-      }
-    }
-
-    if (pipe)
-      pipe->changeNumberOfOpenFiledescriptors(open_fds);
-  }
-  child_process->open_pipes_lock_.release();
 
   child_process->copyUserThread((UserThread*)currentThread);
   return child_process;
@@ -306,10 +296,6 @@ Mutex &UserProcess::getDeadThreadMapLock() {
 
 Mutex &UserProcess::getLocalFdListLock() {
   return local_fd_map_lock_;
-}
-
-Mutex &UserProcess::getOpenPipesLock() {
-  return open_pipes_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
@@ -539,26 +525,4 @@ TimeLord* UserProcess::getTimeLord()
 
 size_t UserProcess::closePipeFileDescriptor(size_t local_fd) {
   return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
-
-//  open_pipes_lock_.acquire();
-//  for(auto &pair : open_pipes_)
-//  {
-//    if (pair.first == local_fd || pair.second == local_fd) {
-//      if (pair.first == local_fd)
-//      {
-//        pair.first = -1;
-//      }
-//      else
-//      {
-//        pair.second = -1;
-//      }
-//    }
-
-//    if (pair.first == -1U && pair.second == -1U)
-//    {
-//      open_pipes_.remove(pair);
-//      break;
-//    }
-//  }
-//  open_pipes_lock_.release();
 }

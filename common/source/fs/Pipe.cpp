@@ -7,10 +7,11 @@
 #include "FileDescriptor.h"
 #include "debug.h"
 #include "ProcessRegistry.h"
+#include "ArchMemory.h"
 
 Pipe::Pipe(size_t local_fd_read, size_t local_fd_write):
         read_pipe_fd_(local_fd_read), write_pipe_fd_(local_fd_write), number_open_fds(2),
-        pipe_lock_("Pipe::pipe_lock_"), content_available_(&ProcessRegistry::instance()->getPipeListLock(), "Pipe::content_available_")
+        content_available_(&ProcessRegistry::instance()->getPipeListLock(), "Pipe::content_available_")
 {
   assert(!FileDescriptor::isReservedFd(local_fd_read) && !FileDescriptor::isReservedFd(local_fd_write));
 
@@ -19,7 +20,7 @@ Pipe::Pipe(size_t local_fd_read, size_t local_fd_write):
 
 Pipe::Pipe(const Pipe& pipe):
   read_pipe_fd_(pipe.read_pipe_fd_), read_offset(pipe.read_offset), write_pipe_fd_(pipe.write_pipe_fd_), write_offset(pipe.write_offset),
-  eof_(pipe.eof_), ppn_(pipe.ppn_), pipe_lock_(pipe.pipe_lock_.getName()), content_available_(&pipe_lock_, pipe.content_available_.getName())
+  eof_(pipe.eof_), ppn_(pipe.ppn_), content_available_(&ProcessRegistry::instance()->getPipeListLock(), pipe.content_available_.getName())
 {}
 
 Pipe &Pipe::operator=(const Pipe &other) {
@@ -53,14 +54,6 @@ size_t Pipe::getWritePipeFd() const {
   return write_pipe_fd_;
 }
 
-void Pipe::setReadPipeFd(size_t readPipe) {
-  read_pipe_fd_ = readPipe;
-}
-
-void Pipe::setWritePipeFd(size_t writePipe) {
-  write_pipe_fd_ = writePipe;
-}
-
 size_t Pipe::getReadOffset() const {
   return read_offset;
 }
@@ -88,36 +81,63 @@ size_t Pipe::getEof() const {
 void Pipe::setEof(size_t eof) {
   this->eof_ = eof;
 }
- Mutex &Pipe::getPipeLock() {
-  return pipe_lock_;
-}
 
 Condition &Pipe::getContentAvailable() {
   return content_available_;
 }
 
 void Pipe::changeNumberOfOpenFiledescriptors(size_t amount) {
+  assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
   this->number_open_fds += amount;
   debug(PROCESS_REG, "New number of open fd's for this pipe: %ld\n", this->number_open_fds.load());
 }
 
 size_t Pipe::getNumberOfOpenFileDescriptors() const {
+  assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
   return this->number_open_fds;
 }
 
 void Pipe::removeFd(size_t fd) {
+  assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
+
   if (write_pipe_fd_ == fd)
   {
-    write_pipe_fd_ = -1;
     setEof(getWriteOffset());
     changeNumberOfOpenFiledescriptors(-1);
+    getContentAvailable().broadcast();
   }
   else if (read_pipe_fd_ == fd)
   {
-    read_pipe_fd_ = -1;
     changeNumberOfOpenFiledescriptors(-1);
+    getContentAvailable().broadcast();
+  }
+  else {
+    assert(false && "the fd does not belong to this pipe or it has been closed\n");
+  }
+}
+
+size_t Pipe::write(char* buffer, size_t count) {
+  size_t writable_size = (PAGE_SIZE - getWriteOffset() >= count) ? count : (PAGE_SIZE - getWriteOffset());
+  memcpy((void *) (ArchMemory::getIdentAddressOfPPN(getPPN()) + getWriteOffset()), buffer, writable_size);
+  setWriteOffset(getWriteOffset() + writable_size);
+  getContentAvailable().broadcast();
+  return writable_size;
+}
+
+size_t Pipe::read(char* buffer, size_t count) {
+  if (getEof() != 0 && getReadOffset() == getEof())
+  {
+    return 0;
   }
 
-  assert(false && "the fd does not belong to this pipe or it has been closed\n");
+  while (getReadOffset() == getWriteOffset() && !getEof())
+  {
+    getContentAvailable().wait();
+  }
+
+  size_t readable_size = (count < getWriteOffset() - getReadOffset()) ? count : (getWriteOffset() - getReadOffset());
+  memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(getPPN()) + getReadOffset()), readable_size);
+  setReadOffset(getReadOffset() + readable_size);
+  return readable_size;
 }
 
