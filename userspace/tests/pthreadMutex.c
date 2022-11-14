@@ -18,6 +18,7 @@
 #define LOCK_BEFORE_INIT "LOCK BEFORE INIT TEST"
 #define INVALID_UNLOCK_TEST "INVALID UNLOCK TEST"
 #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
+#define TRY_LOCK_TEST "TRY LOCK TEST"
 
 int global = 0;
 
@@ -36,6 +37,7 @@ void lockAfterDelete();
 void lockBeforeInit();
 void invalidUnlock();
 void initDeletedLock();
+void trylockTest();
 
 int main()
 {
@@ -48,8 +50,9 @@ int main()
   //deleteLockTwice();
   //lockAfterDelete();
   //lockBeforeInit();
-  //invalidUnlock();
+  invalidUnlock();
   //initDeletedLock();
+  //trylockTest();
 }
 
 void simpleIncreaseTest(){
@@ -84,7 +87,7 @@ void increaseGlobal()
 }
 
 void lockAndHoldMutex(){
-  printf( "Wainting for Lock\n");
+  printf( "Waiting for Lock\n");
   pthread_mutex_lock(&first_lock);
 }
 
@@ -165,4 +168,21 @@ void initDeletedLock(){
   ASSERT_TRUE(pthread_mutex_init(&first_lock, NULL) == 0, "INIT FAILED");
   ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "LOCKING FAILED");
   ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
+}
+
+void trylockTest(){
+  DEBUG(TRY_LOCK_TEST, "Starting Test\n");
+  pthread_t t1;
+
+  pthread_mutex_init(&first_lock, NULL);
+
+  pthread_create(&t1, NULL, (void*(*)(void*))&lockAndHoldMutex, NULL);
+
+  for ( int i = 0; i < 1000000000; i++ ){}
+
+  ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == -1, "LOCKING INVALID");
+  ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == -1, "UNLOCKING INVALID");
+
+  //ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == 0, "LOCKING INVALID");
+  //ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
 }

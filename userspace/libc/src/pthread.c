@@ -187,6 +187,40 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
   return 0;
 }
 
+
+int pthread_mutex_trylock(pthread_mutex_t *mutex){
+  size_t rbp_iterator;
+  size_t* thread_identification_pointer;
+
+  if (mutex == 0 || mutex->init != 1){
+    return -1;
+  }
+
+  //moving rbp into i
+  asm ("mov %%rbp, %0\n\t"
+          : "=r" (rbp_iterator));
+
+  //jumping from bp to bp to get to the start of the stack
+  while(rbp_iterator != 0) {
+    thread_identification_pointer = (size_t*) rbp_iterator;
+    rbp_iterator = *thread_identification_pointer;
+  }
+
+  pthread_spin_lock(&mutex->mutex_lock);
+
+  if (mutex->lock_status == 1){
+    pthread_spin_unlock(&mutex->mutex_lock);
+    return -1;
+  }
+
+  mutex->thread_pointer = thread_identification_pointer;
+  mutex->lock_status = 1;
+
+  pthread_spin_unlock(&mutex->mutex_lock);
+
+  return 0;
+}
+
 /**
  * function stub
  * posix compatible signature - do not change the signature!

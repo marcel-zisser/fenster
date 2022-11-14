@@ -97,6 +97,8 @@ extern int pthread_mutex_destroy(pthread_mutex_t *mutex);
 
 extern int pthread_mutex_lock(pthread_mutex_t *mutex);
 
+extern int pthread_mutex_trylock(pthread_mutex_t *mutex);
+
 extern int pthread_mutex_unlock(pthread_mutex_t *mutex);
 
 extern int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr);
