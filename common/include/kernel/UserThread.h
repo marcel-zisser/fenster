@@ -25,7 +25,7 @@ public:
     bool schedulable() override;
 
     UserProcess *getUserProcess() const;
-    void* getUserStackStartPointer() const;
+    void* getUserStackPageStart() const;
     void threadExit(size_t retval);
 
     void usleep(size_t usec);
@@ -63,6 +63,11 @@ public:
     UserThread* getThreadToJoin();
     void setThreadToJoin(UserThread* joiner);
 
+    size_t* moveStackForLockAttributes(size_t ppn);
+
+    size_t *getMutexSleeperPointer();
+    size_t *getMutexSchedule();
+
 private:
     UserProcess* user_process_;
 
@@ -84,5 +89,9 @@ private:
     UserThread* thread_to_join_;
     Condition retval_ready_;
     ustl::list<Condition*> joiner_cond_list_;
+
+    //lock attributes
+    size_t* mutex_sleeper_pointer_;
+    size_t* mutex_schedule_;
 };
 

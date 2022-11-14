@@ -85,6 +85,8 @@ class UserProcess
     void setExiting();
     void processExit(size_t exit_code);
 
+    size_t is_execing = 0;
+
     UserProcess* getProcessToWaitOn();
     void setProcessToWaitOn(UserProcess* process);
     ustl::list<Condition*>& getWaitCondList();

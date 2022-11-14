@@ -14,7 +14,8 @@ extern "C" void arch_contextSwitch();
 const size_t PageFaultHandler::null_reference_check_border_ = PAGE_SIZE;
 
 inline bool PageFaultHandler::checkPageFaultIsValid(size_t address, bool user,
-                                                    bool present, bool switch_to_us)
+                                                    bool present, bool writing,
+                                                    bool switch_to_us)
 {
   assert((user == switch_to_us) && "Thread is in user mode even though is should not be.");
   assert(!(address < USER_BREAK && currentThread->loader_ == 0) && "Thread accesses the user space, but has no loader.");
@@ -32,7 +33,7 @@ inline bool PageFaultHandler::checkPageFaultIsValid(size_t address, bool user,
   {
     debug(PAGEFAULT, "You are accessing a kernel address in user-mode.\n");
   }
-  else if(present)
+  else if(present && !writing)
   {
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
   }
@@ -48,12 +49,6 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
                                           bool present, bool writing,
                                           bool fetch, bool switch_to_us)
 {
-  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule())
-  {
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-    ((UserThread*)currentThread)->setupCanceledOnSchedule();
-  }
-
   if (PAGEFAULT & OUTPUT_ENABLED)
     kprintfd("\n");
   debug(PAGEFAULT, "Address: %18zx - Thread %zu: %s (%p)\n",
@@ -67,10 +62,13 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   ArchThreads::printThreadRegisters(currentThread, false);
 
-  if (checkPageFaultIsValid(address, user, present, switch_to_us))
+  if (checkPageFaultIsValid(address, user, present, writing, switch_to_us))
   {
     currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
-    currentThread->loader_->loadPage(address);
+
+    if (!currentThread->loader_->arch_memory_.handleCOW(address)) {
+      currentThread->loader_->loadPage(address);
+    }
     currentThread->loader_->arch_memory_.getArchMemoryLock().release();
   }
   else
@@ -95,14 +93,27 @@ void PageFaultHandler::enterPageFault(size_t address, bool user,
   //save previous state on stack of currentThread
   uint32 saved_switch_to_userspace = currentThread->switch_to_userspace_;
 
-  currentThread->switch_to_userspace_ = 0;
-  currentThreadRegisters = currentThread->kernel_registers_;
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule()){
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
+  }
+  else {
+    currentThread->switch_to_userspace_ = 0;
+    currentThreadRegisters = currentThread->kernel_registers_;
+  }
+
   ArchInterrupts::enableInterrupts();
 
   handlePageFault(address, user, present, writing, fetch, saved_switch_to_userspace);
 
   ArchInterrupts::disableInterrupts();
   currentThread->switch_to_userspace_ = saved_switch_to_userspace;
-  if (currentThread->switch_to_userspace_)
+
+  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule()){
+    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
+    ((UserThread*)currentThread)->setupCanceledOnSchedule();
+  }
+  else if (currentThread->switch_to_userspace_) {
     currentThreadRegisters = currentThread->user_registers_;
+  }
 }

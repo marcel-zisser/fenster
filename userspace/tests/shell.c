@@ -4,6 +4,7 @@
 #include "stdlib.h"
 #include "nonstd.h"
 #include "sys/syscall.h"
+#include "wait.h"
 
 #define FORK_ENABLED 0
 #define EXECUTABLE_PREFIX       "/usr/"
@@ -82,15 +83,22 @@ void handle_command(char* buffer, int buffer_size)
     pid = fork();
     printf("NewPid: %d\n", pid);
 
-    if (pid == 0)
-    {
+    if (pid == 0) {
       //child process, replace with new image
-      execv(command, 0);
+      if (command[0] != '/') {
+        memcpy(executable, EXECUTABLE_PREFIX, EXECUTABLE_PREFIX_LEN);
+        memcpy(executable + EXECUTABLE_PREFIX_LEN, command, strlen(command) + 1);
+      } else {
+        memcpy(executable, command, strlen(command) + 1);
+      }
+      execv(executable, 0);
       printf("Command not understood\n");
+      //exit(0);
     }
     else
     {
       //wait for child process
+      waitpid(pid, NULL, NULL);
       printf("Join on child process\n");
     }
 

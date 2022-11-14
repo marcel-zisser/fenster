@@ -32,10 +32,6 @@ typedef size_t pthread_t;
 
 typedef thread_creation_attr pthread_attr_t;
 
-//pthread mutex typedefs
-typedef unsigned int pthread_mutex_t;
-typedef unsigned int pthread_mutexattr_t;
-
 //pthread spinlock typedefs
 typedef struct
 {
@@ -43,6 +39,18 @@ typedef struct
     unsigned int pshared;
     unsigned int init;
 } pthread_spinlock_t;
+
+//pthread mutex typedefs
+typedef struct
+{
+    unsigned int lock_status;
+    pthread_spinlock_t mutex_lock;
+    pthread_t* thread_pointer;
+    pthread_t* sleeper_list_start;
+    unsigned int init;
+} pthread_mutex_t;
+
+typedef unsigned int pthread_mutexattr_t;
 
 #define PTHREAD_PROCESS_PRIVATE 1
 #define PTHREAD_PROCESS_SHARED 0
@@ -88,6 +96,8 @@ extern int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t 
 extern int pthread_mutex_destroy(pthread_mutex_t *mutex);
 
 extern int pthread_mutex_lock(pthread_mutex_t *mutex);
+
+extern int pthread_mutex_trylock(pthread_mutex_t *mutex);
 
 extern int pthread_mutex_unlock(pthread_mutex_t *mutex);
 
