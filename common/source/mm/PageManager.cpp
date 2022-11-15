@@ -23,7 +23,9 @@ PageManager* PageManager::instance()
   return instance_;
 }
 
-PageManager::PageManager() : lock_("PageManager::lock_")
+PageManager::PageManager() :
+lock_("PageManager::lock_"),
+page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
 {
   assert(instance_ == 0);
   instance_ = this;

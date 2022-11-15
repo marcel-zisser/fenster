@@ -5,6 +5,7 @@
 #include "SpinLock.h"
 #include "Bitmap.h"
 #include "ulist.h"
+#include "Mutex.h"
 
 #define DYNAMIC_KMM (0) // Please note that this means that the KMM depends on the page manager
 // and you will have a harder time implementing swapping. Pros only!
@@ -54,7 +55,7 @@ class PageManager
     }
 
     inline ustl::list<size_t> &getPageRefCounts() { return page_ref_counts_; }
-    inline SpinLock &getPageManagerSpinLock() { return lock_; }
+    inline Mutex &getPageManagerLock() { return page_ref_counts_lock_; }
 
   private:
     /**
@@ -73,6 +74,7 @@ class PageManager
     ustl::list<size_t> page_ref_counts_;
 
     SpinLock lock_;
+    Mutex page_ref_counts_lock_;
 
     static PageManager* instance_;
 

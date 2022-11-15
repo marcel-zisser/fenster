@@ -84,11 +84,11 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
                   child_pt[pt_counter].writeable = 0;  // switch to non-writable to trigger a page fault
 
                   // increment reference page count
-                  PageManager::instance()->getPageManagerSpinLock().acquire();
+                  PageManager::instance()->getPageManagerLock().acquire();
                   debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
 
                   PageManager::instance()->getPageRefCounts()[parent_pt[pt_counter].page_ppn]++;
-                  PageManager::instance()->getPageManagerSpinLock().release();
+                  PageManager::instance()->getPageManagerLock().release();
                 }
               }
             }
@@ -136,14 +136,14 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   assert(m.page_ppn != 0 && m.page_size == PAGE_SIZE && m.pt[m.pti].present);
   m.pt[m.pti].present = 0;
 
-  PageManager::instance()->getPageManagerSpinLock().acquire();
+  PageManager::instance()->getPageManagerLock().acquire();
   size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
   if (number_of_references > 1) {
     PageManager::instance()->getPageRefCounts()[m.page_ppn]--;
-    PageManager::instance()->getPageManagerSpinLock().release();
+    PageManager::instance()->getPageManagerLock().release();
   }
   else {
-    PageManager::instance()->getPageManagerSpinLock().release();
+    PageManager::instance()->getPageManagerLock().release();
     PageManager::instance()->freePPN(m.page_ppn);
   }
 
@@ -269,14 +269,14 @@ ArchMemory::~ArchMemory()
                 }
                 pt[pti].present = 0;
 
-                PageManager::instance()->getPageManagerSpinLock().acquire();
+                PageManager::instance()->getPageManagerLock().acquire();
                 size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
                 if (number_of_references > 1) {
                   PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn]--;
-                  PageManager::instance()->getPageManagerSpinLock().release();
+                  PageManager::instance()->getPageManagerLock().release();
                 }
                 else {
-                  PageManager::instance()->getPageManagerSpinLock().release();
+                  PageManager::instance()->getPageManagerLock().release();
                   PageManager::instance()->freePPN(pt[pti].page_ppn);
                 }
               }
@@ -491,11 +491,11 @@ bool ArchMemory::handleCOW(size_t address) {
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)
     return false;
 
-  PageManager::instance()->getPageManagerSpinLock().acquire();
+  PageManager::instance()->getPageManagerLock().acquire();
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
   if (number_of_references > 1)
     PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn]--;
-  PageManager::instance()->getPageManagerSpinLock().release();
+  PageManager::instance()->getPageManagerLock().release();
 
   uint64 ppn;
 
