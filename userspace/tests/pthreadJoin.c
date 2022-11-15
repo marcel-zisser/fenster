@@ -19,7 +19,6 @@ void* joinee();
 
 //---------------------------------------------------------------------------------------------------------------------
 #define INVALID_PARAMETERS_TEST "Invald Parameters Test"
-#define KERNEL_ADDRESS 0xffffffff8011400f
 #define INVALID_ID 9999999999
 
 void invalidParameters();
