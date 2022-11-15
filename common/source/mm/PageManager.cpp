@@ -238,6 +238,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
 void PageManager::freePPN(uint32 page_number, uint32 page_size)
 {
   assert((page_size % PAGE_SIZE) == 0);
+  assert(page_ref_counts_[page_number] >= 1);
 
   memset((void*)ArchMemory::getIdentAddressOfPPN(page_number), 0xFF, page_size);
 
@@ -255,6 +256,8 @@ void PageManager::freePPN(uint32 page_number, uint32 page_size)
 size_t PageManager::incrementPageRefCount(size_t index) {
 
   assert(page_ref_counts_lock_.isHeldBy(currentThread));
+  assert(page_ref_counts_[index] > 0);
+
   return ++page_ref_counts_[index];
 
 }
@@ -262,5 +265,7 @@ size_t PageManager::incrementPageRefCount(size_t index) {
 size_t PageManager::decreasePageRefCount(size_t index) {
 
   assert(page_ref_counts_lock_.isHeldBy(currentThread));
+  assert(page_ref_counts_[index] > 1);
+
   return --page_ref_counts_[index];
 }
