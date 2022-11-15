@@ -1,6 +1,7 @@
 #include "fcntl.h"
 #include "stdio.h"
-#define SIZE 5
+#define MESSAGE "Hello World\n"
+#define SIZE (sizeof(MESSAGE))
 
 int main()
 {
