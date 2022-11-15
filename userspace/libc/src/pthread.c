@@ -276,7 +276,16 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
  */
 int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr)
 {
-  return -1;
+  if (cond == 0 || cond->init_ != 0){
+    return -1;
+  }
+
+  pthread_spin_init(&cond->cond_lock_, 0);
+  pthread_spin_lock(&cond->cond_lock_);
+  cond->sleeper_list_start_ = 0;
+  cond->init_ = 1;
+  pthread_spin_unlock(&cond->cond_lock_);
+  return 0;
 }
 
 /**
@@ -285,7 +294,21 @@ int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr)
  */
 int pthread_cond_destroy(pthread_cond_t *cond)
 {
-  return -1;
+  if (cond == 0 || cond->init_ != 1){
+    return -1;
+  }
+  pthread_spin_lock(&cond->cond_lock_);
+  if (cond->sleeper_list_start_ != 0){
+    pthread_spin_unlock(&cond->cond_lock_);
+    return -1;
+  }
+
+  cond->init_ = 0;
+  cond->sleeper_list_start_ = 0;
+  pthread_spin_unlock(&cond->cond_lock_);
+  pthread_spin_destroy(&cond->cond_lock_);
+
+  return 0;
 }
 
 /**
@@ -294,7 +317,25 @@ int pthread_cond_destroy(pthread_cond_t *cond)
  */
 int pthread_cond_signal(pthread_cond_t *cond)
 {
-  return -1;
+  size_t rbp_iterator;
+  size_t* thread_identification_pointer;
+  size_t* thread_to_wake_up;
+
+  if (cond == 0 || cond->init_ != 1){
+    return -1;
+  }
+
+  pthread_spin_lock(&cond->cond_lock_);
+
+  if (cond->sleeper_list_start_ != 0){
+    thread_to_wake_up = cond->sleeper_list_start_;
+    cond->sleeper_list_start_ = (size_t*)*cond->sleeper_list_start_;
+    thread_to_wake_up++;
+    *thread_to_wake_up = 1;
+  }
+
+  pthread_spin_unlock(&cond->cond_lock_);
+  return 0;
 }
 
 /**
@@ -303,7 +344,34 @@ int pthread_cond_signal(pthread_cond_t *cond)
  */
 int pthread_cond_broadcast(pthread_cond_t *cond)
 {
-  return -1;
+  size_t rbp_iterator;
+  size_t* thread_identification_pointer;
+  size_t* thread_to_wake_up;
+  size_t* sleeper_iterator;
+
+  if (cond == 0 || cond->init_ != 1){
+    return -1;
+  }
+
+  pthread_spin_lock(&cond->cond_lock_);
+
+  if (cond->sleeper_list_start_ != 0){
+
+    sleeper_iterator = cond->sleeper_list_start_;
+
+    while(sleeper_iterator != 0){
+      //printf("Iterating through sleeper list %p %zx\n", sleeper_iterator, *sleeper_iterator);
+      thread_identification_pointer = sleeper_iterator;
+      sleeper_iterator = (size_t*)*sleeper_iterator;
+
+      *thread_identification_pointer = 0;
+      thread_identification_pointer++;
+      *thread_identification_pointer = 1;
+    }
+  }
+  cond->sleeper_list_start_ = 0;
+  pthread_spin_unlock(&cond->cond_lock_);
+  return 0;
 }
 
 /**
@@ -312,7 +380,58 @@ int pthread_cond_broadcast(pthread_cond_t *cond)
  */
 int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex)
 {
-  return -1;
+  size_t rbp_iterator;
+  size_t* thread_identification_pointer;
+  size_t* sleeper_iterator;
+  size_t* schedule_thread;
+
+
+  if (cond == 0 || cond->init_ != 1 || mutex->lock_status == 0){
+    return -1;
+  }
+
+  pthread_mutex_unlock(mutex);
+
+  //moving rbp into i
+  asm ("mov %%rbp, %0\n\t"
+          : "=r" (rbp_iterator));
+
+  //jumping from bp to bp to get to the start of the stack
+  while(rbp_iterator != 0) {
+    thread_identification_pointer = (size_t*) rbp_iterator;
+    rbp_iterator = *thread_identification_pointer;
+  }
+
+  pthread_spin_lock(&cond->cond_lock_);
+
+  if (cond->sleeper_list_start_ == 0) {
+    cond->sleeper_list_start_ = thread_identification_pointer;
+    *cond->sleeper_list_start_ = 0;
+    //printf("%p %lu\n", mutex->sleeper_list_start, *mutex->sleeper_list_start);
+
+    schedule_thread = thread_identification_pointer;
+    schedule_thread++;
+    pthread_spin_unlock(&cond->cond_lock_);
+    *schedule_thread = 0;
+  } else {
+    sleeper_iterator = cond->sleeper_list_start_;
+
+    while(*sleeper_iterator != 0){
+      //printf("Iterating through sleeper list %p %zx\n", sleeper_iterator, *sleeper_iterator);
+      sleeper_iterator = (size_t*)*sleeper_iterator;
+    }
+
+    *sleeper_iterator = (size_t)thread_identification_pointer;
+    *thread_identification_pointer = 0;
+
+    schedule_thread = thread_identification_pointer;
+    schedule_thread++;
+    pthread_spin_unlock(&cond->cond_lock_);
+    *schedule_thread = 0;
+  }
+  sched_yield();
+
+  return 0;
 }
 
 /**
