@@ -57,6 +57,10 @@ class PageManager
     inline ustl::list<size_t> &getPageRefCounts() { return page_ref_counts_; }
     inline Mutex &getPageManagerLock() { return page_ref_counts_lock_; }
 
+    size_t incrementPageRefCount(size_t index);
+    size_t decreasePageRefCount(size_t index);
+
+
   private:
     /**
      * used internally to mark pages as reserved
