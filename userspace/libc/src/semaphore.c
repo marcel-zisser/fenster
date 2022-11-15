@@ -82,7 +82,7 @@ int sem_trywait(sem_t *sem)
  */
 int sem_init(sem_t *sem, int pshared, unsigned value)
 {
-  if (sem == 0 || sem->init_ != 0 || value <= 0 || value > SEM_VALUE_MAX){
+  if (sem == 0 || sem->init_ != 0 || value > SEM_VALUE_MAX){
     return -1;
   }
 
