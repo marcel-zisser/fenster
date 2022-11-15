@@ -493,4 +493,5 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerLock().release();
 
   return true;
+
 }
