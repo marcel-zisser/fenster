@@ -53,7 +53,6 @@ class PageManager
       page_usage_table_->bmprint();
     }
 
-    inline size_t convertRefCountIndex(size_t index) { return index - (number_of_pages_/2); }
     inline ustl::list<size_t> &getPageRefCounts() { return page_ref_counts_; }
     inline SpinLock &getPageManagerSpinLock() { return lock_; }
 

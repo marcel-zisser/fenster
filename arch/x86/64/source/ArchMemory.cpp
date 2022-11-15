@@ -135,7 +135,7 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
                   PageManager::instance()->getPageManagerSpinLock().acquire();
                   debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
 
-                  PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(parent_pt[pt_counter].page_ppn)]++;
+                  PageManager::instance()->getPageRefCounts()[parent_pt[pt_counter].page_ppn]++;
                   PageManager::instance()->getPageManagerSpinLock().release();
                 }
               }
@@ -195,9 +195,9 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   m.pt[m.pti].present = 0;
 
   PageManager::instance()->getPageManagerSpinLock().acquire();
-  size_t number_of_references = PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.page_ppn)];
+  size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
   if (number_of_references > 1) {
-    PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.page_ppn)]--;
+    PageManager::instance()->getPageRefCounts()[m.page_ppn]--;
     PageManager::instance()->getPageManagerSpinLock().release();
   }
   else {
@@ -207,23 +207,23 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
 
-  assert(PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.pt_ppn)] == 1);
+  assert(PageManager::instance()->getPageRefCounts()[m.pt_ppn] == 1);
   bool empty = checkAndRemove<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti);
   if (empty)
   {
-    assert(PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.pd_ppn)] == 1);
+    assert(PageManager::instance()->getPageRefCounts()[m.pd_ppn] == 1);
     empty = checkAndRemove<PageDirPageTableEntry>(getIdentAddressOfPPN(m.pd_ppn), m.pdi);
     PageManager::instance()->freePPN(m.pt_ppn);
   }
   if (empty)
   {
-    assert(PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.pdpt_ppn)] == 1);
+    assert(PageManager::instance()->getPageRefCounts()[m.pdpt_ppn] == 1);
     empty = checkAndRemove<PageDirPointerTablePageDirEntry>(getIdentAddressOfPPN(m.pdpt_ppn), m.pdpti);
     PageManager::instance()->freePPN(m.pd_ppn);
   }
   if (empty)
   {
-    assert(PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(m.pml4_ppn)] == 1);
+    assert(PageManager::instance()->getPageRefCounts()[m.pml4_ppn] == 1);
     empty = checkAndRemove<PageMapLevel4Entry>(getIdentAddressOfPPN(m.pml4_ppn), m.pml4i);
     PageManager::instance()->freePPN(m.pdpt_ppn);
   }
@@ -328,9 +328,9 @@ ArchMemory::~ArchMemory()
                 pt[pti].present = 0;
 
                 PageManager::instance()->getPageManagerSpinLock().acquire();
-                size_t number_of_references = PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(pt[pti].page_ppn)];
+                size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
                 if (number_of_references > 1) {
-                  PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(pt[pti].page_ppn)]--;
+                  PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn]--;
                   PageManager::instance()->getPageManagerSpinLock().release();
                 }
                 else {
@@ -552,7 +552,7 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerSpinLock().acquire();
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
   if (number_of_references > 1)
-    PageManager::instance()->getPageRefCounts()[PageManager::instance()->convertRefCountIndex(mapping.pt[mapping.pti].page_ppn)]--;
+    PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn]--;
   PageManager::instance()->getPageManagerSpinLock().release();
 
   uint64 ppn;
