@@ -544,7 +544,7 @@ void UserProcess::unmapLocalFds() {
     }
     else
     {
-      local_fd_map_[local_fd] = VfsSyscall::copy(global_fd);
+      local_fd_map_[local_fd] = VfsSyscall::close(global_fd);
     }
   }
   local_fd_map_lock_.release();
