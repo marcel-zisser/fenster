@@ -24,62 +24,14 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
   parent_arch_memory.arch_memory_lock_.acquire();
-  auto count = parent_arch_memory.getMappedPagesCount();
-  parent_arch_memory.arch_memory_lock_.release();
+//  auto page_count = parent_arch_memory.getMappedPagesCount();
+//  ustl::list<uint64> pages_to_allocate(page_count);
+//
+//  for (size_t page_counter = 0; page_counter < page_count; page_counter++)
+//    pages_to_allocate[page_counter] = PageManager::instance()->allocPPN();
 
-  ustl::list<uint64> pages_to_allocate = preallocatePages(count);
-  uint64 initial_page_count = pages_to_allocate.size();
-
-  while (true)
-  {
-    if (&parent_arch_memory.arch_memory_lock_ < &arch_memory_lock_)
-    {
-      parent_arch_memory.arch_memory_lock_.acquire();
-      arch_memory_lock_.acquire();
-    }
-    else
-    {
-      arch_memory_lock_.acquire();
-      parent_arch_memory.arch_memory_lock_.acquire();
-    }
-
-    uint64 required_page_count = parent_arch_memory.getMappedPagesCount();
-    debug (A_MEMORY, "Required number of pages to get allocated: %lu; Pre-allocated number of pages: %lu\n",
-          required_page_count, initial_page_count);
-
-    while (initial_page_count > required_page_count)
-    {
-      PageManager::instance()->freePPN(pages_to_allocate.back());
-      initial_page_count--;
-    }
-
-    if (initial_page_count == required_page_count) {
-      debug(A_MEMORY, "Number of pages to allocate - before allocation %zu\n", required_page_count);
-      break;
-    }
-
-    // release the locks
-    if (&parent_arch_memory.arch_memory_lock_ < &arch_memory_lock_)
-    {
-      arch_memory_lock_.release();
-      parent_arch_memory.arch_memory_lock_.release();
-    }
-    else
-    {
-      parent_arch_memory.arch_memory_lock_.release();
-      arch_memory_lock_.release();
-    }
-
-    while (initial_page_count < required_page_count)
-    {
-      pages_to_allocate.push_back(PageManager::instance()->allocPPN());
-      initial_page_count++;
-    }
-  }
-
-  page_map_level_4_ = pages_to_allocate.back();
-  pages_to_allocate.pop_back();
-  debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+  page_map_level_4_ = PageManager::instance()->allocPPN();
+//  debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
 
   auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
   auto *child_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(page_map_level_4_);
@@ -89,9 +41,9 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
   {
     if (parent_pml4[pml4_counter].present == 1)
     {
-      child_pml4[pml4_counter].page_ppn = pages_to_allocate.back();
-      pages_to_allocate.pop_back();
-      debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+      child_pml4[pml4_counter].page_ppn = PageManager::instance()->allocPPN();
+      //pages_to_allocate.pop_back();
+      //debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
 
       auto *parent_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(parent_pml4[pml4_counter].page_ppn);
       auto *child_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(child_pml4[pml4_counter].page_ppn);
@@ -101,9 +53,9 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       {
         if (parent_pdpt[pdpt_counter].pd.present == 1)
         {
-          child_pdpt[pdpt_counter].pd.page_ppn = pages_to_allocate.back();
-          pages_to_allocate.pop_back();
-          debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+          child_pdpt[pdpt_counter].pd.page_ppn = PageManager::instance()->allocPPN();
+          //pages_to_allocate.pop_back();
+          //debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
 
           auto *parent_pd = (PageDirEntry *) getIdentAddressOfPPN(parent_pdpt[pdpt_counter].pd.page_ppn);
           auto *child_pd = (PageDirEntry *) getIdentAddressOfPPN(child_pdpt[pdpt_counter].pd.page_ppn);
@@ -113,9 +65,9 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
           {
             if (parent_pd[pd_counter].pt.present == 1)
             {
-              child_pd[pd_counter].pt.page_ppn = pages_to_allocate.back();
-              pages_to_allocate.pop_back();
-              debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
+              child_pd[pd_counter].pt.page_ppn = PageManager::instance()->allocPPN();
+              //pages_to_allocate.pop_back();
+              //debug(A_MEMORY, "%zu pages left to allocate\n", pages_to_allocate.size());
 
               auto *parent_pt = (PageTableEntry *) getIdentAddressOfPPN(parent_pd[pd_counter].pt.page_ppn);
               auto *child_pt = (PageTableEntry *) getIdentAddressOfPPN(child_pd[pd_counter].pt.page_ppn);
@@ -146,20 +98,10 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
     }
   }
 
-  // release the locks
-  if (&parent_arch_memory.arch_memory_lock_ < &arch_memory_lock_)
-  {
-    arch_memory_lock_.release();
-    parent_arch_memory.arch_memory_lock_.release();
-  }
-  else
-  {
-    parent_arch_memory.arch_memory_lock_.release();
-    arch_memory_lock_.release();
-  }
+  parent_arch_memory.arch_memory_lock_.release();
 
-  debug(A_MEMORY, "All pages should be copied %zu - should be zero", pages_to_allocate.size());
-  assert(pages_to_allocate.empty());
+  /*debug(A_MEMORY, "All pages should be copied %zu - should be zero", pages_to_allocate.size());
+  assert(pages_to_allocate.empty());*/
 }
 
 ustl::list<uint64> ArchMemory::preallocatePages(size_t page_count) {

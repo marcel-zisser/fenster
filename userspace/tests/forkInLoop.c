@@ -3,7 +3,7 @@
 #include "assert.h"
 
 #define FORK_IN_LOOP "Fork in a Loop"
-#define PROCESS_COUNT 10
+#define PROCESS_COUNT 1000
 
 int forkInLoop();
 
