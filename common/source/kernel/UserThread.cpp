@@ -324,7 +324,7 @@ bool UserThread::schedulable()
 {
   bool retval;
   if (this->mutex_schedule_ != nullptr){
-    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
+    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isExiting());
   } else {
     retval = Thread::schedulable() && !isSleeping();
   }
