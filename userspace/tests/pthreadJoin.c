@@ -1,4 +1,3 @@
-#include "stdio.h"
 #include "pthread.h"
 #include "test-suite.h"
 
@@ -31,7 +30,6 @@ int main(int argc, char **argv)
 //  basicJoin();
 //  invalidParameters();
   multipleThreadsJoinOneThread();
-  getchar();
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -96,7 +94,7 @@ void invalidParameters() {
 void* joinee()
 {
   DEBUG(MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, "Joinee started");
-  sleep(5);
+  usleep(100);
   DEBUG(MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, "Joiner finished");
   return PTHREAD_PARAMETER_CAST(25);
 }

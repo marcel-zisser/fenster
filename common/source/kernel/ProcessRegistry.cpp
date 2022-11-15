@@ -315,12 +315,12 @@ size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char 
   return pipe->write(buffer, count);
 }
 
-size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
+size_t ProcessRegistry::readFromPipe(size_t local_fd, char *buffer, size_t count) {
   ScopeLock lock(pipe_list_lock_);
-  Pipe* pipe = getPipeFromList(fd);
-  debug(PROCESS_REG, "read: write fd: %zu, read fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+  Pipe* pipe = getPipeFromList(local_fd);
+  debug(PROCESS_REG, "read: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
 
-  if (!pipe || pipe->getReadPipeFd() != fd) {
+  if (!pipe || pipe->getReadPipeFd() != local_fd) {
     return -1;
   }
 

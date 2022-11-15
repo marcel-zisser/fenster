@@ -228,12 +228,15 @@ int32 UserProcess::deleteFromLocalFdMap(size_t local_fd) {
 
   return global_kd;
 }
-size_t UserProcess::insertIntoLocalFdMap(int32 global_fd) {
-  if (global_fd == -1) return -1;
+size_t UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t local_fd) {
+  if (global_fd == -1)
+    return -1;
 
   ScopeLock lock(local_fd_map_lock_);
+  if (local_fd != (size_t)-1) {
+    assert(!local_fd_map_.count(local_fd) && "The local_fd already exists");
+  }
 
-  size_t local_fd;
   do {
     local_fd = local_fd_counter_++;
   } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
@@ -523,8 +526,6 @@ TimeLord* UserProcess::getTimeLord()
 }
 
 void UserProcess::unmapLocalFds() {
-  local_fd_map_lock_.acquire();
-
   for (auto fd_pair: local_fd_map_)
   {
     size_t local_fd = fd_pair.first;
@@ -547,5 +548,4 @@ void UserProcess::unmapLocalFds() {
       local_fd_map_[local_fd] = VfsSyscall::close(global_fd);
     }
   }
-  local_fd_map_lock_.release();
 }

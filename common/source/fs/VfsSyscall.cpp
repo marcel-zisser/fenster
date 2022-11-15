@@ -257,7 +257,7 @@ int32 VfsSyscall::close(uint32 fd)
   debug(VFSSYSCALL, "(close) Close fd num %u\n", fd);
   FileDescriptor* file_descriptor = getFileDescriptor(fd);
 
-  if (file_descriptor == 0)
+  if (file_descriptor == nullptr)
   {
     debug(VFSSYSCALL, "(close) Error: the fd does not exist.\n");
     return -1;

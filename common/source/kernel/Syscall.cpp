@@ -138,10 +138,6 @@ size_t Syscall::fork()
 {
   UserProcess* parent_process = ((UserThread*)currentThread)->getUserProcess();
   size_t child_process_id = ProcessRegistry::instance()->forkProcess(parent_process);
-
-  // TODO: remove as assert later, the fork sould be allowed to fail, i think
-  assert(child_process_id != -1U && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
-
   return child_process_id;
 }
 
@@ -184,15 +180,17 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     return -1U;
   }
 
-  int32 global_fd = ((UserThread*)currentThread)->getUserProcess()->getGlobalFd(local_fd);
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdListLock().acquire();
+  int32 global_fd = current_process->deleteFromLocalFdMap(local_fd);
+  current_process->getLocalFdListLock().release();
+
   debug(SYSCALL, "global: %d, local: %zu\n", global_fd, local_fd);
 
   size_t num_read = 0;
 
-  if (global_fd == fd_stdin) {
-    num_read = currentThread->getTerminal()->readLine((char*) buffer, count); //this doesn't! terminate a string with \0, gotta do that yourself
-  }
-  else if (global_fd == fd_pipes) {
+  if (global_fd == fd_pipes) {
     num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
   }
   else if (global_fd != -1) {
@@ -202,6 +200,10 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = -1;
   }
 
+  current_process->getLocalFdListLock().acquire();
+  int32 global_fd = current_process->insertIntoLocalFdMap(global_);
+  current_process->getLocalFdListLock().release();
+
   debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
   return num_read;
 }
@@ -209,6 +211,8 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 size_t Syscall::close(size_t local_fd)
 {
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+  ScopeLock lock(current_process->getLocalFdListLock());
+
   int32 global_fd = current_process->deleteFromLocalFdMap(local_fd);
 
   if (global_fd == fd_pipes) {

@@ -57,7 +57,7 @@ class UserProcess
     Mutex &getLocalFdListLock();
     ustl::map<size_t, int32> &getLocalFdMap();
     int32 deleteFromLocalFdMap(size_t local_fd);
-    size_t insertIntoLocalFdMap(int32 global_fd);
+    size_t insertIntoLocalFdMap(int32 global_fd, size_t local_fd = -1);
     int32 getGlobalFd(size_t local_fd);
     void unmapLocalFds();
 
