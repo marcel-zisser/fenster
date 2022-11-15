@@ -66,7 +66,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         local_fd_map_[local_fd] = fd_pipes;
 
         ProcessRegistry::instance()->getPipeListLock().acquire();
-        ProcessRegistry::instance()->getPipeFromList(local_fd)->changeNumberOfOpenFiledescriptors(1);
+        ProcessRegistry::instance()->getPipeFromList(local_fd)->changeNumberOfFs(1, local_fd);
         ProcessRegistry::instance()->getPipeListLock().release();
       }
       else
@@ -152,6 +152,8 @@ UserProcess::~UserProcess() {
   delete fs_info_;
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
+
+  unmapLocalFds();
 
   if (is_initialized_)
     ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
@@ -520,12 +522,30 @@ TimeLord* UserProcess::getTimeLord()
   return &time_;
 }
 
+void UserProcess::unmapLocalFds() {
+  local_fd_map_lock_.acquire();
 
-//ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
-//  assert(open_pipes_lock_.isHeldBy(currentThread));
-//  return open_pipes_;
-//}
+  for (auto fd_pair: local_fd_map_)
+  {
+    size_t local_fd = fd_pair.first;
+    int32 global_fd = fd_pair.second;
 
-size_t UserProcess::closePipeFileDescriptor(size_t local_fd) {
-  return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
+    if (FileDescriptor::isReservedFd(local_fd))
+    {
+      // do nothing
+    }
+    else if (global_fd == fd_pipes)
+    {
+      local_fd_map_[local_fd] = fd_pipes;
+
+      ProcessRegistry::instance()->getPipeListLock().acquire();
+      ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
+      ProcessRegistry::instance()->getPipeListLock().release();
+    }
+    else
+    {
+      local_fd_map_[local_fd] = VfsSyscall::copy(global_fd);
+    }
+  }
+  local_fd_map_lock_.release();
 }

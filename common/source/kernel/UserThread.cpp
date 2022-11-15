@@ -132,12 +132,14 @@ void UserThread::preDestructor(){
   loader_->arch_memory_.getArchMemoryLock().acquire();
   mutex_schedule_ = nullptr;
   mutex_sleeper_pointer_ = nullptr;
+
   for(auto vpn : virtual_pages_list_)
   {
     debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
   loader_->arch_memory_.getArchMemoryLock().release();
+
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;

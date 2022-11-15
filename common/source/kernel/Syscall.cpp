@@ -212,7 +212,7 @@ size_t Syscall::close(size_t local_fd)
   int32 global_fd = current_process->deleteFromLocalFdMap(local_fd);
 
   if (global_fd == fd_pipes) {
-    return current_process->closePipeFileDescriptor(local_fd);
+    return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
   }
   else if (global_fd != -1) {
     return VfsSyscall::close(global_fd);
@@ -247,11 +247,8 @@ size_t Syscall::pipe(int file_descriptor_array[2])
   size_t local_fd_read = current_process->insertIntoLocalFdMap(fd_pipes);
   size_t local_fd_write = current_process->insertIntoLocalFdMap(fd_pipes);
 
+  ScopeLock lock(ProcessRegistry::instance()->getPipeListLock());
   Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read, local_fd_write);
-
-//  current_process->getOpenPipesLock().acquire();
-//  current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
-//  current_process->getOpenPipesLock().release();
 
   file_descriptor_array[0] = pipe->getReadPipeFd();
   file_descriptor_array[1] = pipe->getWritePipeFd();

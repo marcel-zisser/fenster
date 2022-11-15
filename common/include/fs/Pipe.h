@@ -25,8 +25,10 @@ class Pipe {
     size_t getWriteOffset() const;
     size_t getEof() const;
     size_t getPPN() const;
-    size_t getNumberOfOpenFileDescriptors() const;
     Condition &getContentAvailable();
+
+    size_t getNumberOfOpenReadFileDescriptors() const;
+    size_t getNumberOfOpenWriteFileDescriptors() const;
 
     // Setters
     void setReadOffset(size_t readOffset);
@@ -34,7 +36,10 @@ class Pipe {
     void setEof(size_t eof);
 
     void removeFd(size_t fd);
-    void changeNumberOfOpenFiledescriptors(size_t amount);
+
+    void changeNumberOfFs(size_t amount, size_t local_fd);
+    void changeNumberOfReadFs(size_t amount);
+    void changeNumberOfWriteFs(size_t amount);
 
     size_t write(char* buffer, size_t count);
     size_t read(char* buffer, size_t count);
@@ -48,7 +53,8 @@ private:
 
     size_t ppn_;
 
-    ustl::atomic<size_t> number_open_fds;
+    ustl::atomic<size_t> number_open_read_fds;
+    ustl::atomic<size_t> number_open_write_fds;
 
     Condition content_available_;
 };

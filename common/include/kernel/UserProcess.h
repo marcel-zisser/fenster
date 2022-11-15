@@ -59,9 +59,9 @@ class UserProcess
     int32 deleteFromLocalFdMap(size_t local_fd);
     size_t insertIntoLocalFdMap(int32 global_fd);
     int32 getGlobalFd(size_t local_fd);
-    size_t closePipeFileDescriptor(size_t local_fd);
+    void unmapLocalFds();
 
-    void clearThreads();
+  void clearThreads();
 
     // Setters
     void setFd(int32 fd);

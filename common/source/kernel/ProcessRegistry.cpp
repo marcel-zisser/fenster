@@ -293,9 +293,8 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
 
   pipe->removeFd(local_fd);
 
-  if (pipe->getNumberOfOpenFileDescriptors() == 0)
+  if (pipe->getNumberOfOpenReadFileDescriptors() == 0 && pipe->getNumberOfOpenWriteFileDescriptors() == 0)
   {
-    pipe->getContentAvailable().broadcast();
     pipe_list_.remove(pipe);
     delete pipe;
   }
@@ -330,12 +329,10 @@ size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
 }
 
 Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
+  assert(pipe_list_lock_.isHeldBy(currentThread)); // we will be returning a pointer which should not be accessed without the lock
+
   Pipe* pipe = new Pipe(local_fd_read, local_fd_write);
-
-  pipe_list_lock_.acquire();
   pipe_list_.push_back(pipe);
-  pipe_list_lock_.release();
-
   return pipe;
 }
 
