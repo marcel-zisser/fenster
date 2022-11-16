@@ -125,11 +125,11 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
   size_t* schedule_thread;
 
   //printf("ENTERING LOCK\n");
-  pthread_spin_lock(&mutex->mutex_lock);
+
   if (mutex == 0 || mutex->init != 1){
     return -1;
   }
-
+  pthread_spin_lock(&mutex->mutex_lock);
   //moving rbp into i
   asm ("mov %%rbp, %0\n\t"
           : "=r" (rbp_iterator));
