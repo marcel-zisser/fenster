@@ -1,6 +1,6 @@
 #include "stdio.h"
 #include "pthread.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 //---------------------------------------------------------------------------------------------------------------------
 #define BASIC_JOIN_TEST "Basic Join Test"
@@ -26,12 +26,18 @@ void invalidParameters();
 void* foo(void* a);
 
 //---------------------------------------------------------------------------------------------------------------------
+#define SELF_JOIN_TEST "Thread joins itself Test"
+
+void selfJoin();
+
+//---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
 //  basicJoin();
 //  invalidParameters();
-  multipleThreadsJoinOneThread();
-  getchar();
+//  multipleThreadsJoinOneThread();
+selfJoin();
+
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -145,6 +151,28 @@ void multipleThreadsJoinOneThread()
   }
   ASSERT_TRUE(count_success == 1, "only one joiner should succeed at joining the joinee");
   ASSERT_TRUE(count_fails == (NUMBER_OF_JOINERS-1), "all but one thread should fail at joining the joinee");
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+
+pthread_t thread;
+
+void* simpleRoutine()
+{
+  DEBUG(SELF_JOIN_TEST, "Hello from the thread!\n");
+  sleep(2);
+  DEBUG(SELF_JOIN_TEST, "Finished sleeping!\n");
+
+  int ret = pthread_join(thread, NULL);
+  ASSERT_TRUE(ret == -1, "pthread_join should have failed since thread is trying to join itself");
+
+  return 0;
+}
+
+void selfJoin()
+{
+  int ret = pthread_create(&thread, NULL, PTHREAD_FUNCTION_CAST(simpleRoutine), PTHREAD_PARAMETER_CAST(0));
+  ASSERT_TRUE(ret == 0, "pthread_create failed");
 }
 
 
