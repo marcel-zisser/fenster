@@ -31,12 +31,18 @@ void* foo(void* a);
 void selfJoin();
 
 //---------------------------------------------------------------------------------------------------------------------
+#define DETACHED_THREAD_JOIN_TEST "Thread joins itself Test"
+
+void joinDetachedThread();
+
+//---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
 //  basicJoin();
 //  invalidParameters();
 //  multipleThreadsJoinOneThread();
-selfJoin();
+//  selfJoin();
+joinDetachedThread();
 
 }
 
@@ -159,9 +165,9 @@ pthread_t thread;
 
 void* simpleRoutine()
 {
-  DEBUG(SELF_JOIN_TEST, "Hello from the thread!\n");
+  DEBUG(SELF_JOIN_TEST, "Hello from the thread!");
   sleep(2);
-  DEBUG(SELF_JOIN_TEST, "Finished sleeping!\n");
+  DEBUG(SELF_JOIN_TEST, "Finished sleeping!");
 
   int ret = pthread_join(thread, NULL);
   ASSERT_TRUE(ret == -1, "pthread_join should have failed since thread is trying to join itself");
@@ -175,4 +181,23 @@ void selfJoin()
   ASSERT_TRUE(ret == 0, "pthread_create failed");
 }
 
+//---------------------------------------------------------------------------------------------------------------------
+
+void* detachThread()
+{
+  DEBUG(DETACHED_THREAD_JOIN_TEST, "Hello from the thread that is about to get detached");
+  sleep(2);
+  pthread_detach(thread);
+  DEBUG(DETACHED_THREAD_JOIN_TEST, "Thread got detached, now exiting");
+  return 0;
+}
+
+void joinDetachedThread()
+{
+  int ret = pthread_create(&thread, NULL, PTHREAD_FUNCTION_CAST(detachThread), PTHREAD_PARAMETER_CAST(0));
+  ASSERT_TRUE(ret == 0, "pthread_create failed");
+
+  ret = pthread_join(thread, NULL);
+  ASSERT_TRUE(ret == -1, "preventing to join detached thread failed");
+}
 
