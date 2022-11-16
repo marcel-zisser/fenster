@@ -129,7 +129,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
   if (mutex == 0 || mutex->init != 1){
     return -1;
   }
-  pthread_spin_lock(&mutex->mutex_lock);
+
   //moving rbp into i
   asm ("mov %%rbp, %0\n\t"
           : "=r" (rbp_iterator));
@@ -139,7 +139,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     thread_identification_pointer = (size_t*) rbp_iterator;
     rbp_iterator = *thread_identification_pointer;
   }
-
+  pthread_spin_lock(&mutex->mutex_lock);
   while (mutex->lock_status == 1){
     if (mutex->sleeper_list_start == 0) {
       mutex->sleeper_list_start = thread_identification_pointer;

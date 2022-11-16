@@ -193,13 +193,12 @@ void trylockTest(){
 
 void deadlocktry()
 {
-  pthread_mutex_init(&second_lock, NULL);
+
   printf("Im in the function.\n");
 
-  pthread_mutex_lock(&first_lock);
   pthread_mutex_lock(&second_lock);
+  sleep(3);
   pthread_mutex_unlock(&second_lock);
-  pthread_mutex_unlock(&first_lock);
 }
 
 void multipleMutexesTest()
@@ -207,13 +206,13 @@ void multipleMutexesTest()
   DEBUG(MULTIPLE_MUTEXES, "Starting Test\n");
   pthread_t threadList[THREADCOUNT];
   void* retVal;
-  pthread_mutex_init(&first_lock, NULL);
+  pthread_mutex_t first, second;
+  pthread_mutex_init(&first, NULL);
+  pthread_mutex_init(&second, NULL);
 
-  pthread_mutex_lock(&first_lock);
-  for(size_t i = 0; i < 1; i++)
-    pthread_create(&threadList[i], NULL, PTHREAD_FUNCTION_CAST(&deadlocktry), NULL);
-  pthread_mutex_unlock(&first_lock);
+  // I have no idea how to trigger the deadlock Michael told us about
 
-  pthread_mutex_destroy(&second_lock);
+  pthread_mutex_destroy(&first);
+  pthread_mutex_destroy(&second);
   DEBUG(MULTIPLE_MUTEXES, "Test finished\n");
 }
