@@ -302,6 +302,9 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
     attribute_copy = *(thread_creation_attr*)attr;
   }
 
+  if(!creationAttributesValid(attribute_copy))
+    return -1;
+
   new_thread = current_process->createUserThread(start_routine, arg, pthread_wrapper, attribute_copy);
 
   if (thread && (pointer) thread <= USER_BREAK)
@@ -629,4 +632,26 @@ size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
 
 size_t Syscall::getpid() {
   return ((UserThread*)currentThread)->getUserProcess()->getPid();
+}
+
+bool Syscall::creationAttributesValid(thread_creation_attr attr) {
+  if(attr.detach_state != 0 && attr.detach_state != 1)
+    return false;
+
+  if(attr.scope != 0 && attr.scope != 1)
+    return false;
+
+  if(attr.sched_policy != 0 && attr.sched_policy != 1)
+    return false;
+
+  if(attr.inherit_scheduler != 0 && attr.inherit_scheduler != 1)
+    return false;
+
+  if((pointer)attr.stackaddr > USER_BREAK)
+    return false;
+
+  if(attr.stacksize < PAGE_SIZE)
+    return false;
+
+  return true;
 }

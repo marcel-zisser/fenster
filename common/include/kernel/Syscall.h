@@ -5,6 +5,7 @@
 #include "Thread.h"
 #include "Scheduler.h"
 #include "kprintf.h"
+#include "syscall-definitions.h"
 
 class Syscall
 {
@@ -44,6 +45,7 @@ class Syscall
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
     static unsigned long getCurrentTime();
+    static bool creationAttributesValid(thread_creation_attr attr);
 
 };
 
