@@ -3,7 +3,7 @@
 //
 #include "stdio.h"
 #include "pthread.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define BASIC_CREATE "Basic thread creation Test"
 #define CREATE_FUNCTION_ARGUMENTS "Passing arguments to function Test"
