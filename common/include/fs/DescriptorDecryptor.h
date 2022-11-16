@@ -14,12 +14,12 @@ class DescriptorDecryptor {
 public:
   DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process);
   DescriptorDecryptor(DescriptorDecryptor& parent_mapping,  UserProcess* child_process);
-  ~DescriptorDecryptor();
 
   size_t openReference();
   size_t closeReference();
+  size_t closeDescriptor();
 
-  size_t getReferenceCount() const;
+    size_t getReferenceCount() const;
   int32 getGlobalFd() const;
   size_t getLocalFd() const;
 

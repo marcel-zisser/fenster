@@ -54,15 +54,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
     parent_process.local_fd_map_lock_.acquire();
     for (auto parent_mapping: parent_process.local_fd_map_)
     {
-      auto child_mapping = new DescriptorDecryptor(*parent_mapping.second, this);
-
-      if (child_mapping->getGlobalFd() == -1) {
-        is_initialized_ = false;
-        delete child_mapping;
-        break;
-      }
-
-      local_fd_map_[parent_mapping.first] = child_mapping;
+      local_fd_map_[parent_mapping.first] = new DescriptorDecryptor(*parent_mapping.second, this);
     }
     parent_process.local_fd_map_lock_.release();
   }
@@ -143,8 +135,11 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  for (auto fd_pair: local_fd_map_)
+  for (auto fd_pair : local_fd_map_){
+    fd_pair.second->closeDescriptor();
     delete fd_pair.second;
+  }
+
   debug(USERPROCESS, "Deleted the local fd map\n");
 
   if (is_initialized_)

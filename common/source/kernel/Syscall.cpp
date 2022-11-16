@@ -251,14 +251,8 @@ size_t Syscall::close(size_t local_fd)
   // the pair is not in the list anymore, hence once this thread has successfully acquired the lock, the reference is 0 and no other thread can open it any more
   current_process->getLocalFdMapLock().release(); // we can
 
-  size_t ret_val = 0;
-
-  if (fd_pair->getGlobalFd() == -1) {
-    ret_val = -1;
-  }
-  else {
-    delete fd_pair;
-  }
+  size_t ret_val = fd_pair->closeDescriptor();
+  delete fd_pair;
 
   return ret_val;
 }
@@ -554,7 +548,6 @@ check_dead_thread_map:
 exit:
   if (value_ptr && syscall_return_value == 0)
     *value_ptr = (void*)thread_return_value;
-  debug(SYSCALL, "RETURN FROM JOIN\n");
   return syscall_return_value;
 }
 
