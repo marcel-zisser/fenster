@@ -1,5 +1,6 @@
+#include "stdio.h"
 #include "pthread.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 //---------------------------------------------------------------------------------------------------------------------
 #define BASIC_JOIN_TEST "Basic Join Test"
@@ -18,18 +19,40 @@ void* joinee();
 
 //---------------------------------------------------------------------------------------------------------------------
 #define INVALID_PARAMETERS_TEST "Invald Parameters Test"
-#define KERNEL_ADDRESS 0xffffffff8011400f
 #define INVALID_ID 9999999999
 
 void invalidParameters();
 void* foo(void* a);
 
 //---------------------------------------------------------------------------------------------------------------------
+#define SELF_JOIN_TEST "Thread joins itself Test"
+pthread_t thread;
+
+void selfJoin();
+
+//---------------------------------------------------------------------------------------------------------------------
+#define DETACHED_THREAD_JOIN_TEST "Thread joins itself Test"
+
+void joinDetachedThread();
+
+//---------------------------------------------------------------------------------------------------------------------
+#define JOIN_IN_LOOP_TEST "Join called in a loop Test"
+#define NUMBER_OF_THREADS 3
+
+pthread_t joiner_threads[NUMBER_OF_THREADS];
+
+void loopedJoin();
+
+//---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
 //  basicJoin();
 //  invalidParameters();
-  multipleThreadsJoinOneThread();
+//  multipleThreadsJoinOneThread();
+//  selfJoin();
+//  joinDetachedThread();
+loopedJoin();
+
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -94,7 +117,7 @@ void invalidParameters() {
 void* joinee()
 {
   DEBUG(MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, "Joinee started");
-  usleep(100);
+  sleep(5);
   DEBUG(MULTIPLE_THREADS_JOIN_ONE_THREAD_TEST, "Joiner finished");
   return PTHREAD_PARAMETER_CAST(25);
 }
@@ -145,4 +168,72 @@ void multipleThreadsJoinOneThread()
   ASSERT_TRUE(count_fails == (NUMBER_OF_JOINERS-1), "all but one thread should fail at joining the joinee");
 }
 
+//---------------------------------------------------------------------------------------------------------------------
+
+void* simpleRoutine()
+{
+  DEBUG(SELF_JOIN_TEST, "Hello from the thread!");
+  sleep(2);
+  DEBUG(SELF_JOIN_TEST, "Finished sleeping!");
+
+  int ret = pthread_join(thread, NULL);
+  ASSERT_TRUE(ret == -1, "pthread_join should have failed since thread is trying to join itself");
+
+  return 0;
+}
+
+void selfJoin()
+{
+  int ret = pthread_create(&thread, NULL, PTHREAD_FUNCTION_CAST(simpleRoutine), PTHREAD_PARAMETER_CAST(0));
+  ASSERT_TRUE(ret == 0, "pthread_create failed");
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+
+void* detachThread()
+{
+  DEBUG(DETACHED_THREAD_JOIN_TEST, "Hello from the thread that is about to get detached");
+  sleep(2);
+  pthread_detach(thread);
+  DEBUG(DETACHED_THREAD_JOIN_TEST, "Thread got detached, now exiting");
+  return 0;
+}
+
+void joinDetachedThread()
+{
+  int ret = pthread_create(&thread, NULL, PTHREAD_FUNCTION_CAST(detachThread), PTHREAD_PARAMETER_CAST(0));
+  ASSERT_TRUE(ret == 0, "pthread_create failed");
+
+  ret = pthread_join(thread, NULL);
+  ASSERT_TRUE(ret == -1, "preventing to join detached thread failed");
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+
+void* loopedSleep(int index)
+{
+  int ret;
+
+  DEBUG(JOIN_IN_LOOP_TEST, "Thread enters the method");
+  sleep(5);
+  DEBUG(JOIN_IN_LOOP_TEST, "Thread finished with sleeping, will join now");
+
+  ret = pthread_join(joiner_threads[index], NULL);
+  printf("The return value of the join is: %d\n", ret);
+
+  return 0;
+}
+
+void loopedJoin()
+{
+  int ret;
+
+  DEBUG(JOIN_IN_LOOP_TEST, "Creating threads");
+  for (long i = 0; i < 3; i++)
+  {
+    ret = pthread_create(joiner_threads + i, NULL, PTHREAD_FUNCTION_CAST(loopedSleep), PTHREAD_PARAMETER_CAST((i + 1)%3));
+    ASSERT_TRUE(ret == 0, "pthread_create failed");
+  }
+  pthread_exit(0);
+}
 

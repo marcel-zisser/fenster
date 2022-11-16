@@ -1,7 +1,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "wait.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define BASIC_WAITPID_TEST "Basic waitpid Test"
 #define WAIT_ON_SELF_TEST "Waiting on itself Test"

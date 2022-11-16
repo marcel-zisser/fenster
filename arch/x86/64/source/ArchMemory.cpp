@@ -469,8 +469,6 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerLock().acquire();
 
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
-  /*if (number_of_references > 1)
-    PageManager::instance()->decreasePageRefCount(mapping.pt[mapping.pti].page_ppn);*/
 
   uint64 ppn;
 
@@ -495,4 +493,5 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerLock().release();
 
   return true;
+
 }
