@@ -15,6 +15,7 @@
 #define CREATE_WITH_INVALID_PTHREAD_ATTR "Invalid pthread_attr Test"
 #define CREATE_LOTS_OF_THREADS "Creation of a lot of threads Test"
 #define CREATED_THREADS_CREATING_THREADS "Created threads create even more threads Test"
+#define ACCESS_STACK_OF_PARENT "Accessing a variable on the stack of the parent"
 
 
 void basic_create_test();
@@ -27,6 +28,7 @@ void create_with_thread_function_kernel_address();
 void create_with_invalid_pthread_attr();
 void create_a_lot_of_threads();
 void created_threads_create_even_more_threads();
+void access_stack_of_parent();
 
 int global = 0;
 
@@ -37,11 +39,11 @@ int main(){
   create_with_invalid_pthread_attr();
   create_a_lot_of_threads();
   created_threads_create_even_more_threads();
+  access_stack_of_parent();
 //  create_with_thread_null();  //Only works stand-alone
 //  create_with_thread_kernel_address();  //Only works stand-alone
 //  create_with_thread_function_null(); //Not finished //Only works stand-alone
 //  create_with_thread_function_kernel_address(); // Not finished //Only works stand-alone
-
 
   return 0;
 }
@@ -224,4 +226,22 @@ void created_threads_create_even_more_threads()
     pthread_join(threads[i], (void *) &retVal);
     ASSERT_TRUE(retVal != -1, "Thread did not return correct value. (Implicit exit call).");
   }
+}
+
+long alter_value(long* value) {
+  *value += 3;
+  return *value;
+}
+
+void access_stack_of_parent()
+{
+  DEBUG(ACCESS_STACK_OF_PARENT, "Starting Testcase\n");
+
+  pthread_t thread_id;
+  long value = 2;
+  long retVal = 0;
+  pthread_create(&thread_id, 0, PTHREAD_FUNCTION_CAST(&alter_value), &value);
+  pthread_join(thread_id, PTHREAD_PARAMETER_CAST(&retVal));
+  ASSERT_TRUE(value == 5, "Wrong value on stack of parent")
+  ASSERT_TRUE(retVal == 5, "Wrong value has been returned.")
 }
