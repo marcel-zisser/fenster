@@ -164,6 +164,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
       schedule_thread = thread_identification_pointer;
       schedule_thread++;
       pthread_spin_unlock(&mutex->mutex_lock);
+      ///////////
       *schedule_thread = 0;
     }
     sched_yield();
@@ -429,6 +430,8 @@ int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex)
     *schedule_thread = 0;
   }
   sched_yield();
+
+  pthread_mutex_lock(mutex);
 
   return 0;
 }
