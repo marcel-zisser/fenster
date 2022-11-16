@@ -9,6 +9,7 @@
 #include "Pipe.h"
 
 class UserThread;
+class DescriptorDecryptor;
 
 class UserProcess
 {
@@ -55,10 +56,10 @@ class UserProcess
     bool isInDeadThreadMap(const size_t thread_id);
 
     Mutex &getLocalFdListLock();
-    ustl::map<size_t, int32> &getLocalFdMap();
-    int32 deleteFromLocalFdMap(size_t local_fd);
-    size_t insertIntoLocalFdMap(int32 global_fd, size_t local_fd = -1);
-    int32 getGlobalFd(size_t local_fd);
+    ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
+    DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
+    DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
+    DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     void unmapLocalFds();
 
   void clearThreads();
@@ -107,7 +108,7 @@ private:
     ustl::string filename_;
 
     Mutex local_fd_map_lock_;
-    ustl::map<size_t, int32> local_fd_map_;
+    ustl::map<size_t, DescriptorDecryptor*> local_fd_map_;
     ustl::atomic<size_t> local_fd_counter_ = 4;
 
     ustl::map<size_t, UserThread*> thread_map_;

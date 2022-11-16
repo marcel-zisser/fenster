@@ -11,6 +11,7 @@
 #include "offsets.h"
 #include "UserThread.h"
 #include "FileDescriptor.h"
+#include "DescriptorDecryptor.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
@@ -23,11 +24,11 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
 
   // map reserved fds
-  local_fd_map_[fd_stdin] = fd_stdin;
-  local_fd_map_[fd_stdout] = fd_stdout;
-  local_fd_map_[fd_stderr] = fd_stderr;
+  local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin);
+  local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout);
+  local_fd_map_[fd_stderr] = new DescriptorDecryptor(fd_stderr, fd_stderr);
   // fd_pipes is never a valid fd, it is used internally to mark other fds as pipe fds
-  local_fd_map_[fd_pipes] = -1;
+  local_fd_map_[fd_pipes] = new DescriptorDecryptor(fd_pipes, -1);
 
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -51,28 +52,17 @@ UserProcess::UserProcess(UserProcess &parent_process) :
   if (is_initialized_)
   {
     parent_process.local_fd_map_lock_.acquire();
-
-    for (auto fd_pair: parent_process.local_fd_map_)
+    for (auto parent_mapping: parent_process.local_fd_map_)
     {
-      size_t local_fd = fd_pair.first;
-      int32 global_fd = fd_pair.second;
+      auto child_mapping = new DescriptorDecryptor(*parent_mapping.second, this);
 
-      if (FileDescriptor::isReservedFd(local_fd))
-      {
-        local_fd_map_[local_fd] = global_fd;
+      if (child_mapping->getGlobalFd() == -1) {
+        is_initialized_ = false;
+        delete child_mapping;
+        break;
       }
-      else if (global_fd == fd_pipes)
-      {
-        local_fd_map_[local_fd] = fd_pipes;
 
-        ProcessRegistry::instance()->getPipeListLock().acquire();
-        ProcessRegistry::instance()->getPipeFromList(local_fd)->changeNumberOfFs(1, local_fd);
-        ProcessRegistry::instance()->getPipeListLock().release();
-      }
-      else
-      {
-        local_fd_map_[local_fd] = VfsSyscall::copy(global_fd);
-      }
+      local_fd_map_[parent_mapping.first] = child_mapping;
     }
     parent_process.local_fd_map_lock_.release();
   }
@@ -143,20 +133,22 @@ UserProcess::~UserProcess() {
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
 
-  if (fd_ > 0)
+  if (fd_ != -1)
     VfsSyscall::close(fd_);
 
-  if (exec_fd_ > 0)
+  if (exec_fd_ != -1)
     VfsSyscall::close(exec_fd_);
 
   delete fs_info_;
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  unmapLocalFds();
+  for (auto fd_pair: local_fd_map_)
+    delete fd_pair.second;
+  debug(USERPROCESS, "Deleted the local fd map\n");
 
   if (is_initialized_)
-    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+    ProcessRegistry::instance()->processExit();
 }
 
 void UserProcess::processExit(size_t exit_code) {
@@ -210,47 +202,47 @@ ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
   return dead_thread_map_;
 }
 
-ustl::map<size_t, int32> &UserProcess::getLocalFdMap() {
+ustl::map<size_t, DescriptorDecryptor*> &UserProcess::getLocalFdMap() {
   assert(local_fd_map_lock_.isHeldBy(currentThread));
   return local_fd_map_;
 }
 
-int32 UserProcess::deleteFromLocalFdMap(size_t local_fd) {
-  ScopeLock lock(local_fd_map_lock_);
+DescriptorDecryptor* UserProcess::deleteFromLocalFdMap(size_t local_fd) {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
   if (!local_fd_map_.count(local_fd)) {
-    return -1;
+    return nullptr;
   }
 
-  int32 global_kd = local_fd_map_[local_fd];
+  DescriptorDecryptor* global_fd = local_fd_map_[local_fd];
   local_fd_map_.erase(local_fd);
-  debug(USERPROCESS, "Deleted local/global fd %zu/%d from the local fd map\n", local_fd, global_kd);
+  debug(USERPROCESS, "Deleted local/global fd %zu/%d from the local fd map\n", local_fd, global_fd->getGlobalFd());
 
-  return global_kd;
+  return global_fd;
 }
-size_t UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t local_fd) {
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
   if (global_fd == -1)
-    return -1;
+    return nullptr;
 
-  ScopeLock lock(local_fd_map_lock_);
-  if (local_fd != (size_t)-1) {
-    assert(!local_fd_map_.count(local_fd) && "The local_fd already exists");
-  }
-
+  size_t local_fd;
   do {
     local_fd = local_fd_counter_++;
   } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
 
-  local_fd_map_[local_fd] = global_fd;
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd,local_fd);
   debug(USERPROCESS, "Inserted local/global fd %zu/%d into the local fd map\n", local_fd, global_fd);
 
-  return local_fd;
+  return local_fd_map_[local_fd];
 }
 
-int32 UserProcess::getGlobalFd(size_t local_fd)
+DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
   if (!local_fd_map_.count(local_fd)) {
-    return -1;
+    return nullptr;
   }
   return local_fd_map_[local_fd];
 }
@@ -523,29 +515,4 @@ Condition &UserProcess::getRetvalCondition() {
 TimeLord* UserProcess::getTimeLord()
 {
   return &time_;
-}
-
-void UserProcess::unmapLocalFds() {
-  for (auto fd_pair: local_fd_map_)
-  {
-    size_t local_fd = fd_pair.first;
-    int32 global_fd = fd_pair.second;
-
-    if (FileDescriptor::isReservedFd(local_fd))
-    {
-      // do nothing
-    }
-    else if (global_fd == fd_pipes)
-    {
-      local_fd_map_[local_fd] = fd_pipes;
-
-      ProcessRegistry::instance()->getPipeListLock().acquire();
-      ProcessRegistry::instance()->closePipeFileDescriptor(local_fd);
-      ProcessRegistry::instance()->getPipeListLock().release();
-    }
-    else
-    {
-      local_fd_map_[local_fd] = VfsSyscall::close(global_fd);
-    }
-  }
 }

@@ -333,6 +333,7 @@ Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
 
   Pipe* pipe = new Pipe(local_fd_read, local_fd_write);
   pipe_list_.push_back(pipe);
+
   return pipe;
 }
 

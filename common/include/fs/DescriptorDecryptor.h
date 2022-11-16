@@ -1,0 +1,36 @@
+//
+// Created by whiletrue on 16.11.22.
+//
+
+#include "types.h"
+#include "Condition.h"
+
+#ifndef SWEB_LOCALFD_H
+#define SWEB_LOCALFD_H
+
+class UserProcess;
+
+class DescriptorDecryptor {
+public:
+  DescriptorDecryptor(int32 global_fd, size_t local_fd);
+  DescriptorDecryptor(DescriptorDecryptor& parent_mapping,  UserProcess* child_process);
+  ~DescriptorDecryptor();
+
+  size_t openReference();
+  size_t closeReference();
+
+  size_t getReferenceCount() const;
+  int32 getGlobalFd() const;
+  size_t getLocalFd() const;
+
+  void waitOnNoReferences();
+
+private:
+  int32 global_fd_;
+  size_t local_fd_;
+
+  size_t reference_count_;
+  Condition has_no_references_;
+};
+
+#endif //SWEB_LOCALFD_H
