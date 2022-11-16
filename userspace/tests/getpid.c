@@ -1,7 +1,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "unistd.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define BASIC_GETPID_TEST "Basic getpid Test"
 #define GETPID_FORK_TEST "Getpid with Fork Test"

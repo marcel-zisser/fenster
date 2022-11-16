@@ -4,7 +4,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "unistd.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 #include "pthread.h"
 
 #define SIMPLE_PRINT_TEST "basic start-function test"
