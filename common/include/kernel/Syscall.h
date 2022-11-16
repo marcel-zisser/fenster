@@ -21,6 +21,7 @@ class Syscall
   static size_t close(size_t local_fd);
   static size_t open(size_t path, size_t flags);
   static size_t pipe(int file_descriptor_array[2]);
+  static size_t lseek(size_t local_fd, size_t offset, size_t whence);
   static void pseudols(const char *pathname, char *buffer, size_t size);
 
   static size_t createprocess(size_t path, size_t sleep);
