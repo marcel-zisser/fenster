@@ -140,7 +140,7 @@ PageManager::PageManager() : lock_("PageManager::lock_")
       page_usage_table_->setBit(i);
   }
 
-  for (size_t p = 0; p < number_of_pages_; p++) // TODO: half the size
+  for (size_t p = 0; p < number_of_pages_/2; p++)
     page_ref_counts_.push_back(1);
 
   debug(PM, "Ctor: find lowest unreserved page\n");

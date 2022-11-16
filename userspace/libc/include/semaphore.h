@@ -1,5 +1,6 @@
 #pragma once
-
+#include "pthread.h"
+#include "sched.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -7,7 +8,18 @@ extern "C" {
 //semaphores typedefs
 #ifndef SEM_T_DEFINED_
 #define SEM_T_DEFINED_
-typedef unsigned int sem_t;
+
+#define SEM_VALUE_MAX 300
+
+typedef struct
+{
+    unsigned int counter_;
+    pthread_t* sleeper_list_start_;
+    pthread_spinlock_t semaphore_lock_;
+    unsigned int init_;
+
+} sem_t;
+
 #endif // SEM_T_DEFINED_
 
 extern int sem_init(sem_t *sem, int pshared, unsigned value);
