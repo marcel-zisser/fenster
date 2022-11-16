@@ -50,13 +50,20 @@ typedef struct
     unsigned int init;
 } pthread_mutex_t;
 
+typedef struct
+{
+    pthread_spinlock_t cond_lock_;
+    pthread_t* sleeper_list_start_;
+    unsigned int init_;
+} pthread_cond_t;
+
+
 typedef unsigned int pthread_mutexattr_t;
 
 #define PTHREAD_PROCESS_PRIVATE 1
 #define PTHREAD_PROCESS_SHARED 0
 
 //pthread cond typedefs
-typedef unsigned int pthread_cond_t;
 typedef unsigned int pthread_condattr_t;
 
 #define PTHREAD_CANCEL_ENABLE 1
