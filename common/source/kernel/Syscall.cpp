@@ -443,6 +443,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
       if (check_thread_for_loop_join == current_thread) {
         debug(SYSCALL, "Deadlock: the join will create a loop deadlock\n");
+        current_process->getThreadMapLock().release();
         goto exit;
       }
     }
