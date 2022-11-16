@@ -505,7 +505,7 @@ size_t Syscall::clock() {
 }
 
 int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t argc){
-  debug(SYSCALL, "EXECV starting\n");
+  debug(EXECV, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
   size_t page_for_args = 0;
@@ -522,6 +522,8 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   ArchThreads::atomic_set(current_process->is_execing, 1);
 
+  debug(EXECV, "ENTERED EXECV\n");
+
   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
   Loader* new_loader = nullptr;
 
@@ -531,7 +533,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   if (!new_loader)
   {
-    debug(SYSCALL, "Error in execv: loading failed.\n");
+    debug(EXECV, "Error in execv: loading failed.\n");
     ArchThreads::atomic_set(current_process->is_execing, 0);
     return -1;
   }
@@ -578,13 +580,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   new_loader->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_page = current_process->getRandomVPN(1, 0);
-  debug(SYSCALL, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
 
   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-  debug(SYSCALL, "Page start %p\n", top_of_virtual_page);
+  debug(EXECV, "Page start %p\n", top_of_virtual_page);
 
   new_loader->arch_memory_.getArchMemoryLock().release();
 
@@ -616,7 +619,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   delete old_loader;
   old_loader = 0;
 
-  debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+  debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);
   return 0;
 }
