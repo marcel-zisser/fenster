@@ -291,7 +291,7 @@ Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
 }
 
-Mutex &UserProcess::getLocalFdListLock() {
+Mutex &UserProcess::getLocalFdMapLock() {
   return local_fd_map_lock_;
 }
 

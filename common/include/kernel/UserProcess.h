@@ -55,7 +55,7 @@ class UserProcess
     void deleteDeadThreadFromMap(size_t tid);
     bool isInDeadThreadMap(const size_t thread_id);
 
-    Mutex &getLocalFdListLock();
+    Mutex &getLocalFdMapLock();
     ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
     DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);

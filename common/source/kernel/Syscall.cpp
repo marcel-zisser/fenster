@@ -152,16 +152,15 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
   DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
-  debug(SYSCALL, "write AAAAAAAAAAAAAAAAAA fd_pair:  %p\n", fd_pair);
   if (!fd_pair) {
-    current_process->getLocalFdListLock().release();
+    current_process->getLocalFdMapLock().release();
     return -1;
   }
 
   fd_pair->openReference();
-  current_process->getLocalFdListLock().release();
+  current_process->getLocalFdMapLock().release();
 
   size_t num_written = 0;
 
@@ -179,9 +178,9 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     num_written = -1;
   }
 
-  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
-  current_process->getLocalFdListLock().release();
+  current_process->getLocalFdMapLock().release();
 
   debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
   return num_written;
@@ -197,16 +196,15 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
   DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
-  debug(SYSCALL, "read AAAAAAAAAAAAAAAAAA fd_pair:  %p\n", fd_pair);
   if (!fd_pair) {
-    current_process->getLocalFdListLock().release();
+    current_process->getLocalFdMapLock().release();
     return -1;
   }
 
   fd_pair->openReference();
-  current_process->getLocalFdListLock().release();
+  current_process->getLocalFdMapLock().release();
 
   debug(SYSCALL, "global: %d, local: %zu\n", fd_pair->getGlobalFd(), local_fd);
 
@@ -225,9 +223,9 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = -1;
   }
 
-  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
-  current_process->getLocalFdListLock().release();
+  current_process->getLocalFdMapLock().release();
 
   debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
   return num_read;
@@ -237,12 +235,12 @@ size_t Syscall::close(size_t local_fd)
 {
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  current_process->getLocalFdListLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
 
   DescriptorDecryptor* fd_pair = current_process->deleteFromLocalFdMap(local_fd); // only this thread can wait on the condition
 
   if (!fd_pair) {
-    current_process->getLocalFdListLock().release();
+    current_process->getLocalFdMapLock().release();
     return -1;
   }
 
@@ -251,7 +249,7 @@ size_t Syscall::close(size_t local_fd)
     fd_pair->waitOnNoReferences();
   }
   // the pair is not in the list anymore, hence once this thread has successfully acquired the lock, the reference is 0 and no other thread can open it any more
-  current_process->getLocalFdListLock().release(); // we can
+  current_process->getLocalFdMapLock().release(); // we can
 
   size_t ret_val = 0;
 
@@ -278,7 +276,7 @@ size_t Syscall::open(size_t path, size_t flags)
   int32 global_fd = VfsSyscall::open((char*) path, flags);
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  ScopeLock lock(current_process->getLocalFdListLock());
+  ScopeLock lock(current_process->getLocalFdMapLock());
 
   DescriptorDecryptor* fd_pair = current_process->insertIntoLocalFdMap(global_fd);
   if (!fd_pair) {
@@ -297,7 +295,7 @@ size_t Syscall::pipe(int file_descriptor_array[2])
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  ScopeLock fd_lock(current_process->getLocalFdListLock()); // other threads shouldn't access the fd map until the pipe creation is done
+  ScopeLock fd_lock(current_process->getLocalFdMapLock()); // other threads shouldn't access the fd map until the pipe creation is done
 
   DescriptorDecryptor* local_fd_read = current_process->insertIntoLocalFdMap(fd_pipes);
   if (!local_fd_read) {
