@@ -125,7 +125,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
   size_t* schedule_thread;
 
   //printf("ENTERING LOCK\n");
-
+  pthread_spin_lock(&mutex->mutex_lock);
   if (mutex == 0 || mutex->init != 1){
     return -1;
   }
@@ -139,7 +139,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     thread_identification_pointer = (size_t*) rbp_iterator;
     rbp_iterator = *thread_identification_pointer;
   }
-  pthread_spin_lock(&mutex->mutex_lock);
+
   while (mutex->lock_status == 1){
     if (mutex->sleeper_list_start == 0) {
       mutex->sleeper_list_start = thread_identification_pointer;
@@ -496,7 +496,21 @@ int pthread_spin_lock(pthread_spinlock_t *lock)
  */
 int pthread_spin_trylock(pthread_spinlock_t *lock)
 {
-  return -1;
+  if (!lock || lock->pshared == -1 || lock->init == 0 || lock->lock_status == 1)
+  {
+    return -1;
+  }
+
+  size_t old_val = 1;
+  do
+  {
+    asm("xchg %0,%1"
+            : "=r" (old_val)
+            : "m" (lock->lock_status), "0" (old_val)
+            : "memory");
+  } while(old_val == 1);
+
+  return 0;
 }
 
 /**

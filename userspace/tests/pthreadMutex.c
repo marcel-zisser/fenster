@@ -19,10 +19,12 @@
 #define INVALID_UNLOCK_TEST "INVALID UNLOCK TEST"
 #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
 #define TRY_LOCK_TEST "TRY LOCK TEST"
+#define MULTIPLE_MUTEXES "MULTIPLE MUTEXES TEST"
 
 int global = 0;
 
 pthread_mutex_t first_lock;
+pthread_mutex_t second_lock;
 
 void increaseGlobal();
 void simpleIncreaseTest();
@@ -38,6 +40,7 @@ void lockBeforeInit();
 void invalidUnlock();
 void initDeletedLock();
 void trylockTest();
+void multipleMutexesTest();
 
 int main()
 {
@@ -50,9 +53,10 @@ int main()
   //deleteLockTwice();
   //lockAfterDelete();
   //lockBeforeInit();
-  invalidUnlock();
+  //invalidUnlock();
   //initDeletedLock();
   //trylockTest();
+  multipleMutexesTest();
 }
 
 void simpleIncreaseTest(){
@@ -185,4 +189,31 @@ void trylockTest(){
 
   //ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == 0, "LOCKING INVALID");
   //ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
+}
+
+void deadlocktry()
+{
+  pthread_mutex_init(&second_lock, NULL);
+  printf("Im in the function.\n");
+
+  pthread_mutex_lock(&first_lock);
+  pthread_mutex_lock(&second_lock);
+  pthread_mutex_unlock(&second_lock);
+  pthread_mutex_unlock(&first_lock);
+}
+
+void multipleMutexesTest()
+{
+  DEBUG(MULTIPLE_MUTEXES, "Starting Test\n");
+  pthread_t threadList[THREADCOUNT];
+  void* retVal;
+  pthread_mutex_init(&first_lock, NULL);
+
+  pthread_mutex_lock(&first_lock);
+  for(size_t i = 0; i < 1; i++)
+    pthread_create(&threadList[i], NULL, PTHREAD_FUNCTION_CAST(&deadlocktry), NULL);
+  pthread_mutex_unlock(&first_lock);
+
+  pthread_mutex_destroy(&second_lock);
+  DEBUG(MULTIPLE_MUTEXES, "Test finished\n");
 }
