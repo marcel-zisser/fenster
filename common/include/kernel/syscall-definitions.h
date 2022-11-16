@@ -3,6 +3,7 @@
 #define fd_stdin 0
 #define fd_stdout 1
 #define fd_stderr 2
+#define fd_pipes 3 // reserved fd for internal handling of pipes
 
 #define sc_exit 1
 #define sc_fork 2
@@ -33,9 +34,14 @@
 #define sc_usleep 2002
 #define sc_clock 2003
 
+#ifndef _BITS_TYPES_STRUCT_SCHED_PARAM
+#define _BITS_TYPES_STRUCT_SCHED_PARAM 1
+
 struct sched_param {
     int sched_priority;
 };
+
+#endif
 
 typedef struct Attribute
 {

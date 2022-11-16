@@ -82,7 +82,6 @@ void Condition::signal(pointer called_by, bool broadcast)
 //        currentThread->getName(), currentThread, getName(), this);
 //  debug(LOCK, "The signal is called by: ");
 //  kernel_debug_info->printCallInformation(called_by);
-
   assert(mutex_->isHeldBy(currentThread));
   checkInterrupts("Condition::signal");
   do
@@ -94,8 +93,8 @@ void Condition::signal(pointer called_by, bool broadcast)
 
     if(thread_to_be_woken_up)
     {
-      //debug(LOCK, "Condition: Thread %s (%p) being signaled for condition %s (%p).\n",
-      //      thread_to_be_woken_up->getName(), thread_to_be_woken_up, getName(), this);
+      debug(LOCK, "Condition: Thread %s (%p) being signaled for condition %s (%p).\n",
+            thread_to_be_woken_up->getName(), thread_to_be_woken_up, getName(), this);
 
       Scheduler::instance()->wake(thread_to_be_woken_up);
     }

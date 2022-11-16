@@ -10,6 +10,63 @@
 #include "ArchThreads.h"
 #include "offsets.h"
 #include "UserThread.h"
+#include "FileDescriptor.h"
+#include "DescriptorDecryptor.h"
+
+UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
+        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
+        is_initialized_(true), is_exiting_(false),
+        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
+        local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
+        thread_map_lock_("UserProcess::thread_map_"),
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
+
+  // map reserved fds
+  local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin, this);
+  local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout, this);
+  local_fd_map_[fd_stderr] = new DescriptorDecryptor(fd_stderr, fd_stderr, this);
+  // fd_pipes is never a valid fd, it is used internally to mark other fds as pipe fds
+  local_fd_map_[fd_pipes] = new DescriptorDecryptor(fd_pipes, -1, this);
+
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+}
+
+UserProcess::UserProcess(UserProcess &parent_process) :
+        pid_(ProcessRegistry::instance()->generateNextPid()),
+        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        is_initialized_(true), is_exiting_(false),
+        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
+        filename_(parent_process.filename_),
+        local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
+        thread_map_lock_(parent_process.thread_map_lock_.getName()),
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
+        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
+{
+  if (!loader_ || !fs_info_)
+    is_initialized_ = false;
+
+  if (is_initialized_)
+  {
+    parent_process.local_fd_map_lock_.acquire();
+    for (auto parent_mapping: parent_process.local_fd_map_)
+    {
+      auto child_mapping = new DescriptorDecryptor(*parent_mapping.second, this);
+
+      if (child_mapping->getGlobalFd() == -1) {
+        is_initialized_ = false;
+        delete child_mapping;
+        break;
+      }
+
+      local_fd_map_[parent_mapping.first] = child_mapping;
+    }
+    parent_process.local_fd_map_lock_.release();
+  }
+}
 
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
@@ -22,35 +79,22 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
         return nullptr;
     }
 
-  thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
-  user_process->createUserThread(0, 0, 0, default_attributes);
+    thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
+    user_process->createUserThread(0, 0, 0, default_attributes);
     return user_process;
 }
 
-UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)), loader_(Loader::createLoader(fd_)),
-        fs_info_(fs_info), filename_(filename), is_initialized_(true),
-        thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"), open_pipes_lock_("UserProcess::open_pipes_"),
-        process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
-}
 
 UserThread* UserProcess::createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr)
 {
   UserThread* new_thread = new UserThread(this, attr, start_routine, arg, pthread_wrapper);
-
   size_t active_threads = increaseActiveThreads();
 
   thread_map_lock_.acquire();
   thread_map_[new_thread->getTID()] = new_thread;
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld\n", getPid(), new_thread->getTID(),
-        active_threads);
-
+  debug(USERPROCESS, "[%ld] Thread added: %ld, Active threads: %zu\n", getPid(), new_thread->getTID(), active_threads);
   return new_thread;
 }
 
@@ -64,52 +108,8 @@ UserProcess* UserProcess::copyUserProcess(UserProcess* parent_process) {
     return nullptr;
   }
 
-  child_process->open_pipes_lock_.acquire();
-  for (auto &pair : child_process->open_pipes_)
-  {
-    size_t open_fds = 0;
-    Pipe* pipe = nullptr;
-    if(pair.first != -1U)
-    {
-      open_fds++;
-      ProcessRegistry::instance()->getPipeListLock().acquire();
-      pipe = ProcessRegistry::instance()->getPipeFromList(pair.first);
-      ProcessRegistry::instance()->getPipeListLock().release();
-    }
-    if(pair.second != -1U) {
-      open_fds++;
-      if(!pipe) {
-        ProcessRegistry::instance()->getPipeListLock().acquire();
-        pipe = ProcessRegistry::instance()->getPipeFromList(pair.second);
-        ProcessRegistry::instance()->getPipeListLock().release();
-      }
-    }
-
-    if (pipe)
-      pipe->changeOpenFiledescriptors(open_fds);
-  }
-  child_process->open_pipes_lock_.release();
-
-  auto* child_thread = child_process->copyUserThread((UserThread*)currentThread);
-
-  debug(USERPROCESS, "[PROCESS %ld] ADDED FORK-CALLING THREAD WITH ID: %ld\n", child_process->getPid(), child_thread->getTID());
+  child_process->copyUserThread((UserThread*)currentThread);
   return child_process;
-}
-UserProcess::UserProcess(UserProcess &parent_process) :
-        pid_(ProcessRegistry::instance()->generateNextPid()),
-        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
-        fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
-        filename_(parent_process.filename_), is_initialized_(true),
-        open_pipes_(ustl::list<ustl::pair<size_t, size_t>>(parent_process.open_pipes_)),
-        thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        open_pipes_lock_(parent_process.open_pipes_lock_.getName()),
-        process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
-{
-  if (!loader_ || !fs_info_)
-    is_initialized_ = false;
 }
 
 UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
@@ -121,9 +121,7 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   thread_map_[child_thread->getTID()] = child_thread;
   thread_map_lock_.release();
 
-  debug(USERPROCESS, "[PROCESS %ld] ADDED THREAD WITH ID: %ld ACTIVE THREADS: %ld THREAD COUNTER: %lu\n",
-        getPid(), child_thread->getTID(), active_threads, getThreadIDCount());
-
+  debug(USERPROCESS, "[%ld] Thread added: %ld, Active threads: %zu\n", getPid(), child_thread->getTID(), active_threads);
   return child_thread;
 }
 
@@ -135,18 +133,22 @@ UserProcess::~UserProcess() {
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
 
-  if (fd_ > 0)
+  if (fd_ != -1)
     VfsSyscall::close(fd_);
 
-  if (exec_fd_ > 0)
+  if (exec_fd_ != -1)
     VfsSyscall::close(exec_fd_);
 
   delete fs_info_;
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
+  for (auto fd_pair: local_fd_map_)
+    delete fd_pair.second;
+  debug(USERPROCESS, "Deleted the local fd map\n");
+
   if (is_initialized_)
-    ProcessRegistry::instance()->processExit(); //TODO:  should be in a predestructor -> holds locks
+    ProcessRegistry::instance()->processExit();
 }
 
 void UserProcess::processExit(size_t exit_code) {
@@ -168,7 +170,7 @@ void UserProcess::processExit(size_t exit_code) {
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
-  setFinished();
+  setExiting();
 }
 size_t UserProcess::getPid() const {
   return pid_;
@@ -200,8 +202,52 @@ ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
   return dead_thread_map_;
 }
 
-size_t UserProcess::generateNextTid()
+ustl::map<size_t, DescriptorDecryptor*> &UserProcess::getLocalFdMap() {
+  assert(local_fd_map_lock_.isHeldBy(currentThread));
+  return local_fd_map_;
+}
+
+DescriptorDecryptor* UserProcess::deleteFromLocalFdMap(size_t local_fd) {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
+  if (!local_fd_map_.count(local_fd)) {
+    return nullptr;
+  }
+
+  DescriptorDecryptor* global_fd = local_fd_map_[local_fd];
+  local_fd_map_.erase(local_fd);
+  debug(USERPROCESS, "Deleted local/global fd %zu/%d from the local fd map\n", local_fd, global_fd->getGlobalFd());
+
+  return global_fd;
+}
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
+  if (global_fd == -1)
+    return nullptr;
+
+  size_t local_fd;
+  do {
+    local_fd = local_fd_counter_++;
+  } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
+
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd, local_fd, this);
+  debug(USERPROCESS, "Inserted local/global fd %zu/%d into the local fd map\n", local_fd, global_fd);
+
+  return local_fd_map_[local_fd];
+}
+
+DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
+  if (!local_fd_map_.count(local_fd)) {
+    return nullptr;
+  }
+  return local_fd_map_[local_fd];
+}
+
+size_t UserProcess::generateNextTid() {
   thread_map_lock_.acquire();
   dead_thread_map_lock_.acquire();
   // increase the temp_counter as long as there is no free spot found in the map
@@ -245,16 +291,20 @@ Mutex &UserProcess::getDeadThreadMapLock() {
   return dead_thread_map_lock_;
 }
 
-Mutex &UserProcess::getOpenPipesLock() {
-  return open_pipes_lock_;
+Mutex &UserProcess::getLocalFdMapLock() {
+  return local_fd_map_lock_;
 }
 
 size_t UserProcess::incrementThreadIDCount() {
-  return ArchThreads::atomic_add(thread_id_counter_, 1);
+  size_t tid;
+  do {
+    tid = thread_id_counter_++;
+  } while(!tid);
+  return tid;
 }
 
 size_t UserProcess::getThreadIDCount() {
-  return ArchThreads::atomic_add(thread_id_counter_, 0);
+  return thread_id_counter_;
 }
 
 
@@ -279,7 +329,6 @@ void UserProcess::deleteFromThreadMap(size_t tid){
     return;
   }
 
-  debug(USERPROCESS, "The thread %zu is not in the thread map\n", tid);
   assert(false && "You are trying to delete a thread that is not in the thread map");
 }
 
@@ -292,7 +341,6 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
     return;
   }
 
-  debug(USERPROCESS, "The thread %zu is not in the dead thread map\n", tid);
   assert(false && "You are trying to delete a thread that is not in the dead thread thread map");
 }
 
@@ -434,14 +482,14 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
-void UserProcess::setFinished()
+void UserProcess::setExiting()
 {
-  ArchThreads::atomic_set(is_finished_, 1);
+  ArchThreads::atomic_set(is_exiting_, 1);
 }
 
-bool UserProcess::isFinished()
+bool UserProcess::isExiting()
 {
-  return ArchThreads::atomic_add(is_finished_, 0);
+  return ArchThreads::atomic_add(is_exiting_, 0);
 }
 
 UserProcess *UserProcess::getProcessToWaitOn() {
@@ -467,37 +515,4 @@ Condition &UserProcess::getRetvalCondition() {
 TimeLord* UserProcess::getTimeLord()
 {
   return &time_;
-}
-
-
-ustl::list<ustl::pair<size_t, size_t>> &UserProcess::getOpenPipes() {
-  assert(open_pipes_lock_.isHeldBy(currentThread));
-  return open_pipes_;
-}
-
-size_t UserProcess::closePipeFileDescriptor(size_t fd) {
-  size_t retVal = -1;
-
-  open_pipes_lock_.acquire();
-  for(auto &pair : open_pipes_)
-  {
-    if (pair.first == fd || pair.second == fd)
-    {
-      retVal = ProcessRegistry::instance()->closePipeFileDescriptor(fd);
-      if (pair.first == fd)
-        pair.first = -1;
-      else
-        pair.second = -1;
-    }
-
-    if (pair.first == -1U && pair.second == -1U)
-    {
-      open_pipes_.remove(pair);
-      open_pipes_lock_.release();
-      return retVal;
-    }
-  }
-  open_pipes_lock_.release();
-
-  return retVal;
 }

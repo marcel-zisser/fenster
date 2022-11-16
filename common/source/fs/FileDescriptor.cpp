@@ -9,16 +9,20 @@
 #include "Mutex.h"
 #include "ScopeLock.h"
 #include "File.h"
+#include "../kernel/syscall-definitions.h"
 
 FileDescriptorList global_fd_list;
 
-static size_t fd_num_ = 3;
+static size_t fd_num_ = 4;
 
 FileDescriptor::FileDescriptor(File* file) :
-    fd_(FileDescriptorList::getNextFdNumber()),
     file_(file)
 {
-    debug(VFS_FILE, "Create file descriptor %u\n", getFd());
+  do {
+    fd_ = ArchThreads::atomic_add(fd_num_, 1);
+  } while (isReservedFd(fd_));
+
+  debug(VFS_FILE, "Create file descriptor %u\n", getFd());
 }
 
 FileDescriptor::~FileDescriptor()
@@ -89,7 +93,7 @@ FileDescriptor* FileDescriptorList::getFileDescriptor(uint32 fd_num)
   return nullptr;
 }
 
-size_t FileDescriptorList::getNextFdNumber()
-{
-  return ArchThreads::atomic_add(fd_num_, 1);
+bool FileDescriptor::isReservedFd(uint32 fd) {
+  return fd == fd_stdin || fd == fd_stdout || fd == fd_stderr || fd == fd_pipes || fd == (uint32)-1;
+  // -1 is for error handlng
 }

@@ -93,27 +93,14 @@ void PageFaultHandler::enterPageFault(size_t address, bool user,
   //save previous state on stack of currentThread
   uint32 saved_switch_to_userspace = currentThread->switch_to_userspace_;
 
-  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule()){
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-    ((UserThread*)currentThread)->setupCanceledOnSchedule();
-  }
-  else {
-    currentThread->switch_to_userspace_ = 0;
-    currentThreadRegisters = currentThread->kernel_registers_;
-  }
-
+  currentThread->switch_to_userspace_ = 0;
+  currentThreadRegisters = currentThread->kernel_registers_;
   ArchInterrupts::enableInterrupts();
 
   handlePageFault(address, user, present, writing, fetch, saved_switch_to_userspace);
 
   ArchInterrupts::disableInterrupts();
   currentThread->switch_to_userspace_ = saved_switch_to_userspace;
-
-  if (currentThread->switch_to_userspace_ && ((UserThread*)currentThread)->isCanceledOnSchedule()){
-    debug(SCHEDULER, "Newly scheduled thread will be canceled asynchronously.\n");
-    ((UserThread*)currentThread)->setupCanceledOnSchedule();
-  }
-  else if (currentThread->switch_to_userspace_) {
+  if (currentThread->switch_to_userspace_)
     currentThreadRegisters = currentThread->user_registers_;
-  }
 }

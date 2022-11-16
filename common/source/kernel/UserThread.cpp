@@ -132,12 +132,14 @@ void UserThread::preDestructor(){
   loader_->arch_memory_.getArchMemoryLock().acquire();
   mutex_schedule_ = nullptr;
   mutex_sleeper_pointer_ = nullptr;
+
   for(auto vpn : virtual_pages_list_)
   {
     debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
   loader_->arch_memory_.getArchMemoryLock().release();
+
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
@@ -324,7 +326,7 @@ bool UserThread::schedulable()
 {
   bool retval;
   if (this->mutex_schedule_ != nullptr){
-    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isFinished());
+    retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isExiting());
   } else {
     retval = Thread::schedulable() && !isSleeping();
   }
@@ -341,7 +343,7 @@ bool UserThread::isCanceledOnSyscall()
   {
     return true;
   }
-  else if (user_process_->isFinished())
+  else if (user_process_->isExiting())
   {
     return true;
   }
@@ -354,7 +356,7 @@ bool UserThread::isCanceledOnSchedule()
   {
     return true;
   }
-  else if (user_process_->isFinished())
+  else if (user_process_->isExiting())
   {
     return true;
   }

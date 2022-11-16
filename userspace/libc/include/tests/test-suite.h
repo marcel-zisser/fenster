@@ -1,6 +1,3 @@
-//
-// Created by whiletrue on 09.11.22.
-//
 
 #ifndef SWEB_TEST_SUITE_H
 #define SWEB_TEST_SUITE_H

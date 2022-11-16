@@ -20,6 +20,7 @@ class FileDescriptor
     virtual ~FileDescriptor();
     uint32 getFd() { return fd_; }
     File* getFile() { return file_; }
+    static bool isReservedFd(uint32 fd);
 
     friend File;
 };
@@ -33,7 +34,6 @@ public:
     int add(FileDescriptor* fd);
     int remove(FileDescriptor* fd);
     FileDescriptor* getFileDescriptor(uint32 fd);
-    static size_t getNextFdNumber();
 
 private:
     ustl::list<FileDescriptor*> fds_;

@@ -10,6 +10,23 @@
 
 int main()
 {
+
+//  int pipefd[2];
+//  pid_t cpid;
+//  char buf;
+//
+//  if (pipe(pipefd) == -1) {
+//    printf("Pipe failed!\n");
+//    exit(EXIT_FAILURE);
+//  }
+//  printf("initial fds: %d %d\n", pipefd[0], pipefd[1]);
+//
+//  write(pipefd[1], "Hello World", 12);
+//  char buffer[12];
+//  read(pipefd[0], buffer, 12);
+//
+//  printf("message from pipe: %s", buffer);
+
   int pipefd[2];
   pid_t cpid;
   char buf;
@@ -18,6 +35,7 @@ int main()
     printf("Pipe failed!\n");
     exit(EXIT_FAILURE);
   }
+  printf("initial fds: %d %d\n", pipefd[0], pipefd[1]);
 
   cpid = fork();
   if (cpid == -1) {
@@ -25,6 +43,7 @@ int main()
   }
 
   if (cpid == 0) {    /* Child reads from pipe */
+    printf("child fds: %d %d\n", pipefd[0], pipefd[1]);
     close(pipefd[1]);          /* Close unused write end */
 
     while (read(pipefd[0], &buf, 1) > 0)
@@ -35,6 +54,7 @@ int main()
     exit(EXIT_SUCCESS);
 
   } else {            /* Parent writes argv[1] to pipe */
+    printf("parent fds: %d %d\n", pipefd[0], pipefd[1]);
     sleep(3);
     char* str1 = "TEST";
     char* str2 = "BLABLABLA";

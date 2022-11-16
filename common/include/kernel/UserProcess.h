@@ -9,6 +9,7 @@
 #include "Pipe.h"
 
 class UserThread;
+class DescriptorDecryptor;
 
 class UserProcess
 {
@@ -27,12 +28,11 @@ class UserProcess
 
     UserThread *getFirstUserThread();
 
-    // Always returns a valid user process or a null pointer on a failure
+    // Always returns a valid user process or a null pointer on failure
     static UserProcess* createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info);
     static UserProcess* copyUserProcess(UserProcess* parent_process);
     UserThread* createUserThread(void* start_routine, void* arg, void* pthread_wrapper, thread_creation_attr attr);
     UserThread* copyUserThread(UserThread* parent_thread);
-
 
   // Getters
     size_t getPid() const;
@@ -40,22 +40,29 @@ class UserProcess
     int32 getFd() const;
     int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
-    size_t getThreadIDCount();
-    ustl::map<size_t, UserThread*> &getThreadMap();
-    ustl::map<size_t, size_t> &getDeadThreadMap();
-    ustl::list<ustl::pair<size_t, size_t>> &getOpenPipes();
-
     TimeLord* getTimeLord();
-    UserThread* getUserThread(size_t thread_id);
-    uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
+
+  uint64 getRandomVPN(size_t num_stack_pages, size_t num_guard_pages);
     uint64 getSpecificVPN(size_t num_stack_pages, size_t num_guard_pages, void* stack_addr);
 
     Mutex &getThreadMapLock();
-    Mutex &getDeadThreadMapLock();
-    Mutex &getOpenPipesLock();
+    ustl::map<size_t, UserThread*> &getThreadMap();
+    void deleteFromThreadMap(size_t tid);
+    UserThread* getUserThread(size_t thread_id);
 
-    size_t getActiveThreadCount();
-    void clearThreads();
+    Mutex &getDeadThreadMapLock();
+    ustl::map<size_t, size_t> &getDeadThreadMap();
+    void deleteDeadThreadFromMap(size_t tid);
+    bool isInDeadThreadMap(const size_t thread_id);
+
+    Mutex &getLocalFdMapLock();
+    ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
+    DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
+    DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
+    DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
+    void unmapLocalFds();
+
+  void clearThreads();
 
     // Setters
     void setFd(int32 fd);
@@ -65,19 +72,19 @@ class UserProcess
 
     size_t decreaseActiveThreads();
     size_t increaseActiveThreads();
+    size_t getActiveThreadCount();
+
     size_t incrementThreadIDCount();
-    void deleteFromThreadMap(size_t tid);
-    void deleteDeadThreadFromMap(size_t tid);
+    size_t getThreadIDCount();
 
     size_t generateNextTid();
-    bool isInDeadThreadMap(const size_t thread_id);
 
     bool isReservedVPN(size_t vpn) const;
     bool isGuadVPN(size_t vpn) const;
 
-    void setFinished();
+    bool isExiting();
+    void setExiting();
     void processExit(size_t exit_code);
-    bool isFinished();
 
     size_t is_execing = 0;
 
@@ -86,28 +93,31 @@ class UserProcess
     ustl::list<Condition*>& getWaitCondList();
     Condition & getRetvalCondition();
 
-    size_t closePipeFileDescriptor(size_t fd);
 
 private:
     size_t pid_;
+
     int32 fd_;
     int32 exec_fd_ = -1;
+
+    bool is_initialized_;
+    size_t is_exiting_;
+
     Loader* loader_;
     FileSystemInfo* fs_info_;
     ustl::string filename_;
-    bool is_initialized_;
-    size_t is_finished_;
+
+    Mutex local_fd_map_lock_;
+    ustl::map<size_t, DescriptorDecryptor*> local_fd_map_;
+    ustl::atomic<size_t> local_fd_counter_ = 4;
 
     ustl::map<size_t, UserThread*> thread_map_;
     ustl::map<size_t, size_t> dead_thread_map_;
-    ustl::list<ustl::pair<size_t, size_t>> open_pipes_;
-
-    size_t thread_id_counter_ = 0;
+    ustl::atomic<size_t> thread_id_counter_ = 1;
     size_t active_threads_ = 0;
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
-    Mutex open_pipes_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);

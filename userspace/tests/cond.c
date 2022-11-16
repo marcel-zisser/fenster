@@ -5,7 +5,7 @@
 #include "pthread.h"
 #include "semaphore.h"
 #include "assert.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define THREADCOUNT 10
 #define SIMPLE_SIGNAL "SIMPLE SIGNAL TEST"

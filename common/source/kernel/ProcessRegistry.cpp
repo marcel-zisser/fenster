@@ -196,9 +196,7 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
   process_map_lock_.release();
 
 check_dead_process_map:
-  debug(PROCESS_REG, "1\n");
   dead_process_map_lock_.acquire();
-  debug(PROCESS_REG, "2\n");
   if (isInDeadProcessMap(pid)) {
 
     debug(SYSCALL, "Process %zu is in the dead process map\n", pid);
@@ -209,16 +207,13 @@ check_dead_process_map:
     syscall_return_value = pid;
   }
   dead_process_map_lock_.release();
-  debug(PROCESS_REG, "3\n");
 exit:
   // Waitpid Man Page: if the value of the argument stat_loc is not a null pointer, information shall be stored in
   // the location pointed to by stat_loc.
-  debug(PROCESS_REG, "4\n");
   if (stat_loc && (syscall_return_value == pid)) {
-    debug(PROCESS_REG, "5\n");
     *stat_loc = retval;
   }
-  debug(PROCESS_REG, "6\n");
+
   return syscall_return_value;
 }
 
@@ -287,113 +282,72 @@ ustl::list<Pipe*> &ProcessRegistry::getPipeList() {
   return pipe_list_;
 }
 
-size_t ProcessRegistry::closePipeFileDescriptor(size_t fd) {
-  size_t retVal = -1;
-
+size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
   ScopeLock lock(pipe_list_lock_);
-  Pipe* pipe = getPipeFromList(fd);
 
-  if (pipe->getWritePipeFd() == fd)
-  {
-    pipe->setEof(pipe->getWriteOffset());
-    pipe->changeOpenFiledescriptors(-1);
-    retVal = 0;
-  }
-  else if (pipe->getReadPipeFd() == fd)
-  {
-    pipe->changeOpenFiledescriptors(-1);
-    retVal = 0;
+  debug(PROCESS_REG, "1 closing file descriptor: %zu\n", local_fd);
+  Pipe* pipe = getPipeFromList(local_fd);
+  if (!pipe) {
+    return -1;
   }
 
-  if (pipe->getNumberOfOpenFileDescriptors() == 0)
+  pipe->removeFd(local_fd);
+
+  if (pipe->getNumberOfOpenReadFileDescriptors() == 0 && pipe->getNumberOfOpenWriteFileDescriptors() == 0)
   {
-    PageManager::instance()->freePPN(pipe->getPPN());
     pipe_list_.remove(pipe);
     delete pipe;
-    return retVal;
   }
-  return retVal;
+
+  return 0;
 }
 
-size_t ProcessRegistry::writeToPipe(size_t fd, __attribute((unused)) char *buffer, size_t size) {
-  pipe_list_lock_.acquire();
-  Pipe *pipe = getPipeFromList(fd);
+size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char *buffer, size_t count) {
+  ScopeLock lock(pipe_list_lock_);
+  Pipe *pipe = getPipeFromList(local_fd);
+  debug(PROCESS_REG, "write ProcessReg pipe: %p, fd %zu\n", pipe, local_fd);
 
-  if (pipe) {
-    ScopeLock lock(pipe->getPipeLock());
-    pipe_list_lock_.release();
-
-    if (pipe->getWritePipeFd() == fd)
-    {
-      size_t writable_size = (PAGE_SIZE - pipe->getWriteOffset() >= size) ? size : (PAGE_SIZE - pipe->getWriteOffset());
-      memcpy((void *) (ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getWriteOffset()), buffer,
-             writable_size);
-      pipe->setWriteOffset(pipe->getWriteOffset() + writable_size);
-
-      pipe->getContentAvailable().signal();
-      return writable_size;
-    }
-    else
-    {
-      return -1;
-    }
-  }
-  pipe_list_lock_.release();
-  return -1;
-}
-
-size_t ProcessRegistry::readFromPipe(size_t fd, char *buffer, size_t count) {
-  pipe_list_lock_.acquire();
-  Pipe* pipe = getPipeFromList(fd);
-
-  if (pipe)
+  if (!pipe || pipe->getWritePipeFd() != local_fd)
   {
-    ScopeLock lock(pipe->getPipeLock());
-    pipe_list_lock_.release();
-    if (pipe->getReadPipeFd() == fd)
-    {
-      if (pipe->getEof() != 0 && pipe->getReadOffset() == pipe->getEof())
-      {
-        return 0;
-      }
-      if(pipe->getReadOffset() == pipe->getWriteOffset())
-      {
-        pipe->getContentAvailable().wait();
-      }
-
-      size_t readable_size = (count < pipe->getWriteOffset() - pipe->getReadOffset()) ? count : (pipe->getWriteOffset() - pipe->getReadOffset());
-      memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(pipe->getPPN()) + pipe->getReadOffset()), readable_size);
-      pipe->setReadOffset(pipe->getReadOffset() + readable_size);
-      return readable_size;
-    }
-    else
-    {
-      return -1;
-    }
+    return -1;
   }
 
-  pipe_list_lock_.release();
-  return -1;
+  debug(PROCESS_REG, "write: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+
+  return pipe->write(buffer, count);
 }
 
-Pipe* ProcessRegistry::createPipe() {
-  pipe_list_lock_.acquire();
-  Pipe* pipe = new Pipe();
+size_t ProcessRegistry::readFromPipe(size_t local_fd, char *buffer, size_t count) {
+  ScopeLock lock(pipe_list_lock_);
+  Pipe* pipe = getPipeFromList(local_fd);
+  debug(PROCESS_REG, "read ProcessReg pipe: %p, fd: %zu\n", pipe, local_fd);
+
+  if (!pipe || pipe->getReadPipeFd() != local_fd) {
+    return -1;
+  }
+
+  debug(PROCESS_REG, "read: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+
+  return pipe->read(buffer, count);
+}
+
+Pipe* ProcessRegistry::createPipe(size_t local_fd_read, size_t local_fd_write) {
+  assert(pipe_list_lock_.isHeldBy(currentThread)); // we will be returning a pointer which should not be accessed without the lock
+
+  Pipe* pipe = new Pipe(local_fd_read, local_fd_write);
   pipe_list_.push_back(pipe);
-  pipe_list_lock_.release();
 
   return pipe;
 }
 
-Pipe *ProcessRegistry::getPipeFromList(size_t fd) {
+Pipe *ProcessRegistry::getPipeFromList(size_t local_fd) {
   assert(pipe_list_lock_.isHeldBy(currentThread));
-  Pipe* retVal = nullptr;
 
   for(auto pipe : pipe_list_)
   {
-    if (fd == pipe->getReadPipeFd() || fd == pipe->getWritePipeFd())
-      retVal = pipe;
+    if (local_fd == pipe->getReadPipeFd() || local_fd == pipe->getWritePipeFd())
+      return pipe;
   }
 
-  return retVal;
+  return nullptr;
 }

@@ -12,6 +12,7 @@
 #include "PageManager.h"
 #include "Pipe.h"
 #include "FileDescriptor.h"
+#include "DescriptorDecryptor.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -138,14 +139,10 @@ size_t Syscall::fork()
 {
   UserProcess* parent_process = ((UserThread*)currentThread)->getUserProcess();
   size_t child_process_id = ProcessRegistry::instance()->forkProcess(parent_process);
-
-  // TODO: remove as assert later, the fork sould be allowed to fail, i think
-  assert(child_process_id != -1U && "Fork failed, -1 returned as pid of the child process"); // child process id should be -1 to indicate that fork has failed
-
   return child_process_id;
 }
 
-size_t Syscall::write(size_t fd, pointer buffer, size_t size)
+size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
 {
   //WARNING: this might fail if Kernel PageFaults are not handled
   if ((buffer >= USER_BREAK) || (buffer + size > USER_BREAK))
@@ -153,57 +150,117 @@ size_t Syscall::write(size_t fd, pointer buffer, size_t size)
     return -1U;
   }
 
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+
+  fd_pair->openReference();
+  current_process->getLocalFdMapLock().release();
+
   size_t num_written = 0;
 
-  if (fd == fd_stdout) //stdout
-  {
-    debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
+  if (fd_pair->getGlobalFd() == fd_stdout) {
     kprintf("%.*s", (int)size, (char*) buffer);
     num_written = size;
   }
-  else if (VfsSyscall::getFileDescriptor(fd))
-  {
-    num_written = VfsSyscall::write(fd, (char*) buffer, size);
+  else if (fd_pair->getGlobalFd() == fd_pipes) {
+    num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
   }
-  else
-  {
-    num_written = ProcessRegistry::instance()->writeToPipe(fd, (char*) buffer, size);
+  else if (fd_pair->getGlobalFd() != -1) {
+    num_written = VfsSyscall::write(fd_pair->getGlobalFd(), (char*) buffer, size);
   }
+  else {
+    num_written = -1;
+  }
+
+  current_process->getLocalFdMapLock().acquire();
+  fd_pair->closeReference();
+  current_process->getLocalFdMapLock().release();
+
+  debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
   return num_written;
+
 }
 
-size_t Syscall::read(size_t fd, pointer buffer, size_t count)
+size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 {
   if ((buffer >= USER_BREAK) || (buffer + count > USER_BREAK))
   {
     return -1U;
   }
 
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+
+  fd_pair->openReference();
+  current_process->getLocalFdMapLock().release();
+
+  debug(SYSCALL, "global: %d, local: %zu\n", fd_pair->getGlobalFd(), local_fd);
+
   size_t num_read = 0;
 
-  if (fd == fd_stdin)
-  {
-    //this doesn't! terminate a string with \0, gotta do that yourself
-    num_read = currentThread->getTerminal()->readLine((char*) buffer, count);
-    debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
+  if (fd_pair->getGlobalFd()  == fd_stdin) {
+    num_read = currentThread->getTerminal()->readLine((char*) buffer, count); //this doesn't! terminate a string with \0, gotta do that yourself
   }
-  else if (VfsSyscall::getFileDescriptor(fd))
-  {
-    num_read = VfsSyscall::read(fd, (char*) buffer, count);
-  } else
-  {
-    num_read = ProcessRegistry::instance()->readFromPipe(fd, (char*) buffer, count);
+  else if (fd_pair->getGlobalFd() == fd_pipes) {
+    num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
   }
+  else if (fd_pair->getGlobalFd() != -1) {
+    num_read = VfsSyscall::read(fd_pair->getGlobalFd(), (char*) buffer, count);
+  }
+  else {
+    num_read = -1;
+  }
+
+  current_process->getLocalFdMapLock().acquire();
+  fd_pair->closeReference();
+  current_process->getLocalFdMapLock().release();
+
+  debug(SYSCALL, "Syscall::read: %.*s\n", (int)num_read, (char*) buffer);
   return num_read;
 }
 
-size_t Syscall::close(size_t fd)
+size_t Syscall::close(size_t local_fd)
 {
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  if (VfsSyscall::getFileDescriptor(fd))
-    return VfsSyscall::close(fd);
-  else
-    return current_process->closePipeFileDescriptor(fd);
+
+  current_process->getLocalFdMapLock().acquire();
+
+  DescriptorDecryptor* fd_pair = current_process->deleteFromLocalFdMap(local_fd); // only this thread can wait on the condition
+
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+
+  debug(SYSCALL, "close: reference count: %zu, local_fd: %zu, global_fd: %d", fd_pair->getReferenceCount(), fd_pair->getLocalFd(), fd_pair->getGlobalFd());
+  while (fd_pair->getReferenceCount() != 0) { // a reading thread may acquire the lock first and open a reference
+    fd_pair->waitOnNoReferences();
+  }
+  // the pair is not in the list anymore, hence once this thread has successfully acquired the lock, the reference is 0 and no other thread can open it any more
+  current_process->getLocalFdMapLock().release(); // we can
+
+  size_t ret_val = 0;
+
+  if (fd_pair->getGlobalFd() == -1) {
+    ret_val = -1;
+  }
+  else {
+    delete fd_pair;
+  }
+
+  return ret_val;
 }
 
 size_t Syscall::open(size_t path, size_t flags)
@@ -212,26 +269,48 @@ size_t Syscall::open(size_t path, size_t flags)
   {
     return -1U;
   }
-  return VfsSyscall::open((char*) path, flags);
+
+  int32 global_fd = VfsSyscall::open((char*) path, flags);
+
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+  ScopeLock lock(current_process->getLocalFdMapLock());
+
+  DescriptorDecryptor* fd_pair = current_process->insertIntoLocalFdMap(global_fd);
+  if (!fd_pair) {
+    return -1;
+  }
+
+  return fd_pair->getLocalFd();
 }
 
 size_t Syscall::pipe(int file_descriptor_array[2])
 {
-  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
-  if(file_descriptor_array && (pointer)file_descriptor_array <= USER_BREAK)
+  if(!file_descriptor_array || (pointer)file_descriptor_array >= USER_BREAK || (pointer)(file_descriptor_array + 2) > USER_BREAK)
   {
-    Pipe* pipe = ProcessRegistry::instance()->createPipe();
-    current_process->getOpenPipesLock().acquire();
-    current_process->getOpenPipes().push_back(ustl::pair<size_t, size_t>(pipe->getReadPipeFd(), pipe->getWritePipeFd()));
-    current_process->getOpenPipesLock().release();
-    pipe->changeOpenFiledescriptors(2);
-
-    file_descriptor_array[0] = pipe->getReadPipeFd();
-    file_descriptor_array[1] = pipe->getWritePipeFd();
-    return 0;
+    return -1;
   }
 
-  return -1;
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  ScopeLock fd_lock(current_process->getLocalFdMapLock()); // other threads shouldn't access the fd map until the pipe creation is done
+
+  DescriptorDecryptor* local_fd_read = current_process->insertIntoLocalFdMap(fd_pipes);
+  if (!local_fd_read) {
+    return -1;
+  }
+
+  DescriptorDecryptor* local_fd_write = current_process->insertIntoLocalFdMap(fd_pipes);
+  if (!local_fd_write) {
+    return -1;
+  }
+
+  ScopeLock pipe_lock(ProcessRegistry::instance()->getPipeListLock());
+  Pipe* pipe = ProcessRegistry::instance()->createPipe(local_fd_read->getLocalFd(), local_fd_write->getLocalFd());
+
+  file_descriptor_array[0] = pipe->getReadPipeFd();
+  file_descriptor_array[1] = pipe->getWritePipeFd();
+
+  return 0;
 }
 
 void Syscall::outline(size_t port, pointer text)
@@ -446,6 +525,7 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
 
       if (check_thread_for_loop_join == current_thread) {
         debug(SYSCALL, "Deadlock: the join will create a loop deadlock\n");
+        current_process->getThreadMapLock().release();
         goto exit;
       }
     }

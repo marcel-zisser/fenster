@@ -5,7 +5,7 @@
 #include "pthread.h"
 #include "semaphore.h"
 #include "assert.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define THREADCOUNT 200
 #define SIMPLE_INCREASE "SIMPLE GLOBAL VARIABLE INCR TEST"
