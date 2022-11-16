@@ -1,7 +1,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "assert.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 #include "pthread.h"
 
 #define BASIC_FORK_TEST "Basic Fork Test"

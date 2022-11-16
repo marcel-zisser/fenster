@@ -5,7 +5,7 @@
 #include "pthread.h"
 #include "stdio.h"
 #include "assert.h"
-#include "test-suite.h"
+#include "./tests/test-suite.h"
 
 #define CANCEL_SYNC "Basic synchronous cancel Test"
 #define CANCEL_ASYNC "Basic asynchronous cancel Test"
