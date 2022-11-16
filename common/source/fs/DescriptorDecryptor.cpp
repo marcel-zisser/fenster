@@ -20,7 +20,6 @@ DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, Us
   has_no_references_(&child_process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
 
   assert(currentThread->loader_ && "Only user threads should be able to reference GlobalFs");
-  assert(((UserThread *) currentThread)->getUserProcess()->getLocalFdMapLock().isHeldBy(currentThread) && "The map of the process must be locked while openeng a reference");
 
   size_t local_fd = parent_mapping.local_fd_;
   int32 global_fd = parent_mapping.global_fd_;
@@ -41,6 +40,8 @@ DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, Us
   {
     global_fd_ = VfsSyscall::copy(global_fd);
   }
+
+  assert(global_fd_ != -1);
 }
 
 DescriptorDecryptor::~DescriptorDecryptor() {

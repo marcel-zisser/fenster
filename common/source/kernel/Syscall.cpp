@@ -256,11 +256,8 @@ size_t Syscall::close(size_t local_fd)
   if (fd_pair->getGlobalFd() == -1) {
     ret_val = -1;
   }
-  else if (fd_pair->getGlobalFd() == fd_pipes) {
-    delete fd_pair;
-  }
   else {
-    ret_val = VfsSyscall::close(fd_pair->getGlobalFd());
+    delete fd_pair;
   }
 
   return ret_val;
