@@ -124,6 +124,7 @@ void Pipe::changeNumberOfWriteFs(size_t amount)
   if (this->number_open_write_fds == 0)
   {
     write_pipe_fd_ = -1;
+    setEof(getWriteOffset());
     getContentAvailable().broadcast();
   }
 }
@@ -144,7 +145,6 @@ void Pipe::removeFd(size_t fd) {
 
   if (write_pipe_fd_ == fd)
   {
-    setEof(getWriteOffset());
     changeNumberOfWriteFs(-1);
   }
   else if (read_pipe_fd_ == fd)
@@ -158,21 +158,24 @@ void Pipe::removeFd(size_t fd) {
 
 size_t Pipe::write(char* buffer, size_t count) {
   assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
+  debug(USERPROCESS, "pipe: trying to write: %s\n", buffer);
 
   size_t writable_size = (PAGE_SIZE - getWriteOffset() >= count) ? count : (PAGE_SIZE - getWriteOffset());
   memcpy((void *) (ArchMemory::getIdentAddressOfPPN(getPPN()) + getWriteOffset()), buffer, writable_size);
   setWriteOffset(getWriteOffset() + writable_size);
+  debug(USERPROCESS, "pipe: written: %s\n", (char*)ArchMemory::getIdentAddressOfPPN(getPPN()));
   getContentAvailable().broadcast();
+
   return writable_size;
 }
 
 size_t Pipe::read(char* buffer, size_t count) {
   assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
 
-  if (getEof() != 0 && getReadOffset() == getEof())
-  {
-    return 0;
-  }
+//  if (getEof() != 0 && getReadOffset() == getEof())
+//  {
+//    return 0;
+//  }
 
   while (getReadOffset() == getWriteOffset() && write_pipe_fd_ != (size_t)-1)
   {
@@ -182,6 +185,8 @@ size_t Pipe::read(char* buffer, size_t count) {
   size_t readable_size = (count < getWriteOffset() - getReadOffset()) ? count : (getWriteOffset() - getReadOffset());
   memcpy((void*)buffer, (void*)(ArchMemory::getIdentAddressOfPPN(getPPN()) + getReadOffset()), readable_size);
   setReadOffset(getReadOffset() + readable_size);
+  debug(USERPROCESS, "pipe: read: %s\n", buffer);
+
   return readable_size;
 }
 

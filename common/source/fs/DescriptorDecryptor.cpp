@@ -6,11 +6,12 @@
 #include "FileDescriptor.h"
 #include "ProcessRegistry.h"
 
-DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd) :
+DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process) :
         global_fd_(global_fd),
         local_fd_(local_fd),
         reference_count_(0),
-        has_no_references_(&((UserThread*)currentThread)->getUserProcess()->getLocalFdListLock(), "DescriptorDecryptor::has_no_references_") {}
+        has_no_references_(&process->getLocalFdListLock(), "DescriptorDecryptor::has_no_references_") {
+}
 
 DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, UserProcess* child_process) :
   global_fd_(-1),

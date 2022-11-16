@@ -285,7 +285,7 @@ ustl::list<Pipe*> &ProcessRegistry::getPipeList() {
 size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
   ScopeLock lock(pipe_list_lock_);
 
-  debug(PROCESS_REG, "closing file descriptor: %zu\n", local_fd);
+  debug(PROCESS_REG, "1 closing file descriptor: %zu\n", local_fd);
   Pipe* pipe = getPipeFromList(local_fd);
   if (!pipe) {
     return -1;
@@ -305,12 +305,14 @@ size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
 size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char *buffer, size_t count) {
   ScopeLock lock(pipe_list_lock_);
   Pipe *pipe = getPipeFromList(local_fd);
-  debug(PROCESS_REG, "write: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+  debug(PROCESS_REG, "write ProcessReg pipe: %p, fd %zu\n", pipe, local_fd);
 
   if (!pipe || pipe->getWritePipeFd() != local_fd)
   {
     return -1;
   }
+
+  debug(PROCESS_REG, "write: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
 
   return pipe->write(buffer, count);
 }
@@ -318,12 +320,13 @@ size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char 
 size_t ProcessRegistry::readFromPipe(size_t local_fd, char *buffer, size_t count) {
   ScopeLock lock(pipe_list_lock_);
   Pipe* pipe = getPipeFromList(local_fd);
-  debug(PROCESS_REG, "read: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
+  debug(PROCESS_REG, "read ProcessReg pipe: %p, fd: %zu\n", pipe, local_fd);
 
   if (!pipe || pipe->getReadPipeFd() != local_fd) {
     return -1;
   }
 
+  debug(PROCESS_REG, "read: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
 
   return pipe->read(buffer, count);
 }

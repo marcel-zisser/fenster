@@ -24,11 +24,11 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
 
   // map reserved fds
-  local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin);
-  local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout);
-  local_fd_map_[fd_stderr] = new DescriptorDecryptor(fd_stderr, fd_stderr);
+  local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin, this);
+  local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout, this);
+  local_fd_map_[fd_stderr] = new DescriptorDecryptor(fd_stderr, fd_stderr, this);
   // fd_pipes is never a valid fd, it is used internally to mark other fds as pipe fds
-  local_fd_map_[fd_pipes] = new DescriptorDecryptor(fd_pipes, -1);
+  local_fd_map_[fd_pipes] = new DescriptorDecryptor(fd_pipes, -1, this);
 
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
@@ -231,7 +231,7 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
     local_fd = local_fd_counter_++;
   } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
 
-  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd,local_fd);
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd, local_fd, this);
   debug(USERPROCESS, "Inserted local/global fd %zu/%d into the local fd map\n", local_fd, global_fd);
 
   return local_fd_map_[local_fd];

@@ -12,7 +12,7 @@ class UserProcess;
 
 class DescriptorDecryptor {
 public:
-  DescriptorDecryptor(int32 global_fd, size_t local_fd);
+  DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process);
   DescriptorDecryptor(DescriptorDecryptor& parent_mapping,  UserProcess* child_process);
   ~DescriptorDecryptor();
 

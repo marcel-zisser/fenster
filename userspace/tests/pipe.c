@@ -10,6 +10,23 @@
 
 int main()
 {
+
+//  int pipefd[2];
+//  pid_t cpid;
+//  char buf;
+//
+//  if (pipe(pipefd) == -1) {
+//    printf("Pipe failed!\n");
+//    exit(EXIT_FAILURE);
+//  }
+//  printf("initial fds: %d %d\n", pipefd[0], pipefd[1]);
+//
+//  write(pipefd[1], "Hello World", 12);
+//  char buffer[12];
+//  read(pipefd[0], buffer, 12);
+//
+//  printf("message from pipe: %s", buffer);
+
   int pipefd[2];
   pid_t cpid;
   char buf;
