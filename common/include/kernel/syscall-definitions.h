@@ -11,6 +11,7 @@
 #define sc_write 4
 #define sc_open 5
 #define sc_close 6
+#define sc_getcwd 18
 #define sc_lseek 19
 #define sc_dup 20
 #define sc_dup2 21
