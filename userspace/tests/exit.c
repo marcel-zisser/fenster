@@ -19,7 +19,7 @@ void thread_call_exit_while_creating_test();
 int main()
 {
   all_threads_call_exit_test();
-  thread_call_exit_while_creating_test();
+  //thread_call_exit_while_creating_test();
 }
 
 
