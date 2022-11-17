@@ -45,7 +45,7 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0),
-        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_"),
+        thread_to_join_(nullptr), retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");

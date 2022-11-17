@@ -3,12 +3,14 @@
 #include "assert.h"
 #include "./tests/test-suite.h"
 #include "pthread.h"
+#include "wait.h"
 
 #define BASIC_FORK_TEST "Basic Fork Test"
 #define FORK_IN_LOOP "Fork in Loop Test"
 #define FORK_TWICE "Fork Twice Test"
 #define FORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS "Fork and access parent process page"
 #define XFORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS "Fork x times and access parent process page"
+#define CREATE_THREAD_AFTER_FORK "Create a thread after forking"
 
 void basicForkTest();
 void forkInLoop();
@@ -16,6 +18,7 @@ void forkTwice();
 void forkAccessParentProcessPage();
 void writeOnStack();
 void forkForkForkForkForkAccessParentProcessPage();
+void forkAndCreateNewThread();
 
 pthread_mutex_t lock;
 size_t* global_pointer;
@@ -26,7 +29,8 @@ int main(int argc, char **argv)
   //forkInLoop();
   //forkTwice();
   //forkAccessParentProcessPage();
-  forkForkForkForkForkAccessParentProcessPage();
+//  forkForkForkForkForkAccessParentProcessPage();
+  forkAndCreateNewThread();
 }
 
 void basicForkTest()
@@ -136,4 +140,28 @@ void forkForkForkForkForkAccessParentProcessPage(){
   fork();
 
   ASSERT_TRUE(*global_pointer == 45, "ACCESS TO PARENT PAGE FAILED");
+}
+
+void simple_function()
+{
+  printf("TEST\n");
+}
+
+void forkAndCreateNewThread()
+{
+  DEBUG(CREATE_THREAD_AFTER_FORK, "Starting Testcase");
+  pthread_t thread;
+
+  int pid = fork();
+
+  if(pid == 0)
+  {
+    pthread_create(&thread, NULL, PTHREAD_FUNCTION_CAST(&simple_function), NULL);
+    sleep(5);
+    pthread_join(thread, NULL);
+  } else
+  {
+    waitpid(pid, NULL, NULL);
+  }
+  pthread_exit(0);
 }
