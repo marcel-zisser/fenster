@@ -521,9 +521,12 @@ int pthread_spin_trylock(pthread_spinlock_t *lock)
  */
 int pthread_spin_unlock(pthread_spinlock_t *lock)
 {
-  if (lock->lock_status == 1 && lock->init == 1)
+  if (lock->init == 1)
   {
-    lock->lock_status = 0;
+    asm("lock xchg %0,%1"
+            :
+            : "m" (lock->lock_status), "i" (0)
+            : "memory");
     return 0;
   }
   return -1;
