@@ -264,7 +264,6 @@ void ProcessRegistry::deleteFromProcessMap(size_t pid) {
   }
 
   debug(USERPROCESS, "The process %zu is not in the process map\n", pid);
-  assert(false && "You are trying to delete a process that is not in the process map");
 }
 
 Mutex &ProcessRegistry::getDeadProcessMapLock() {
