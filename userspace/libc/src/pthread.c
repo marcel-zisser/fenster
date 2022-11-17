@@ -523,11 +523,7 @@ int pthread_spin_unlock(pthread_spinlock_t *lock)
 {
   if (lock->init == 1)
   {
-    int old_val = 0;
-    asm("lock xchg %0,%1"
-            : "=r" (old_val)
-            : "m" (lock->lock_status), "0" (old_val)
-            : "memory");
+    lock->lock_status = 0;
     return 0;
   }
   return -1;
