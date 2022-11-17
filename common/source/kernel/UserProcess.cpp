@@ -482,9 +482,9 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
-void UserProcess::setExiting()
+void UserProcess::setExiting(size_t exiting)
 {
-  ArchThreads::atomic_set(is_exiting_, 1);
+  ArchThreads::atomic_set(is_exiting_, exiting);
 }
 
 bool UserProcess::isExiting()

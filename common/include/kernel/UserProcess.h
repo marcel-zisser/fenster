@@ -83,7 +83,7 @@ class UserProcess
     bool isGuadVPN(size_t vpn) const;
 
     bool isExiting();
-    void setExiting();
+    void setExiting(size_t exiting = 1);
     void processExit(size_t exit_code);
 
     size_t is_execing = 0;

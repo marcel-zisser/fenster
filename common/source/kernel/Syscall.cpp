@@ -593,7 +593,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   char* string_addr = 0;
 
   //Wait until other thread is finished with execv
-  while(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
+  if(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
     //Scheduler::instance()->yield();
     return -1;
   }
@@ -622,12 +622,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   ArchThreadRegisters* old_user_registers = currentThread->user_registers_;
 
   //killing running threads
-  current_process->clearThreads();
+  //current_process->clearThreads();
+  current_process->setExiting(1);
 
   //wait for threads to be killed
   while (current_process->getActiveThreadCount() > 1)
     Scheduler::instance()->yield();
 
+  current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
   page_for_args = PageManager::instance()->allocPPN();
   pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
