@@ -269,7 +269,8 @@ void longMutexTestcase(){
 
 void doubleLockTest(){
   pthread_mutex_init(&first_lock, NULL);
+  //pthread_mutex_init(&second_lock, NULL);
 
   ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "Locking Failed");
-  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == -1, "Locking Failed");
+  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "Locking Failed");
 }
