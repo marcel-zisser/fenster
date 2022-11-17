@@ -39,3 +39,37 @@ void writeStringReadSubString()
   ret = write(1, buffer, 6);
   ASSERT_TRUE(ret != -1, "Second write to the file has failed");
 }
+
+void loopedReadWrite() {
+  size_t ret;
+  int fd = open("./LoopSomething", O_CREAT | O_RDWR);
+  ASSERT_TRUE(fd != -1, "Opening of the fd failed");
+
+  char buffer[MESSAGE_SIZE_2];
+  char send[MESSAGE_SIZE_2] = MESSAGE_2;
+
+  ret = write(fd, send, MESSAGE_SIZE_2);
+  ASSERT_TRUE(ret != -1, "First write to the file has failed");
+  lseek(fd, 0, SEEK_SET);
+  ret = read(fd, buffer, 3);
+  ASSERT_TRUE(ret != -1, "First read of the file has failed");
+  ret = write(1, buffer, 3);
+  ASSERT_TRUE(ret != -1, "Second write to the file has failed");
+
+  close(fd);
+
+  for (int i = 0; i <= 5; i++) {
+    fd = open("./LoopSomething", O_RDWR);
+    ASSERT_TRUE(fd != -1, "Opening of the fd failed");
+    lseek(fd, 0, SEEK_END);
+
+    ret = write(fd, send, MESSAGE_SIZE_2);
+    ASSERT_TRUE(ret != -1, "Looped write to the file has failed");
+    lseek(fd, 0, SEEK_SET);
+    ret = read(fd, buffer, 3);
+    ASSERT_TRUE(ret != -1, "Looped read of the file has failed");
+    ret = write(1, buffer, 3);
+    ASSERT_TRUE(ret != -1, "Second looped write to the file has failed");
+    close(fd);
+  }
+}
