@@ -479,7 +479,7 @@ int pthread_spin_lock(pthread_spinlock_t *lock)
         return -1;
     }
 
-    size_t old_val = 0;
+    size_t old_val = 1;
     do
     {
         asm("lock xchg %0,%1"
