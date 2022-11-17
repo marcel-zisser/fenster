@@ -144,12 +144,10 @@ UserProcess::~UserProcess() {
 
   ProcessRegistry::instance()->getProcessMapLock().acquire();
   for (auto & waiting_process_cond : waiting_cond_list_) {
-    debug(USERPROCESS, "signaling %p\n", waiting_process_cond);
     waiting_process_cond->signal();
   }
 
   debug(USERPROCESS, "Deleted the local fd map\n");
-
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
@@ -169,12 +167,6 @@ void UserProcess::processExit(size_t exit_code) {
   ProcessRegistry::instance()->getDeadProcessMap()[pid_] = (int)exit_code;
   debug(USERPROCESS, "Return value %d is available\n", ProcessRegistry::instance()->getDeadProcessMap()[pid_]);
   ProcessRegistry::instance()->getDeadProcessMapLock().release();
-
-  debug(USERPROCESS, "size of list %zu, address of list %p\n", waiting_cond_list_.size(), &waiting_cond_list_);
-  for (auto & waiting_process_cond : waiting_cond_list_) {
-    debug(USERPROCESS, "signaling %p\n", waiting_process_cond);
-    waiting_process_cond->signal();
-  }
 
   wakeUpWaitingThreadsOnProcessExit();
 
