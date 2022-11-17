@@ -1,6 +1,7 @@
 #include "./tests/test-suite.h"
 #include "fcntl.h"
 #include "wait.h"
+#include "string.h"
 
 // The argument flags must include one of the following access
 // modes: O_RDONLY, O_WRONLY, or O_RDWR.  These request opening the
@@ -64,20 +65,26 @@ void parentWritesChildrenRead();
 #define PARENT_OPENS_CHILD_WRITES_PARENT_READS_FILENAME "/usr/new_file10"
 void parentOpensChildWritesParentReads();
 
+//---------------------------------------------------------------------------------------------------------------------
+#define PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_TEST "Parent Opens And Dies Then Child Uses Fd"
+#define PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_FILENAME "/usr/new_file11"
+void parentOpensAndDiesThenChildUsesFd();
+
 
 
 int main()
 {
-  createAndClose();
-  createThenOpenAndCloseInLoop();
-  createThenOpenInLoopThenClose();
-  doubleCreate();
-  doubleClose();
-  openAnInvalidFile();
-  writingToAReadFile();
-  readingFromAWriteFile();
-  parentWritesChildrenRead();
-  parentOpensChildWritesParentReads();
+//  createAndClose();
+//  createThenOpenAndCloseInLoop();
+//  createThenOpenInLoopThenClose();
+//  doubleCreate();
+//  doubleClose();
+//  openAnInvalidFile();
+//  writingToAReadFile();
+//  readingFromAWriteFile();
+//  parentWritesChildrenRead();
+//  parentOpensChildWritesParentReads();
+  parentOpensAndDiesThenChildUsesFd();
 }
 
 void createAndClose() {
@@ -206,7 +213,7 @@ void parentWritesChildrenRead() {
 
       ret = read(fd, receive, MESSAGE_SIZE);
       ASSERT_TRUE(ret == MESSAGE_SIZE, "The child did not read the whole message");
-      //ASSERT_TRUE(strcmp(receive, send) == 0, "The message that was read is not the same as the one that was sent");
+      ASSERT_TRUE(strcmp(receive, send) == 0, "The message that was read is not the same as the one that was sent");
       exit(RET_VAL);
     } else {
       int process_return = 0;
@@ -218,7 +225,7 @@ void parentWritesChildrenRead() {
   }
 }
 
-  void parentOpensChildWritesParentReads() {
+void parentOpensChildWritesParentReads() {
   int fd = open(PARENT_OPENS_CHILD_WRITES_PARENT_READS_FILENAME, O_CREAT | O_WRONLY);
   ASSERT_TRUE(fd != -1, "Opening of the file has failed");
 
@@ -248,7 +255,39 @@ void parentWritesChildrenRead() {
 
     ret = read(fd, receive, MESSAGE_SIZE);
     ASSERT_TRUE(ret == MESSAGE_SIZE, "The child did not read the whole message");
-    //ASSERT_TRUE(strcmp(receive, send) == 0, "The message that was read is not the same as the one that was sent");
+    ASSERT_TRUE(strcmp(receive, send) == 0, "The message that was read is not the same as the one that was sent");
+  }
+}
 
+void parentOpensAndDiesThenChildUsesFd() {
+  int fd = open(PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_FILENAME, O_CREAT | O_WRONLY);
+  ASSERT_TRUE(fd != -1, "Opening of the file has failed");
+
+  ssize_t ret;
+
+  size_t id = fork();
+  ASSERT_TRUE(id != -1, "Fork failed");
+
+  if (!id) { // on fork the file should have a new internal fd, so writes of the child shouldn't affect the offset in the parents file
+    usleep(100);
+    char send[MESSAGE_SIZE] = MESSAGE;
+    char receive[MESSAGE_SIZE];
+
+    ret = write(fd, send, MESSAGE_SIZE);
+    ASSERT_TRUE(ret != -1, "Writing to the file opened by parent failed");
+
+    ret = close(fd);
+    ASSERT_TRUE(ret != -1, "Closing of the file has failed");
+
+    fd = open(PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_FILENAME, O_CREAT | O_RDONLY);
+    ASSERT_TRUE(fd != -1, "Opening of the file has failed");
+
+    ret = read(fd, receive, MESSAGE_SIZE);
+    ASSERT_TRUE(ret == MESSAGE_SIZE, "Did not read the whole message");
+    ASSERT_TRUE(strcmp(receive, send) == 0, "The message that was read is not the same as the one that was sent");
+
+    exit(0);
+  } else {
+    exit(0);
   }
 }

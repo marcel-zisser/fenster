@@ -44,18 +44,18 @@ DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, Us
   assert(global_fd_ != -1);
 }
 
-DescriptorDecryptor::~DescriptorDecryptor() {
+size_t DescriptorDecryptor::closeDescriptor() {
   if (FileDescriptor::isReservedFd(local_fd_))
   {
-    // do nothing
+    return 0;
   }
   else if (global_fd_ == fd_pipes)
   {
-    ProcessRegistry::instance()->closePipeFileDescriptor(local_fd_);
+    return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd_);
   }
   else
   {
-    VfsSyscall::close(global_fd_);
+    return VfsSyscall::close(global_fd_);
   }
 }
 

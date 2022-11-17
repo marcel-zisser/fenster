@@ -14,15 +14,17 @@
 #include "DescriptorDecryptor.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
+        pid_(pid), fd_(),
         is_initialized_(true), is_exiting_(false),
-        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
+        loader_(), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_"),
         process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
 
+  fd_ = VfsSyscall::open(filename, O_RDONLY); // has to be called after fs_info is initialized
+  loader_ = Loader::createLoader(fd_); // consequentially, this comes after (won't boot otherwise)
   // map reserved fds
   local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin, this);
   local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout, this);
@@ -36,9 +38,9 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(ProcessRegistry::instance()->generateNextPid()),
-        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        fd_(),
         is_initialized_(true), is_exiting_(false),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        loader_(),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
@@ -46,6 +48,9 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
         retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
 {
+  fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
+  loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
+
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 
@@ -54,15 +59,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
     parent_process.local_fd_map_lock_.acquire();
     for (auto parent_mapping: parent_process.local_fd_map_)
     {
-      auto child_mapping = new DescriptorDecryptor(*parent_mapping.second, this);
-
-      if (child_mapping->getGlobalFd() == -1) {
-        is_initialized_ = false;
-        delete child_mapping;
-        break;
-      }
-
-      local_fd_map_[parent_mapping.first] = child_mapping;
+      local_fd_map_[parent_mapping.first] = new DescriptorDecryptor(*parent_mapping.second, this);
     }
     parent_process.local_fd_map_lock_.release();
   }
@@ -143,8 +140,11 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
-  for (auto fd_pair: local_fd_map_)
+  for (auto fd_pair : local_fd_map_){
+    fd_pair.second->closeDescriptor();
     delete fd_pair.second;
+  }
+
   debug(USERPROCESS, "Deleted the local fd map\n");
 
   if (is_initialized_)

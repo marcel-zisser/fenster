@@ -106,6 +106,8 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_pipe:
       return_value = pipe((int*) arg1);
       break;
+    case sc_lseek:
+
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -162,6 +164,8 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
+  debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
+
   size_t num_written = 0;
 
   if (fd_pair->getGlobalFd() == fd_stdout) {
@@ -206,7 +210,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "global: %d, local: %zu\n", fd_pair->getGlobalFd(), local_fd);
+  debug(SYSCALL, "read: global: %d, local: %zu\n", fd_pair->getGlobalFd(), fd_pair->getLocalFd());
 
   size_t num_read = 0;
 
@@ -251,14 +255,8 @@ size_t Syscall::close(size_t local_fd)
   // the pair is not in the list anymore, hence once this thread has successfully acquired the lock, the reference is 0 and no other thread can open it any more
   current_process->getLocalFdMapLock().release(); // we can
 
-  size_t ret_val = 0;
-
-  if (fd_pair->getGlobalFd() == -1) {
-    ret_val = -1;
-  }
-  else {
-    delete fd_pair;
-  }
+  size_t ret_val = fd_pair->closeDescriptor();
+  delete fd_pair;
 
   return ret_val;
 }
@@ -554,7 +552,6 @@ check_dead_thread_map:
 exit:
   if (value_ptr && syscall_return_value == 0)
     *value_ptr = (void*)thread_return_value;
-  debug(SYSCALL, "RETURN FROM JOIN\n");
   return syscall_return_value;
 }
 
@@ -715,6 +712,27 @@ size_t Syscall::waitpid(size_t pid, pointer status, size_t options)
 
 size_t Syscall::getpid() {
   return ((UserThread*)currentThread)->getUserProcess()->getPid();
+}
+
+size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+
+  fd_pair->openReference();
+  current_process->getLocalFdMapLock().release();
+
+  auto resulting_offset_location = VfsSyscall::lseek(fd_pair->getGlobalFd(), offset, whence);
+  current_process->getLocalFdMapLock().acquire();
+  fd_pair->closeReference();
+  current_process->getLocalFdMapLock().release();
+
+  return resulting_offset_location;
 }
 
 bool Syscall::creationAttributesValid(thread_creation_attr attr) {
