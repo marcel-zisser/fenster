@@ -15,7 +15,7 @@ void forkInLoop();
 void forkTwice();
 void forkAccessParentProcessPage();
 void writeOnStack();
-void forkForkForkForkForkAccessParentProcessPage();
+void forkx10();
 
 pthread_mutex_t lock;
 size_t* global_pointer;
@@ -26,7 +26,7 @@ int main(int argc, char **argv)
   //forkInLoop();
   //forkTwice();
   //forkAccessParentProcessPage();
-  forkForkForkForkForkAccessParentProcessPage();
+  forkx10();
 }
 
 void basicForkTest()
@@ -123,17 +123,13 @@ void writeOnStack(){
   DEBUG(FORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS, "Thread Dying\n");
 }
 
-void forkForkForkForkForkAccessParentProcessPage(){
+void forkx10(){
   DEBUG(XFORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS, "Starting Testcase");
   size_t var = 45;
   global_pointer = &var;
 
-  fork();
-  fork();
-  fork();
-  fork();
-  fork();
-  fork();
+  for (int i = 0; i < 10; ++i)
+    fork();
 
   ASSERT_TRUE(*global_pointer == 45, "ACCESS TO PARENT PAGE FAILED");
 }
