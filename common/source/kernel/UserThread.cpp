@@ -414,5 +414,6 @@ void UserThread::setProcessToWaitOn(UserProcess* process) {
 
 Condition &UserThread::getRetvalConditionWaitPid() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  debug(USERTHREAD, "address of the conditional %p\n", &retval_ready_waitpid_);
   return retval_ready_waitpid_;
 }

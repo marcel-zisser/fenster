@@ -199,8 +199,9 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
         child_process_to_wait_on);
 
   thread_calling_waitpid->setProcessToWaitOn(child_process_to_wait_on);
+  debug(PROCESS_REG, "adding condition %p to cond list %p\n", &thread_calling_waitpid->getRetvalConditionWaitPid(), &child_process_to_wait_on->getWaitCondList());
   child_process_to_wait_on->getWaitCondList().push_back(&thread_calling_waitpid->getRetvalConditionWaitPid());
-
+  debug(PROCESS_REG, "size of the cond list: %zu\n", child_process_to_wait_on->getWaitCondList().size());
   // wait for the child process to signal its termination - at this point child process is still running
   thread_calling_waitpid->getRetvalConditionWaitPid().wait();
 
