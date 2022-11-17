@@ -38,13 +38,13 @@ int main(int argc, char **argv)
   //As this is testsuite is JUST for execv - just 1 testcase will be called on success (except the ones that should return -1)
   //execvSimplePrint();
   //execvThreadCancel();
-  //execvCalledOnMutltipleThreads();
+  execvCalledOnMutltipleThreads();
   //execvSmallArgumentTest();
   //execvHugeArgumentTest();
   //execvInvalidArgSize();
   //execvInvalidArgPointer();
   //execvInvalidPathPointer();
-  execvInvalidFile();
+  //execvInvalidFile();
 }
 
 void execvSimplePrint(){
@@ -85,6 +85,8 @@ void threadsExecing(){
 void execvCalledOnMutltipleThreads(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "starting test");
 
+  void **retval = 0;
+
   pthread_t threads[THREADCOUNT];
   for (int i = 0; i < THREADCOUNT; i++){
     pthread_create(&threads[i], 0, (void*(*)(void*))&threadsExecing, 0);
@@ -92,6 +94,8 @@ void execvCalledOnMutltipleThreads(){
 
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "all threads created");
   global = 1;
+
+  pthread_join(threads[3],retval);
   for (unsigned long long i = 0; i < 100000000ULL; ++i){}
   ASSERT_UNREACHABLE("Testcase failed");
 }

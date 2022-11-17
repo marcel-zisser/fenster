@@ -165,6 +165,8 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
+  debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
+
   size_t num_written = 0;
 
   if (fd_pair->getGlobalFd() == fd_stdout) {
@@ -209,7 +211,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "global: %d, local: %zu\n", fd_pair->getGlobalFd(), local_fd);
+  debug(SYSCALL, "read: global: %d, local: %zu\n", fd_pair->getGlobalFd(), fd_pair->getLocalFd());
 
   size_t num_read = 0;
 
@@ -581,7 +583,7 @@ size_t Syscall::clock() {
 }
 
 int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t argc){
-  debug(SYSCALL, "EXECV starting\n");
+  debug(EXECV, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
   size_t page_for_args = 0;
@@ -592,11 +594,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   char* string_addr = 0;
 
   //Wait until other thread is finished with execv
-  while(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
-    Scheduler::instance()->yield();
+  if(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
+    //Scheduler::instance()->yield();
+    return -1;
   }
 
   ArchThreads::atomic_set(current_process->is_execing, 1);
+
+  debug(EXECV, "ENTERED EXECV\n");
 
   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
   Loader* new_loader = nullptr;
@@ -607,7 +612,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   if (!new_loader)
   {
-    debug(SYSCALL, "Error in execv: loading failed.\n");
+    debug(EXECV, "Error in execv: loading failed.\n");
     ArchThreads::atomic_set(current_process->is_execing, 0);
     return -1;
   }
@@ -618,12 +623,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   ArchThreadRegisters* old_user_registers = currentThread->user_registers_;
 
   //killing running threads
-  current_process->clearThreads();
+  //current_process->clearThreads();
+  current_process->setExiting(1);
 
   //wait for threads to be killed
   while (current_process->getActiveThreadCount() > 1)
     Scheduler::instance()->yield();
 
+  current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
   page_for_args = PageManager::instance()->allocPPN();
   pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
@@ -654,13 +661,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   new_loader->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_page = current_process->getRandomVPN(1, 0);
-  debug(SYSCALL, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
 
   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
-  debug(SYSCALL, "Page start %p\n", top_of_virtual_page);
+  debug(EXECV, "Page start %p\n", top_of_virtual_page);
 
   new_loader->arch_memory_.getArchMemoryLock().release();
 
@@ -692,7 +700,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   delete old_loader;
   old_loader = 0;
 
-  debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+  debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);
   return 0;
 }

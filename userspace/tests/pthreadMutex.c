@@ -19,10 +19,15 @@
 #define INVALID_UNLOCK_TEST "INVALID UNLOCK TEST"
 #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
 #define TRY_LOCK_TEST "TRY LOCK TEST"
+#define MULTIPLE_MUTEXES "MULTIPLE MUTEXES TEST"
+#define DOUBLE_LOCK_TEST "DOUBLE LOCK TEST"
+
+#define LONG_MUTEX_TEST "LONGER MUTEX TEST"
 
 int global = 0;
 
 pthread_mutex_t first_lock;
+pthread_mutex_t second_lock;
 
 void increaseGlobal();
 void simpleIncreaseTest();
@@ -38,6 +43,11 @@ void lockBeforeInit();
 void invalidUnlock();
 void initDeletedLock();
 void trylockTest();
+void multipleMutexesTest();
+void doubleLockTest();
+
+void longMutexTestcase();
+void threadAction();
 
 int main()
 {
@@ -50,9 +60,15 @@ int main()
   //deleteLockTwice();
   //lockAfterDelete();
   //lockBeforeInit();
-  invalidUnlock();
+  //invalidUnlock();
   //initDeletedLock();
   //trylockTest();
+  //multipleMutexesTest();
+
+  //longMutexTestcase();
+
+  doubleLockTest();
+
 }
 
 void simpleIncreaseTest(){
@@ -185,4 +201,76 @@ void trylockTest(){
 
   //ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == 0, "LOCKING INVALID");
   //ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
+}
+
+void deadlocktry()
+{
+
+  printf("Im in the function.\n");
+
+  pthread_mutex_lock(&first_lock);
+  pthread_mutex_lock(&second_lock);
+  sleep(3);
+  pthread_mutex_unlock(&second_lock);
+  pthread_mutex_unlock(&first_lock);
+}
+
+void multipleMutexesTest()
+{
+  DEBUG(MULTIPLE_MUTEXES, "Starting Test\n");
+  pthread_t threadList[THREADCOUNT];
+  void* retVal;
+  pthread_mutex_init(&first_lock, NULL);
+  pthread_mutex_init(&second_lock, NULL);
+
+  // I have no idea how to trigger the deadlock Michael told us about
+  pthread_mutex_lock(&first_lock);
+  pthread_create(&threadList[0], NULL, PTHREAD_FUNCTION_CAST(&deadlocktry), NULL);
+  sleep(1);
+  pthread_mutex_unlock(&first_lock);
+  //sleep(1);
+  pthread_mutex_lock(&second_lock);
+  pthread_mutex_unlock(&second_lock);
+
+  pthread_mutex_destroy(&first_lock);
+  pthread_mutex_destroy(&second_lock);
+  DEBUG(MULTIPLE_MUTEXES, "Test finished\n");
+}
+
+
+void longMutexTestcase(){
+  DEBUG(LONG_MUTEX_TEST, "Starting Test\n");
+  pthread_t threadList[THREADCOUNT];
+  void* retVal;
+
+  for (int round = 0; round < 5; round++){
+    pthread_mutex_init(&first_lock, NULL);
+    pthread_mutex_lock(&first_lock);
+    for(int i = 0; i < THREADCOUNT; i++)
+    {
+      pthread_create(&threadList[i], NULL, (void*(*)(void*))&increaseGlobal, NULL);
+    }
+
+    for ( int i = 0; i < 1000000000; i++ ){}
+    DEBUG(LONG_MUTEX_TEST, "Unlocking Mutex\n");
+    pthread_mutex_unlock(&first_lock);
+
+    for(int i = 0; i < THREADCOUNT; i++)
+    {
+      pthread_join(threadList[i], &retVal);
+      //printf("Join retVal: %d\n", pthread_join(threadList[i], NULL));
+    }
+    pthread_mutex_destroy(&first_lock);
+  }
+
+
+  DEBUG(SIMPLE_INCREASE, "Test finished\n");
+}
+
+void doubleLockTest(){
+  pthread_mutex_init(&first_lock, NULL);
+  //pthread_mutex_init(&second_lock, NULL);
+
+  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "Locking Failed");
+  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "Locking Failed");
 }

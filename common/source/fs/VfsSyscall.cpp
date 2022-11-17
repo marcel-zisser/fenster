@@ -385,6 +385,7 @@ int32 VfsSyscall::copy(int32 fd)
   }
 
   FileDescriptor* new_fd = file_descriptor->getFile()->openFd();
+  assert(!global_fd_list.add(new_fd));
   return new_fd->getFd();
 }
 

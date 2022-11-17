@@ -14,13 +14,15 @@
 #include "DescriptorDecryptor.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
-        pid_(pid), fd_(VfsSyscall::open(filename, O_RDONLY)),
+        pid_(pid), fd_(),
         is_initialized_(true), is_exiting_(false),
-        loader_(Loader::createLoader(fd_)), fs_info_(fs_info), filename_(filename),
+        loader_(), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
         dead_thread_map_lock_("UserProcess::dead_thread_map_") {
 
+  fd_ = VfsSyscall::open(filename, O_RDONLY); // has to be called after fs_info is initialized
+  loader_ = Loader::createLoader(fd_); // consequentially, this comes after (won't boot otherwise)
   // map reserved fds
   local_fd_map_[fd_stdin] = new DescriptorDecryptor(fd_stdin, fd_stdin, this);
   local_fd_map_[fd_stdout] = new DescriptorDecryptor(fd_stdout, fd_stdout, this);
@@ -34,15 +36,18 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
 
 UserProcess::UserProcess(UserProcess &parent_process) :
         pid_(ProcessRegistry::instance()->generateNextPid()),
-        fd_(VfsSyscall::open(parent_process.filename_, O_RDONLY)),
+        fd_(),
         is_initialized_(true), is_exiting_(false),
-        loader_(Loader::copyLoader(parent_process.getLoader(), fd_)),
+        loader_(),
         fs_info_(new FileSystemInfo(*parent_process.fs_info_)),
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
+  fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
+  loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
+
   if (!loader_ || !fs_info_)
     is_initialized_ = false;
 
@@ -493,9 +498,9 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
-void UserProcess::setExiting()
+void UserProcess::setExiting(size_t exiting)
 {
-  ArchThreads::atomic_set(is_exiting_, 1);
+  ArchThreads::atomic_set(is_exiting_, exiting);
 }
 
 bool UserProcess::isExiting()
