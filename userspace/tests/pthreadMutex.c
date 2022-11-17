@@ -20,6 +20,8 @@
 #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
 #define TRY_LOCK_TEST "TRY LOCK TEST"
 
+#define LONG_MUTEX_TEST "LONGER MUTEX TEST"
+
 int global = 0;
 
 pthread_mutex_t first_lock;
@@ -39,6 +41,9 @@ void invalidUnlock();
 void initDeletedLock();
 void trylockTest();
 
+void longMutexTestcase();
+void threadAction();
+
 int main()
 {
   //simpleIncreaseTest();
@@ -50,9 +55,11 @@ int main()
   //deleteLockTwice();
   //lockAfterDelete();
   //lockBeforeInit();
-  invalidUnlock();
+  //invalidUnlock();
   //initDeletedLock();
   //trylockTest();
+
+  longMutexTestcase();
 }
 
 void simpleIncreaseTest(){
@@ -185,4 +192,33 @@ void trylockTest(){
 
   //ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == 0, "LOCKING INVALID");
   //ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
+}
+
+void longMutexTestcase(){
+  DEBUG(LONG_MUTEX_TEST, "Starting Test\n");
+  pthread_t threadList[THREADCOUNT];
+  void* retVal;
+
+  for (int round = 0; round < 5; round++){
+    pthread_mutex_init(&first_lock, NULL);
+    pthread_mutex_lock(&first_lock);
+    for(int i = 0; i < THREADCOUNT; i++)
+    {
+      pthread_create(&threadList[i], NULL, (void*(*)(void*))&increaseGlobal, NULL);
+    }
+
+    for ( int i = 0; i < 1000000000; i++ ){}
+    DEBUG(LONG_MUTEX_TEST, "Unlocking Mutex\n");
+    pthread_mutex_unlock(&first_lock);
+
+    for(int i = 0; i < THREADCOUNT; i++)
+    {
+      pthread_join(threadList[i], &retVal);
+      //printf("Join retVal: %d\n", pthread_join(threadList[i], NULL));
+    }
+    pthread_mutex_destroy(&first_lock);
+  }
+
+
+  DEBUG(SIMPLE_INCREASE, "Test finished\n");
 }

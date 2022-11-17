@@ -164,6 +164,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
       schedule_thread = thread_identification_pointer;
       schedule_thread++;
       pthread_spin_unlock(&mutex->mutex_lock);
+      ///////////
       *schedule_thread = 0;
     }
     sched_yield();
@@ -345,9 +346,7 @@ int pthread_cond_signal(pthread_cond_t *cond)
  */
 int pthread_cond_broadcast(pthread_cond_t *cond)
 {
-  size_t rbp_iterator;
   size_t* thread_identification_pointer;
-  size_t* thread_to_wake_up;
   size_t* sleeper_iterator;
 
   if (cond == 0 || cond->init_ != 1){
@@ -431,6 +430,8 @@ int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex)
     *schedule_thread = 0;
   }
   sched_yield();
+
+  pthread_mutex_lock(mutex);
 
   return 0;
 }

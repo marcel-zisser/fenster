@@ -89,7 +89,7 @@ int main()
 
 void createAndClose() {
   int fd = open(CREATE_AND_CLOSE_FILENAME, O_CREAT | O_RDWR);
-//  DEBUG(CREATE_AND_CLOSE_TEST, "fd: %d", fd);
+  //DEBUG(CREATE_AND_CLOSE_TEST, "fd: %d", fd);
   ASSERT_TRUE(fd != -1, "Opening of the file has failed");
 
   int ret = close(fd);
@@ -98,7 +98,7 @@ void createAndClose() {
 
 void createThenOpenAndCloseInLoop() {
   int fd = open(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_FILENAME, O_CREAT | O_RDWR);
-//  DEBUG(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_COUNT, "fd: %d", fd);
+  //DEBUG(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_COUNT, "fd: %d", fd);
   ASSERT_TRUE(fd != -1, "Opening of the file has failed");
 
   int ret = close(fd);
@@ -106,7 +106,7 @@ void createThenOpenAndCloseInLoop() {
 
   for (int loop = 0; loop < CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_COUNT; ++loop) {
     fd = open(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_FILENAME, O_RDWR);
-//    DEBUG(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_TEST, "fd: %d", fd);
+    //DEBUG(CREATE_THEN_OPEN_AND_CLOSE_IN_LOOP_TEST, "fd: %d", fd);
     ASSERT_TRUE(fd != -1, "Opening of the file has failed");
 
     ret = close(fd);
