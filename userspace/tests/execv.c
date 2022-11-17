@@ -18,7 +18,7 @@
 #define INVALID_FILE "execv with invalid file test"
 
 
-#define THREADCOUNT 50
+#define THREADCOUNT 1
 int global = 0;
 
 void execvSimplePrint();
@@ -78,12 +78,14 @@ void threadPrint(){
 
 void threadsExecing(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "thread started");
-  //while(global == 0);
+  sleep(3);
   execv("/usr/simplePrint.sweb", NULL);
 }
 
 void execvCalledOnMutltipleThreads(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "starting test");
+
+  void **retval = 0;
 
   pthread_t threads[THREADCOUNT];
   for (int i = 0; i < THREADCOUNT; i++){
@@ -92,6 +94,8 @@ void execvCalledOnMutltipleThreads(){
 
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "all threads created");
   global = 1;
+
+  pthread_join(threads[0],retval);
   for (unsigned long long i = 0; i < 100000000ULL; ++i){}
   ASSERT_UNREACHABLE("Testcase failed");
 }

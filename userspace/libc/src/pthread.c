@@ -142,10 +142,10 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 
   pthread_spin_lock(&mutex->mutex_lock);
 
-  /*if (thread_identification_pointer == mutex->thread_pointer){
+  if (thread_identification_pointer == mutex->thread_pointer){
     pthread_spin_unlock(&mutex->mutex_lock);
     return -1;
-  }*/
+  }
 
   while (mutex->lock_status == 1){
     if (mutex->sleeper_list_start == 0) {
@@ -171,7 +171,6 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
       schedule_thread = thread_identification_pointer;
       schedule_thread++;
       pthread_spin_unlock(&mutex->mutex_lock);
-      ///////////
       *schedule_thread = 0;
     }
     sched_yield();
@@ -272,6 +271,9 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
       thread_to_wake_up = mutex->sleeper_list_start;
       mutex->sleeper_list_start = (size_t*)*mutex->sleeper_list_start;
       thread_to_wake_up++;
+      while(*thread_to_wake_up == 1){
+        sched_yield();
+      }
       *thread_to_wake_up = 1;
     }
   }
