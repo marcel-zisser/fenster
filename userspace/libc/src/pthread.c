@@ -139,7 +139,14 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     thread_identification_pointer = (size_t*) rbp_iterator;
     rbp_iterator = *thread_identification_pointer;
   }
+
   pthread_spin_lock(&mutex->mutex_lock);
+
+  if (thread_identification_pointer == mutex->thread_pointer){
+    pthread_spin_unlock(&mutex->mutex_lock);
+    return -1;
+  }
+
   while (mutex->lock_status == 1){
     if (mutex->sleeper_list_start == 0) {
       mutex->sleeper_list_start = thread_identification_pointer;
