@@ -9,6 +9,7 @@
 #include "ArchMemory.h"
 #include "ArchInterrupts.h"
 #include "Syscall.h"
+#include "ProcessRegistry.h"
 
 UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void* start_routine, void* arg, void* pthread_wrapper,
                         uint32 terminal_number) :
@@ -19,6 +20,8 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
         cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
         retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
+        process_to_wait_on_(nullptr),
+        retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -45,7 +48,9 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0),
-        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_"),
+        thread_to_join_(nullptr), retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
+        process_to_wait_on_(nullptr),
+        retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
@@ -395,4 +400,20 @@ size_t *UserThread::getMutexSleeperPointer() {
 
 size_t *UserThread::getMutexSchedule() {
   return mutex_schedule_;
+}
+
+UserProcess *UserThread::getProcessToWaitOn() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  return process_to_wait_on_;
+}
+
+void UserThread::setProcessToWaitOn(UserProcess* process) {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  process_to_wait_on_ = process;
+}
+
+Condition &UserThread::getRetvalConditionWaitPid() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  debug(USERTHREAD, "address of the conditional %p\n", &retval_ready_waitpid_);
+  return retval_ready_waitpid_;
 }

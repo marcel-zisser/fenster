@@ -6,8 +6,10 @@
 #include "unistd.h"
 #include "./tests/test-suite.h"
 #include "pthread.h"
+#include "wait.h"
 
 #define SIMPLE_PRINT_TEST "basic start-function test"
+#define EXECV_PTHREAD_CREATE "exec the pthreadCreate file test"
 #define THREAD_CANCEL_TEST "cancelling running threads test"
 #define EXECV_CALLED_ON_MULTIPLE_THREADS "multiple threads calling exec test"
 #define SMALL_ARG_TEST "simple argument test"
@@ -24,6 +26,7 @@
 int global = 0;
 
 void execvSimplePrint();
+void execvPthreadCreate();
 void threadPrint();
 void threadsExecing();
 void execvThreadCancel();
@@ -42,6 +45,7 @@ int main(int argc, char **argv)
   size_t pid = fork();
   if (pid == 0){
     //execvSimplePrint();
+    execvPthreadCreate();
     //execvThreadCancel();
     //execvCalledOnMutltipleThreads();
     //execvSmallArgumentTest();
@@ -52,6 +56,9 @@ int main(int argc, char **argv)
     //execvInvalidFile();
     execvJoinExecingThread();
   }
+  else {
+    waitpid(pid, NULL, NULL);
+  }
 }
 
 void execvSimplePrint(){
@@ -60,6 +67,15 @@ void execvSimplePrint(){
   DEBUG(SIMPLE_PRINT_TEST, "starting test");
 
   ASSERT_TRUE(execv("/usr/simplePrint.sweb", argv) == 0,"Instruction Pointer set incorrectly");
+}
+
+void execvPthreadCreate()
+{
+  char *const argv[] = {NULL};
+
+  DEBUG(EXECV_PTHREAD_CREATE, "starting test");
+
+  ASSERT_TRUE(execv("/usr/pthreadCreate.sweb", argv) == 0,"Instruction Pointer set incorrectly");
 }
 
 void execvThreadCancel(){

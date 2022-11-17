@@ -19,9 +19,7 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         loader_(), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
-        process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_") {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
 
   fd_ = VfsSyscall::open(filename, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::createLoader(fd_); // consequentially, this comes after (won't boot otherwise)
@@ -45,8 +43,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()), process_to_wait_on_(nullptr),
-        retval_ready_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_")
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
 {
   fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
@@ -145,7 +142,16 @@ UserProcess::~UserProcess() {
     delete fd_pair.second;
   }
 
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  for (auto & waiting_process_cond : waiting_cond_list_) {
+    debug(USERPROCESS, "signaling %p\n", waiting_process_cond);
+    waiting_process_cond->signal();
+  }
+
   debug(USERPROCESS, "Deleted the local fd map\n");
+
+  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
+  ProcessRegistry::instance()->getProcessMapLock().release();
 
   if (is_initialized_)
     ProcessRegistry::instance()->processExit();
@@ -164,14 +170,35 @@ void UserProcess::processExit(size_t exit_code) {
   debug(USERPROCESS, "Return value %d is available\n", ProcessRegistry::instance()->getDeadProcessMap()[pid_]);
   ProcessRegistry::instance()->getDeadProcessMapLock().release();
 
-  for (auto & waiting_process_cond : waiting_cond_list_)
+  debug(USERPROCESS, "size of list %zu, address of list %p\n", waiting_cond_list_.size(), &waiting_cond_list_);
+  for (auto & waiting_process_cond : waiting_cond_list_) {
+    debug(USERPROCESS, "signaling %p\n", waiting_process_cond);
     waiting_process_cond->signal();
+  }
+
+  wakeUpWaitingThreadsOnProcessExit();
 
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
   setExiting();
 }
+
+void UserProcess::wakeUpWaitingThreadsOnProcessExit() {
+  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+
+  thread_map_lock_.acquire();
+  for (auto &thread : thread_map_)
+  {
+    if (thread.second->getProcessToWaitOn())
+    {
+      thread.second->getProcessToWaitOn()->getWaitCondList().remove(&thread.second->getRetvalConditionWaitPid());
+      thread.second->getRetvalConditionWaitPid().signal();
+    }
+  }
+  thread_map_lock_.release();
+}
+
 size_t UserProcess::getPid() const {
   return pid_;
 }
@@ -492,27 +519,27 @@ bool UserProcess::isExiting()
   return ArchThreads::atomic_add(is_exiting_, 0);
 }
 
-UserProcess *UserProcess::getProcessToWaitOn() {
-  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
-  return process_to_wait_on_;
-}
-
-void UserProcess::setProcessToWaitOn(UserProcess* process) {
-  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
-  process_to_wait_on_ = process;
-}
-
 ustl::list<Condition*>& UserProcess::getWaitCondList() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
   return waiting_cond_list_;
-}
-
-Condition &UserProcess::getRetvalCondition() {
-  assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
-  return retval_ready_;
 }
 
 TimeLord* UserProcess::getTimeLord()
 {
   return &time_;
 }
+
+ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
+
+  ustl::list<UserProcess*> processes_child_is_waiting_on;
+
+  ScopeLock lock(thread_map_lock_);
+  for (auto thread : getThreadMap())
+  {
+    if (thread.second->getProcessToWaitOn())
+      processes_child_is_waiting_on.push_back(thread.second->getProcessToWaitOn());
+  }
+
+  return processes_child_is_waiting_on;
+}
+

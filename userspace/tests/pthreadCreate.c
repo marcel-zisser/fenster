@@ -194,7 +194,7 @@ void create_a_lot_of_threads()
 {
   DEBUG(CREATE_LOTS_OF_THREADS, "Starting Testcase\n")
 
-  int number_of_threads = 500;
+  int number_of_threads = 50;
   pthread_t threads[number_of_threads];
   int create_retVal = 0;
   int retVal = 0;
