@@ -623,14 +623,15 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   //killing running threads
   //current_process->clearThreads();
-  ProcessRegistry::instance()->getProcessMapLock().acquire();
-  for (auto & waiting_process_cond : current_process->getWaitCondList())
-    waiting_process_cond->signal();
-
-  ProcessRegistry::instance()->getProcessMapLock().release();
 
   current_process->setExiting(1);
 
+  current_process->getThreadMapLock().acquire();
+  for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
+    joiner->signal();
+
+  ((UserThread*)currentThread)->getJoinerCondList().clear();
+  current_process->getThreadMapLock().release();
   //wait for threads to be killed
   while (current_process->getActiveThreadCount() > 1)
     Scheduler::instance()->yield();
