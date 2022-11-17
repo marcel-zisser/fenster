@@ -109,6 +109,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_lseek:
       return_value = lseek(arg1, arg2, arg3);
       break;
+    case sc_dup2:
+      return_value = dup2(arg1, arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -161,8 +164,6 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     current_process->getLocalFdMapLock().release();
     return -1;
   }
-
-  fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
   debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
@@ -207,8 +208,6 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     current_process->getLocalFdMapLock().release();
     return -1;
   }
-
-  fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
   debug(SYSCALL, "read: global: %d, local: %zu\n", fd_pair->getGlobalFd(), fd_pair->getLocalFd());
@@ -732,16 +731,46 @@ size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
     current_process->getLocalFdMapLock().release();
     return -1;
   }
-
-  fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
   auto resulting_offset_location = VfsSyscall::lseek(fd_pair->getGlobalFd(), offset, whence);
+
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
   current_process->getLocalFdMapLock().release();
 
   return resulting_offset_location;
+}
+
+size_t Syscall::dup2(size_t old, size_t newfd) {
+
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(old);
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+  current_process->getLocalFdMapLock().release();
+
+  DescriptorDecryptor *new_fd;
+  auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
+
+  current_process->getLocalFdMapLock().acquire();
+  fd_pair->closeReference();
+  current_process->getLocalFdMapLock().release();
+
+  do {
+    close(newfd);
+
+    current_process->getLocalFdMapLock().acquire();
+    new_fd = current_process->insertIntoLocalFdMap(new_global_fd, newfd);
+    current_process->getLocalFdMapLock().release();
+
+  } while (new_fd == nullptr);
+
+  return new_fd->getLocalFd();
 }
 
 bool Syscall::creationAttributesValid(thread_creation_attr attr) {
