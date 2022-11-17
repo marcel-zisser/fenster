@@ -16,14 +16,16 @@
 #define INVALID_ARG_POINTER "argument test with invalid pointer"
 #define INVALID_PATH_POINTER "execv with invalid path pointer test"
 #define INVALID_FILE "execv with invalid file test"
+#define JOIN_EXECING_THREAD "Join Execing Thread Test"
 
 
-#define THREADCOUNT 1
+#define THREADCOUNT 50
 int global = 0;
 
 void execvSimplePrint();
 void threadPrint();
 void threadsExecing();
+void threadExecingAndWaiting();
 void execvThreadCancel();
 void execvCalledOnMutltipleThreads();
 void execvSmallArgumentTest();
@@ -32,19 +34,21 @@ void execvInvalidArgSize();
 void execvInvalidArgPointer();
 void execvInvalidPathPointer();
 void execvInvalidFile();
+void execvJoinExecingThread();
 
 int main(int argc, char **argv)
 {
   //As this is testsuite is JUST for execv - just 1 testcase will be called on success (except the ones that should return -1)
   //execvSimplePrint();
   //execvThreadCancel();
-  execvCalledOnMutltipleThreads();
+  //execvCalledOnMutltipleThreads();
   //execvSmallArgumentTest();
   //execvHugeArgumentTest();
   //execvInvalidArgSize();
   //execvInvalidArgPointer();
   //execvInvalidPathPointer();
   //execvInvalidFile();
+  execvJoinExecingThread();
 }
 
 void execvSimplePrint(){
@@ -78,7 +82,13 @@ void threadPrint(){
 
 void threadsExecing(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "thread started");
-  sleep(3);
+  while(global == 0);
+  execv("/usr/simplePrint.sweb", NULL);
+}
+
+void threadExecingAndWaiting(){
+  DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "thread started");
+  sleep(2);
   execv("/usr/simplePrint.sweb", NULL);
 }
 
@@ -95,7 +105,6 @@ void execvCalledOnMutltipleThreads(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "all threads created");
   global = 1;
 
-  pthread_join(threads[0],retval);
   for (unsigned long long i = 0; i < 100000000ULL; ++i){}
   ASSERT_UNREACHABLE("Testcase failed");
 }
@@ -145,4 +154,21 @@ void execvInvalidFile(){
 
   execv("USERFAULT", NULL);
   ASSERT_TRUE(execv(NULL, NULL) == -1, "Invalid file was accepted");
+}
+
+void execvJoinExecingThread(){
+  DEBUG(JOIN_EXECING_THREAD, "starting test")
+
+  void **retval = 0;
+
+  pthread_t threads[1];
+  for (int i = 0; i < 1; i++){
+    pthread_create(&threads[1], 0, (void*(*)(void*))&threadExecingAndWaiting, 0);
+  }
+
+  pthread_join(threads[1], retval);
+  DEBUG(JOIN_EXECING_THREAD, "all threads created");
+
+  for (unsigned long long i = 0; i < 100000000ULL; ++i){}
+  ASSERT_UNREACHABLE("Testcase failed");
 }
