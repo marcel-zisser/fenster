@@ -109,6 +109,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_lseek:
       return_value = lseek(arg1, arg2, arg3);
       break;
+    case sc_dup:
+      return_value =
+
     case sc_dup2:
       return_value = dup2(arg1, arg2);
       break;
@@ -742,6 +745,38 @@ size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
   return resulting_offset_location;
 }
 
+size_t Syscall::dup(size_t oldfd) {
+
+  UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
+
+  current_process->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(oldfd);
+
+  if (!fd_pair) {
+    current_process->getLocalFdMapLock().release();
+    return -1;
+  }
+  current_process->getLocalFdMapLock().release();
+
+  auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
+
+  current_process->getLocalFdMapLock().acquire();
+  fd_pair->closeReference();
+  current_process->getLocalFdMapLock().release();
+
+  DescriptorDecryptor *new_fd;
+
+  current_process->getLocalFdMapLock().acquire();
+
+  size_t newfd = current_process->getNextLowestUnusedFd();
+  new_fd = current_process->insertIntoLocalFdMap(new_global_fd, newfd);
+
+  current_process->getLocalFdMapLock().release();
+
+  return new_fd->getLocalFd();
+}
+
+
 size_t Syscall::dup2(size_t old, size_t newfd) {
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
@@ -754,12 +789,13 @@ size_t Syscall::dup2(size_t old, size_t newfd) {
   }
   current_process->getLocalFdMapLock().release();
 
-  DescriptorDecryptor *new_fd;
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
   current_process->getLocalFdMapLock().release();
+
+  DescriptorDecryptor *new_fd;
 
   do {
     close(newfd);
