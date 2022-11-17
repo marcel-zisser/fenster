@@ -46,12 +46,12 @@ void loopedJoin();
 //---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-//  basicJoin();
-//  invalidParameters();
-//  multipleThreadsJoinOneThread();
-//  selfJoin();
-//  joinDetachedThread();
-loopedJoin();
+  basicJoin();
+  invalidParameters();
+  multipleThreadsJoinOneThread();
+  selfJoin();
+  joinDetachedThread();
+  loopedJoin();
 
 }
 
@@ -108,7 +108,7 @@ void invalidParameters() {
     ASSERT_TRUE(ret == 0, "pthread_create failed");
     ASSERT_TRUE(id, "pthread_create did not store an id");
 
-    pthread_join(id, (void **) KERNEL_ADDRESS);
+    ret = pthread_join(id, (void **) KERNEL_ADDRESS);
     ASSERT_TRUE(ret == -1, "pthread_join should fail if value_ptr is a kernel address");
   }
 }

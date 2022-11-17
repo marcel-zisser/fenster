@@ -1,18 +1,22 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "wait.h"
+#include "pthread.h"
 #include "./tests/test-suite.h"
 
 #define BASIC_WAITPID_TEST "Basic waitpid Test"
 #define WAIT_ON_SELF_TEST "Waiting on itself Test"
 #define WAIT_TWICE_TEST "Calling waitpid twice Test"
 #define CIRCULAR_WAIT_TEST "Circular call to waitpid Test"
+#define PROCESS_OF_WAITING_THREAD_DIES_TEST "Process of Waiting Thread Dies Test"
 
 int basicWaitpidTest();
 void waitOnSelf();
 void circularWait();
 int callWaitPidTwice();
 void storeExitStatus();
+void processOfWaitingThreadsDies();
+
 
 int main(int argc, char **argv)
 {
@@ -20,7 +24,8 @@ int main(int argc, char **argv)
   //waitOnSelf();
   //callWaitPidTwice();
   //storeExitStatus();
-  circularWait();
+//  circularWait();
+  processOfWaitingThreadsDies();
 }
 
 int basicWaitpidTest()
@@ -143,5 +148,38 @@ void storeExitStatus() {
   printf("Process return value is: %d\n", status);
 }
 
+void threadWaitingOnProcess(size_t pid) {
+  DEBUG(PROCESS_OF_WAITING_THREAD_DIES_TEST, "Child process thread will now wait on the parent process");
+  waitpid(pid, NULL, 0); // after being woken up, the thread should be caceled at the end of the syscall
+
+  ASSERT_UNREACHABLE("Thread did not die, although its own process died");
+}
+
+void processOfWaitingThreadsDies() {
+  long num_of_processes_to_wait_on = 20;
+
+  long child_pids[num_of_processes_to_wait_on];
+
+  for (int i  = 0; i < num_of_processes_to_wait_on; ++i) {
+    child_pids[i] = fork();
+    ASSERT_TRUE(child_pids[i] != -1, "Fork failed");
+
+    if (!child_pids[i]) {
+      DEBUG(PROCESS_OF_WAITING_THREAD_DIES_TEST, "Child is sleeping");
+      sleep(5);
+      DEBUG(PROCESS_OF_WAITING_THREAD_DIES_TEST, "Child is exiting");
+      exit(0);
+      ASSERT_UNREACHABLE("Process should die after calling exit");
+    }
+    else {
+      long ret = pthread_create(NULL, NULL, PTHREAD_FUNCTION_CAST(threadWaitingOnProcess), PTHREAD_PARAMETER_CAST(child_pids[i]));
+      ASSERT_TRUE(ret != -1, "pthread_create failed");
+    }
+  }
+
+  DEBUG(PROCESS_OF_WAITING_THREAD_DIES_TEST, "Parent is exiting (no child process should have died yet)");
+  exit(0);
+  ASSERT_UNREACHABLE("Process should die after calling exit");
+}
 
 

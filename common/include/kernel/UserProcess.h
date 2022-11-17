@@ -88,11 +88,9 @@ class UserProcess
 
     size_t is_execing = 0;
 
-    UserProcess* getProcessToWaitOn();
-    void setProcessToWaitOn(UserProcess* process);
     ustl::list<Condition*>& getWaitCondList();
-    Condition & getRetvalCondition();
-
+    void wakeUpWaitingThreadsOnProcessExit();
+    ustl::list<UserProcess*> getProcessesToWaitOn();
 
 private:
     size_t pid_;
@@ -123,8 +121,6 @@ private:
     UserProcess(UserProcess &child_process);
 
     // from the info struct
-    UserProcess* process_to_wait_on_;
-    Condition retval_ready_;
     ustl::list<Condition*> waiting_cond_list_;
 
     TimeLord time_;
