@@ -151,8 +151,10 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
 
 size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __attribute__((unused)))
 {
-  auto *current_process = ((UserThread*)currentThread)->getUserProcess();
-  UserProcess* check_for_loop_wait;
+  auto *thread_calling_waitpid = (UserThread*)currentThread;
+  auto *current_process = thread_calling_waitpid->getUserProcess();
+  ustl::list<UserProcess*> processes_child_is_waiting_on; // for circular wait check
+  ustl::list<UserProcess*> processes_child_is_waiting_on_backtrace;
   size_t syscall_return_value = -1;
   int retval = -1;
 
@@ -175,24 +177,40 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
   }
 
   // check for the circular wait
-  for (check_for_loop_wait = child_process_to_wait_on->getProcessToWaitOn();
-       check_for_loop_wait;
-       check_for_loop_wait = check_for_loop_wait->getProcessToWaitOn()) {
 
-    if (check_for_loop_wait == current_process) {
+  processes_child_is_waiting_on = current_process->getProcessesToWaitOn();
+
+  while (!processes_child_is_waiting_on.empty())
+  {
+    auto singular_process_child_is_waiting_on = processes_child_is_waiting_on.back();
+    processes_child_is_waiting_on.pop_back();
+    if (current_process == singular_process_child_is_waiting_on) {
       debug(SYSCALL, "Deadlock: the wait will create a loop deadlock\n");
       process_map_lock_.release();
       goto exit;
     }
+    processes_child_is_waiting_on_backtrace = singular_process_child_is_waiting_on->getProcessesToWaitOn();
+
+    for (auto & singular_process_singular_process_child_is_waiting_on : processes_child_is_waiting_on_backtrace)
+      processes_child_is_waiting_on.push_back(singular_process_singular_process_child_is_waiting_on);
   }
 
-  debug(SYSCALL, "%p is trying to wait %p\n", current_process, child_process_to_wait_on);
-  current_process->setProcessToWaitOn(child_process_to_wait_on);
-  child_process_to_wait_on->getWaitCondList().push_back(&current_process->getRetvalCondition());
+  debug(SYSCALL, "Thread %p of process %zu is trying to wait %p\n", thread_calling_waitpid, current_process->getPid(),
+        child_process_to_wait_on);
+
+  thread_calling_waitpid->setProcessToWaitOn(child_process_to_wait_on);
+  child_process_to_wait_on->getWaitCondList().push_back(&thread_calling_waitpid->getRetvalConditionWaitPid());
 
   // wait for the child process to signal its termination - at this point child process is still running
-  current_process->getRetvalCondition().wait();
-  current_process->setProcessToWaitOn(nullptr);
+  thread_calling_waitpid->getRetvalConditionWaitPid().wait();
+
+  if (thread_calling_waitpid->getProcessToWaitOn() == nullptr) // in case the current_process is exiting
+  {
+    process_map_lock_.release();
+    goto exit;
+  }
+
+  thread_calling_waitpid->setProcessToWaitOn(nullptr);
   process_map_lock_.release();
 
 check_dead_process_map:
