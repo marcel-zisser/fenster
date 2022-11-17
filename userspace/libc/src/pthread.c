@@ -342,9 +342,6 @@ int pthread_cond_signal(pthread_cond_t *cond)
     thread_to_wake_up = cond->sleeper_list_start_;
     cond->sleeper_list_start_ = (size_t*)*cond->sleeper_list_start_;
     thread_to_wake_up++;
-    while(*thread_to_wake_up == 1){
-      sched_yield();
-    }
     *thread_to_wake_up = 1;
   }
 
@@ -378,9 +375,6 @@ int pthread_cond_broadcast(pthread_cond_t *cond)
 
       *thread_identification_pointer = 0;
       thread_identification_pointer++;
-      while(*thread_identification_pointer == 1){
-        sched_yield();
-      }
       *thread_identification_pointer = 1;
     }
   }
