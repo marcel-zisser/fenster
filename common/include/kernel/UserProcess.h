@@ -61,6 +61,7 @@ class UserProcess
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd, size_t local_fd);
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
+    size_t getNextLowestUnusedFd();
     void unmapLocalFds();
 
   void clearThreads();

@@ -263,6 +263,17 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t l
   return local_fd_map_[local_fd];
 }
 
+size_t UserProcess::getNextLowestUnusedFd() {
+
+  size_t fd_counter = 4;
+
+  do {
+    fd_counter++;
+  } while(local_fd_map_.count(fd_counter) && !FileDescriptor::isReservedFd(fd_counter));
+
+  return fd_counter;
+}
+
 DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
