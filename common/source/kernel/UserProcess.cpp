@@ -516,10 +516,12 @@ TimeLord* UserProcess::getTimeLord()
 ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 
   ustl::list<UserProcess*> processes_child_is_waiting_on;
-  for (size_t i = 0; i < getThreadMap().size(); i++)
+
+  ScopeLock lock(thread_map_lock_);
+  for (auto thread : getThreadMap())
   {
-    if (getThreadMap()[i]->getProcessToWaitOn())
-      processes_child_is_waiting_on.push_back(getThreadMap()[i]->getProcessToWaitOn());
+    if (thread.second->getProcessToWaitOn())
+      processes_child_is_waiting_on.push_back(thread.second->getProcessToWaitOn());
   }
 
   return processes_child_is_waiting_on;

@@ -178,7 +178,7 @@ size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __
 
   // check for the circular wait
 
-  processes_child_is_waiting_on = current_process->getProcessesToWaitOn();
+  processes_child_is_waiting_on = child_process_to_wait_on->getProcessesToWaitOn();
 
   while (!processes_child_is_waiting_on.empty())
   {
