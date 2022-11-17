@@ -83,8 +83,8 @@ int main()
 //  writingToAReadFile();
 //  readingFromAWriteFile();
 //  parentWritesChildrenRead();
-  parentOpensChildWritesParentReads();
-//  parentOpensAndDiesThenChildUsesFd();
+//  parentOpensChildWritesParentReads();
+  parentOpensAndDiesThenChildUsesFd();
 }
 
 void createAndClose() {
@@ -269,8 +269,6 @@ void parentOpensAndDiesThenChildUsesFd() {
   ASSERT_TRUE(id != -1, "Fork failed");
 
   if (!id) { // on fork the file should have a new internal fd, so writes of the child shouldn't affect the offset in the parents file
-    usleep(1000);
-
     char send[MESSAGE_SIZE] = MESSAGE;
     char receive[MESSAGE_SIZE];
 
@@ -280,7 +278,7 @@ void parentOpensAndDiesThenChildUsesFd() {
     ret = close(fd);
     ASSERT_TRUE(ret != -1, "Closing of the file has failed");
 
-    fd = open(PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_FILENAME, O_CREAT | O_WRONLY);
+    fd = open(PARENT_OPENS_AND_DIES_THEN_CHILD_USES_FD_FILENAME, O_CREAT | O_RDONLY);
     ASSERT_TRUE(fd != -1, "Opening of the file has failed");
 
     ret = read(fd, receive, MESSAGE_SIZE);
