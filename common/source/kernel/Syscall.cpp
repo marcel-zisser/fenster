@@ -65,10 +65,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
     case sc_sleep:
-      sleep(arg1);
+      return_value = sleep(arg1);
       break;
     case sc_usleep:
-      usleep(arg1);
+      return_value = usleep(arg1);
       break;
     case sc_clock:
       return_value = clock();
@@ -570,12 +570,14 @@ size_t Syscall::pthread_detach(size_t thread_id) {
     }
 }
 
-void Syscall::sleep(size_t seconds) {
-  usleep(seconds * 1000000);
+int Syscall::sleep(size_t seconds) {
+  usleep(seconds * 1000);
+  return 0;
 }
 
-void Syscall::usleep(size_t usec) {
+int Syscall::usleep(size_t usec) {
   ((UserThread *) currentThread)->usleep(usec);
+  return 0;
 }
 
 size_t Syscall::clock() {

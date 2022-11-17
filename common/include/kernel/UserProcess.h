@@ -62,7 +62,6 @@ class UserProcess
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     void unmapLocalFds();
 
-  void clearThreads();
 
     // Setters
     void setFd(int32 fd);

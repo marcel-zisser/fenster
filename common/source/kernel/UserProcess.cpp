@@ -449,38 +449,6 @@ void UserProcess::setFilename(const ustl::string &filename) {
   filename_ = filename;
 }
 
-void UserProcess::clearThreads(){
-  this->getThreadMapLock().acquire();
-  //ustl::list<size_t> tid_list;
-
-  /*for (auto thread_info : this->getThreadMap()){
-    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
-      assert((currentThread != nullptr) && "Current Thread should never be null");
-      size_t tid = thread_info.second->thread_->getTID();
-      thread_info.second->thread_->preDestructor();
-      tid_list.push_back(tid);
-    }
-  }
-
-  for (size_t tid : tid_list){
-    debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
-    this->deleteFromThreadMap(tid);
-  }*/
-
-  for (auto thread_info : this->getThreadMap()) {
-    if (thread_info.second && thread_info.second != ((UserThread *) currentThread)) {
-      thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
-      thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
-      thread_info.second->requestCancellation();
-      if (thread_info.second->getMutexSchedule() != nullptr){
-        *(thread_info.second->getMutexSchedule()) = 1;
-      }
-    }
-  }
-
-  this->getThreadMapLock().release();
-}
-
 bool UserProcess::isReservedVPN(size_t vpn) const
 {
   assert(thread_map_lock_.isHeldBy(currentThread));

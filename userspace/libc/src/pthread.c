@@ -328,8 +328,6 @@ int pthread_cond_destroy(pthread_cond_t *cond)
  */
 int pthread_cond_signal(pthread_cond_t *cond)
 {
-  size_t rbp_iterator;
-  size_t* thread_identification_pointer;
   size_t* thread_to_wake_up;
 
   if (cond == 0 || cond->init_ != 1){
