@@ -497,7 +497,21 @@ int pthread_spin_lock(pthread_spinlock_t *lock)
  */
 int pthread_spin_trylock(pthread_spinlock_t *lock)
 {
-  return -1;
+  if (!lock || lock->pshared == -1 || lock->init == 0 || lock->lock_status == 1)
+  {
+    return -1;
+  }
+
+  size_t old_val = 1;
+  do
+  {
+    asm("xchg %0,%1"
+            : "=r" (old_val)
+            : "m" (lock->lock_status), "0" (old_val)
+            : "memory");
+  } while(old_val == 1);
+
+  return 0;
 }
 
 /**
