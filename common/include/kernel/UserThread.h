@@ -68,6 +68,10 @@ public:
     size_t *getMutexSleeperPointer();
     size_t *getMutexSchedule();
 
+    UserProcess* getProcessToWaitOn();
+    void setProcessToWaitOn(UserProcess* process);
+    Condition &getRetvalConditionWaitPid();
+
 private:
     UserProcess* user_process_;
 
@@ -90,7 +94,11 @@ private:
     Condition retval_ready_;
     ustl::list<Condition*> joiner_cond_list_;
 
-    //lock attributes
+    // info for waitpid
+    UserProcess* process_to_wait_on_;
+    Condition retval_ready_waitpid_;
+
+    // lock attributes
     size_t* mutex_sleeper_pointer_;
     size_t* mutex_schedule_;
 };
