@@ -78,12 +78,14 @@ void threadPrint(){
 
 void threadsExecing(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "thread started");
-  //while(global == 0);
+  while(global == 0);
   execv("/usr/simplePrint.sweb", NULL);
 }
 
 void execvCalledOnMutltipleThreads(){
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "starting test");
+
+  void **retval = 0;
 
   pthread_t threads[THREADCOUNT];
   for (int i = 0; i < THREADCOUNT; i++){
@@ -92,6 +94,8 @@ void execvCalledOnMutltipleThreads(){
 
   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "all threads created");
   global = 1;
+
+  pthread_join(threads[3],retval);
   for (unsigned long long i = 0; i < 100000000ULL; ++i){}
   ASSERT_UNREACHABLE("Testcase failed");
 }
