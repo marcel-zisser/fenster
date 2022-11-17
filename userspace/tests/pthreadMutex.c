@@ -19,12 +19,14 @@
 #define INVALID_UNLOCK_TEST "INVALID UNLOCK TEST"
 #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
 #define TRY_LOCK_TEST "TRY LOCK TEST"
+#define DOUBLE_LOCK_TEST "DOUBLE LOCK TEST"
 
 #define LONG_MUTEX_TEST "LONGER MUTEX TEST"
 
 int global = 0;
 
 pthread_mutex_t first_lock;
+pthread_mutex_t second_lock;
 
 void increaseGlobal();
 void simpleIncreaseTest();
@@ -40,6 +42,7 @@ void lockBeforeInit();
 void invalidUnlock();
 void initDeletedLock();
 void trylockTest();
+void doubleLockTest();
 
 void longMutexTestcase();
 void threadAction();
@@ -59,7 +62,10 @@ int main()
   //initDeletedLock();
   //trylockTest();
 
-  longMutexTestcase();
+  //longMutexTestcase();
+
+  doubleLockTest();
+
 }
 
 void simpleIncreaseTest(){
@@ -221,4 +227,11 @@ void longMutexTestcase(){
 
 
   DEBUG(SIMPLE_INCREASE, "Test finished\n");
+}
+
+void doubleLockTest(){
+  pthread_mutex_init(&first_lock, NULL);
+
+  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == 0, "Locking Failed");
+  ASSERT_TRUE(pthread_mutex_lock(&first_lock) == -1, "Locking Failed");
 }

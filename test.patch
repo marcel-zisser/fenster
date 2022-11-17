@@ -1,0 +1,261 @@
+diff --git a/common/include/console/debug.h b/common/include/console/debug.h
+index e59d507c..be368490 100644
+--- a/common/include/console/debug.h
++++ b/common/include/console/debug.h
+@@ -52,6 +52,7 @@ const size_t PROCESS_REG        = Ansi_Yellow  | OUTPUT_ENABLED;
+ const size_t PIPE               = Ansi_Yellow  | OUTPUT_ENABLED;
+ const size_t BACKTRACE          = Ansi_Cyan    | OUTPUT_ENABLED;
+ const size_t USERTRACE          = Ansi_Red     | OUTPUT_ENABLED;
++const size_t EXECV              = Ansi_Magenta | OUTPUT_ENABLED;
+ 
+ //group memory management
+ const size_t PM                 = Ansi_Green | OUTPUT_ENABLED;
+diff --git a/common/source/kernel/Syscall.cpp b/common/source/kernel/Syscall.cpp
+index 28b94868..d9550825 100644
+--- a/common/source/kernel/Syscall.cpp
++++ b/common/source/kernel/Syscall.cpp
+@@ -505,7 +505,7 @@ size_t Syscall::clock() {
+ }
+ 
+ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t argc){
+-  debug(SYSCALL, "EXECV starting\n");
++  debug(EXECV, "EXECV starting\n");
+   auto current_process = ((UserThread*)currentThread)->getUserProcess();
+   size_t bytecount = 0;
+   size_t page_for_args = 0;
+@@ -522,6 +522,8 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
+ 
+   ArchThreads::atomic_set(current_process->is_execing, 1);
+ 
++  debug(EXECV, "ENTERED EXECV\n");
++
+   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
+   Loader* new_loader = nullptr;
+ 
+@@ -531,7 +533,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
+ 
+   if (!new_loader)
+   {
+-    debug(SYSCALL, "Error in execv: loading failed.\n");
++    debug(EXECV, "Error in execv: loading failed.\n");
+     ArchThreads::atomic_set(current_process->is_execing, 0);
+     return -1;
+   }
+@@ -578,13 +580,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
+   new_loader->arch_memory_.getArchMemoryLock().acquire();
+ 
+   virtual_page = current_process->getRandomVPN(1, 0);
+-  debug(SYSCALL, "GOT VIRTUAL PAGE %lu\n", virtual_page);
++  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
++  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+ 
+   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
+   assert(vpn_mapped && "Virtual page was already mapped!");
+ 
+   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
+-  debug(SYSCALL, "Page start %p\n", top_of_virtual_page);
++  debug(EXECV, "Page start %p\n", top_of_virtual_page);
+ 
+   new_loader->arch_memory_.getArchMemoryLock().release();
+ 
+@@ -616,7 +619,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
+   delete old_loader;
+   old_loader = 0;
+ 
+-  debug(SYSCALL, "END of exec %p\n", currentThread->loader_->getEntryFunction());
++  debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
+   ArchThreads::atomic_set(current_process->is_execing, 0);
+   return 0;
+ }
+diff --git a/common/source/kernel/UserProcess.cpp b/common/source/kernel/UserProcess.cpp
+index c168b87c..9a51ec75 100644
+--- a/common/source/kernel/UserProcess.cpp
++++ b/common/source/kernel/UserProcess.cpp
+@@ -169,6 +169,7 @@ void UserProcess::processExit(size_t exit_code) {
+   ProcessRegistry::instance()->getProcessMapLock().release();
+ 
+   setFinished();
++  debug(USERPROCESS, "Set Finished Called\n");
+ }
+ size_t UserProcess::getPid() const {
+   return pid_;
+diff --git a/common/source/kernel/UserThread.cpp b/common/source/kernel/UserThread.cpp
+index 288ed7ed..d2cfd6a1 100644
+--- a/common/source/kernel/UserThread.cpp
++++ b/common/source/kernel/UserThread.cpp
+@@ -61,8 +61,8 @@ UserThread::~UserThread()
+         getTID(), active_threads);
+ 
+   if (active_threads == 0) {
+-    delete user_process_;
+-    user_process_= nullptr;
++    //delete user_process_;
++    //user_process_= nullptr;
+   }
+ 
+   // Some Contents moved to Pre-Destructor
+diff --git a/userspace/libc/src/pthread.c b/userspace/libc/src/pthread.c
+index e23cb874..aeca1188 100644
+--- a/userspace/libc/src/pthread.c
++++ b/userspace/libc/src/pthread.c
+@@ -345,9 +345,7 @@ int pthread_cond_signal(pthread_cond_t *cond)
+  */
+ int pthread_cond_broadcast(pthread_cond_t *cond)
+ {
+-  size_t rbp_iterator;
+   size_t* thread_identification_pointer;
+-  size_t* thread_to_wake_up;
+   size_t* sleeper_iterator;
+ 
+   if (cond == 0 || cond->init_ != 1){
+diff --git a/userspace/tests/execv.c b/userspace/tests/execv.c
+index 461539e7..96d25d28 100644
+--- a/userspace/tests/execv.c
++++ b/userspace/tests/execv.c
+@@ -18,9 +18,12 @@
+ #define INVALID_FILE "execv with invalid file test"
+ 
+ 
+-#define THREADCOUNT 50
++#define THREADCOUNT 100
+ int global = 0;
+ 
++pthread_cond_t cond;
++pthread_mutex_t mutex;
++
+ void execvSimplePrint();
+ void threadPrint();
+ void threadsExecing();
+@@ -38,13 +41,13 @@ int main(int argc, char **argv)
+   //As this is testsuite is JUST for execv - just 1 testcase will be called on success (except the ones that should return -1)
+   //execvSimplePrint();
+   //execvThreadCancel();
+-  //execvCalledOnMutltipleThreads();
++  execvCalledOnMutltipleThreads();
+   //execvSmallArgumentTest();
+   //execvHugeArgumentTest();
+   //execvInvalidArgSize();
+   //execvInvalidArgPointer();
+   //execvInvalidPathPointer();
+-  execvInvalidFile();
++  //execvInvalidFile();
+ }
+ 
+ void execvSimplePrint(){
+@@ -78,12 +81,16 @@ void threadPrint(){
+ 
+ void threadsExecing(){
+   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "thread started");
+-  while(global == 0);
+-  execv("/usr/simplePrint.sweb", NULL);
++  pthread_mutex_lock(&mutex);
++  pthread_cond_wait(&cond, &mutex);
++  //execv("/usr/simplePrint.sweb", NULL);
++  exit(0);
+ }
+ 
+ void execvCalledOnMutltipleThreads(){
+   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "starting test");
++  pthread_cond_init(&cond, NULL);
++  pthread_mutex_init(&mutex, NULL);
+ 
+   pthread_t threads[THREADCOUNT];
+   for (int i = 0; i < THREADCOUNT; i++){
+@@ -91,7 +98,9 @@ void execvCalledOnMutltipleThreads(){
+   }
+ 
+   DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "all threads created");
+-  global = 1;
++  for (unsigned long long i = 0; i < 100000000ULL; ++i){}
++  DEBUG(EXECV_CALLED_ON_MULTIPLE_THREADS, "letting threads call exec");
++  pthread_cond_broadcast(&cond);
+   for (unsigned long long i = 0; i < 100000000ULL; ++i){}
+   ASSERT_UNREACHABLE("Testcase failed");
+ }
+diff --git a/userspace/tests/forkExecv.c b/userspace/tests/forkExecv.c
+index 75531484..79309837 100644
+--- a/userspace/tests/forkExecv.c
++++ b/userspace/tests/forkExecv.c
+@@ -39,9 +39,9 @@ int main(int argc, char **argv)
+   if (pid == 0){
+     //execvSimplePrint();
+     //execvThreadCancel();
+-    //execvCalledOnMutltipleThreads();
++    execvCalledOnMutltipleThreads();
+     //execvSmallArgumentTest();
+-    execvHugeArgumentTest();
++    //execvHugeArgumentTest();
+     //execvInvalidArgSize();
+     //execvInvalidArgPointer();
+     //execvInvalidPathPointer();
+diff --git a/userspace/tests/pthreadMutex.c b/userspace/tests/pthreadMutex.c
+index 2b9de24a..c67894fd 100644
+--- a/userspace/tests/pthreadMutex.c
++++ b/userspace/tests/pthreadMutex.c
+@@ -20,6 +20,8 @@
+ #define INIT_DELETED_LOCK "INIT DELETED LOCK TEST"
+ #define TRY_LOCK_TEST "TRY LOCK TEST"
+ 
++#define LONG_MUTEX_TEST "LONGER MUTEX TEST"
++
+ int global = 0;
+ 
+ pthread_mutex_t first_lock;
+@@ -39,6 +41,9 @@ void invalidUnlock();
+ void initDeletedLock();
+ void trylockTest();
+ 
++void longMutexTestcase();
++void threadAction();
++
+ int main()
+ {
+   //simpleIncreaseTest();
+@@ -50,9 +55,11 @@ int main()
+   //deleteLockTwice();
+   //lockAfterDelete();
+   //lockBeforeInit();
+-  invalidUnlock();
++  //invalidUnlock();
+   //initDeletedLock();
+   //trylockTest();
++
++  longMutexTestcase();
+ }
+ 
+ void simpleIncreaseTest(){
+@@ -185,4 +192,33 @@ void trylockTest(){
+ 
+   //ASSERT_TRUE(pthread_mutex_trylock(&first_lock) == 0, "LOCKING INVALID");
+   //ASSERT_TRUE(pthread_mutex_unlock(&first_lock) == 0, "UNLOCKING FAILED");
++}
++
++void longMutexTestcase(){
++  DEBUG(LONG_MUTEX_TEST, "Starting Test\n");
++  pthread_t threadList[THREADCOUNT];
++  void* retVal;
++
++  for (int round = 0; round < 5; round++){
++    pthread_mutex_init(&first_lock, NULL);
++    pthread_mutex_lock(&first_lock);
++    for(int i = 0; i < THREADCOUNT; i++)
++    {
++      pthread_create(&threadList[i], NULL, (void*(*)(void*))&increaseGlobal, NULL);
++    }
++
++    for ( int i = 0; i < 1000000000; i++ ){}
++    DEBUG(LONG_MUTEX_TEST, "Unlocking Mutex\n");
++    pthread_mutex_unlock(&first_lock);
++
++    for(int i = 0; i < THREADCOUNT; i++)
++    {
++      pthread_join(threadList[i], &retVal);
++      //printf("Join retVal: %d\n", pthread_join(threadList[i], NULL));
++    }
++    pthread_mutex_destroy(&first_lock);
++  }
++
++
++  DEBUG(SIMPLE_INCREASE, "Test finished\n");
+ }
+\ No newline at end of file
