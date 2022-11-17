@@ -162,6 +162,8 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
+  debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
+
   size_t num_written = 0;
 
   if (fd_pair->getGlobalFd() == fd_stdout) {
@@ -206,7 +208,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "global: %d, local: %zu\n", fd_pair->getGlobalFd(), local_fd);
+  debug(SYSCALL, "read: global: %d, local: %zu\n", fd_pair->getGlobalFd(), fd_pair->getLocalFd());
 
   size_t num_read = 0;
 
