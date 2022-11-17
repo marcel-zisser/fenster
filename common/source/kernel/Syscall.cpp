@@ -376,7 +376,7 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
   UserThread* new_thread;
   thread_creation_attr attribute_copy = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
 
-  if (attr && (pointer)attr <= USER_BREAK) {
+  if (attr && (pointer)attr < USER_BREAK) {
     attribute_copy = *(thread_creation_attr*)attr;
   }
 
@@ -760,7 +760,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   if(attr.inherit_scheduler != 0 && attr.inherit_scheduler != 1)
     return false;
 
-  if((pointer)attr.stackaddr > USER_BREAK)
+  if((pointer)attr.stackaddr >= USER_BREAK)
     return false;
 
   if(attr.stacksize < PAGE_SIZE)
