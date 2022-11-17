@@ -142,9 +142,6 @@ int sem_post(sem_t *sem)
     thread_to_wake_up = sem->sleeper_list_start_;
     sem->sleeper_list_start_ = (size_t*)*sem->sleeper_list_start_;
     thread_to_wake_up++;
-    while(*thread_to_wake_up == 1){
-      sched_yield();
-    }
     *thread_to_wake_up = 1;
   }
 
