@@ -458,7 +458,7 @@ int pthread_spin_destroy(pthread_spinlock_t *lock)
  */
 int pthread_spin_init(pthread_spinlock_t *lock, int pshared)
 {
-  if (lock && lock->init == 0 && (pshared == PTHREAD_PROCESS_PRIVATE || pshared == PTHREAD_PROCESS_SHARED))
+  if (lock->init == 0 && (pshared == PTHREAD_PROCESS_PRIVATE || pshared == PTHREAD_PROCESS_SHARED))
   {
       lock->init = 1;
       lock->lock_status = 0;
@@ -474,15 +474,15 @@ int pthread_spin_init(pthread_spinlock_t *lock, int pshared)
  */
 int pthread_spin_lock(pthread_spinlock_t *lock)
 {
-    if (!lock || lock->pshared == -1 || lock->init == 0)
+    if (lock->init == 0)
     {
         return -1;
     }
 
-    size_t old_val = 1;
+    size_t old_val = 0;
     do
     {
-        asm("xchg %0,%1"
+        asm("lock xchg %0,%1"
                 : "=r" (old_val)
                 : "m" (lock->lock_status), "0" (old_val)
                 : "memory");
@@ -497,19 +497,20 @@ int pthread_spin_lock(pthread_spinlock_t *lock)
  */
 int pthread_spin_trylock(pthread_spinlock_t *lock)
 {
-  if (!lock || lock->pshared == -1 || lock->init == 0 || lock->lock_status == 1)
+  if (lock->init == 0)
   {
     return -1;
   }
 
   size_t old_val = 1;
-  do
-  {
-    asm("xchg %0,%1"
-            : "=r" (old_val)
-            : "m" (lock->lock_status), "0" (old_val)
-            : "memory");
-  } while(old_val == 1);
+
+  asm("lock xchg %0,%1"
+    : "=r" (old_val)
+    : "m" (lock->lock_status), "0" (old_val)
+    : "memory");
+
+  if(old_val == 1)
+    return -1;
 
   return 0;
 }
@@ -520,12 +521,18 @@ int pthread_spin_trylock(pthread_spinlock_t *lock)
  */
 int pthread_spin_unlock(pthread_spinlock_t *lock)
 {
-    if (lock && lock->lock_status == 1 && lock->init == 1)
-    {
-        lock->lock_status = 0;
-        return 0;
-    }
+  if (lock->init == 0)
+  {
     return -1;
+  }
+
+  size_t old_val = 0;
+  asm("lock xchg %0,%1"
+    : "=r" (old_val)
+    : "m" (lock->lock_status), "0" (old_val)
+    : "memory");
+
+  return 0;
 }
 
 /**
