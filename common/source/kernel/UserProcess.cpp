@@ -253,13 +253,25 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   return local_fd_map_[local_fd];
 }
 
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t local_fd) {
+  if (local_fd_map_.count(local_fd))
+  {
+    return nullptr;
+  }
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd, local_fd, this);
+
+  return local_fd_map_[local_fd];
+}
+
 DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
-  if (!local_fd_map_.count(local_fd)) {
+  if (!local_fd_map_.count(local_fd))
     return nullptr;
-  }
+
+  local_fd_map_[local_fd]->openReference();
+
   return local_fd_map_[local_fd];
 }
 
@@ -531,4 +543,5 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 
   return processes_child_is_waiting_on;
 }
+
 
