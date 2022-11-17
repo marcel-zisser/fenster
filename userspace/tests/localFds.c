@@ -269,6 +269,7 @@ void parentOpensAndDiesThenChildUsesFd() {
   ASSERT_TRUE(id != -1, "Fork failed");
 
   if (!id) { // on fork the file should have a new internal fd, so writes of the child shouldn't affect the offset in the parents file
+    usleep(100);
     char send[MESSAGE_SIZE] = MESSAGE;
     char receive[MESSAGE_SIZE];
 
