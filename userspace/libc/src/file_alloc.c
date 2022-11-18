@@ -14,7 +14,8 @@
  */
 int link(const char *old_path, const char *new_path)
 {
-  return -1;
+  if (!old_path || !new_path) return -1;
+  return __syscall(sc_link, (size_t) old_path, (size_t) new_path, 0, 0, 0);
 }
 
 
@@ -143,7 +144,7 @@ int pipe(int file_descriptor_array[2])
  */
 int dup(int file_descriptor)
 {
-  return -1;
+  return __syscall(sc_dup, file_descriptor, 0x00, 0x00, 0x00, 0x00);
 }
 
 
@@ -161,7 +162,7 @@ int dup(int file_descriptor)
  */
 int dup2(int old_file_descriptor, int new_file_descriptor)
 {
-  return -1;
+  return __syscall(sc_dup2, old_file_descriptor, new_file_descriptor, 0x00, 0x00, 0x00);
 }
 
 

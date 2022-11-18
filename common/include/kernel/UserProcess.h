@@ -59,13 +59,14 @@ class UserProcess
     ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
     DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
+    DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd, size_t local_fd);
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
+    size_t getNextLowestUnusedFd();
     void unmapLocalFds();
 
 
     // Setters
     void setFd(int32 fd);
-    void setExecFd(int32 execFd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
 
@@ -74,8 +75,6 @@ class UserProcess
     size_t getActiveThreadCount();
 
     size_t incrementThreadIDCount();
-    size_t getThreadIDCount();
-
     size_t generateNextTid();
 
     bool isReservedVPN(size_t vpn) const;

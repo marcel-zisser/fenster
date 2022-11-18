@@ -256,13 +256,36 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   return local_fd_map_[local_fd];
 }
 
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t local_fd) {
+  if (local_fd_map_.count(local_fd))
+  {
+    return nullptr;
+  }
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd, local_fd, this);
+
+  return local_fd_map_[local_fd];
+}
+
+size_t UserProcess::getNextLowestUnusedFd() {
+
+  size_t fd_counter = 4;
+
+  do {
+    fd_counter++;
+  } while(local_fd_map_.count(fd_counter) && !FileDescriptor::isReservedFd(fd_counter));
+
+  return fd_counter;
+}
+
 DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
-  if (!local_fd_map_.count(local_fd)) {
+  if (!local_fd_map_.count(local_fd))
     return nullptr;
-  }
+
+  local_fd_map_[local_fd]->openReference();
+
   return local_fd_map_[local_fd];
 }
 
@@ -321,11 +344,6 @@ size_t UserProcess::incrementThreadIDCount() {
   } while(!tid);
   return tid;
 }
-
-size_t UserProcess::getThreadIDCount() {
-  return thread_id_counter_;
-}
-
 
 size_t UserProcess::decreaseActiveThreads() {
   return ArchThreads::atomic_add(active_threads_, -1) - 1;
@@ -429,10 +447,6 @@ void UserProcess::setFd(int32 fd) {
   fd_ = fd;
 }
 
-void UserProcess::setExecFd(int32 execFd) {
-  exec_fd_ = execFd;
-}
-
 void UserProcess::setLoader(Loader *loader) {
   loader_ = loader;
 }
@@ -502,4 +516,5 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 
   return processes_child_is_waiting_on;
 }
+
 

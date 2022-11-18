@@ -290,6 +290,8 @@ extern int brk(void *end_data_segment);
 
 extern void* sbrk(intptr_t increment);
 
+extern char *getcwd(char *buf, size_t size);
+
 extern unsigned int sleep(unsigned int seconds);
 
 extern int usleep(useconds_t usec);

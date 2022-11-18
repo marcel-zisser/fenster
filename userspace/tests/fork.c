@@ -132,7 +132,7 @@ void forkx10(){
   size_t var = 45;
   global_pointer = &var;
 
-  for (int i = 0; i < 10; ++i)
+  for (int i = 0; i < 5; ++i)
     fork();
 
   ASSERT_TRUE(*global_pointer == 45, "ACCESS TO PARENT PAGE FAILED");

@@ -172,7 +172,8 @@ void processOfWaitingThreadsDies() {
       ASSERT_UNREACHABLE("Process should die after calling exit");
     }
     else {
-      long ret = pthread_create(NULL, NULL, PTHREAD_FUNCTION_CAST(threadWaitingOnProcess), PTHREAD_PARAMETER_CAST(child_pids[i]));
+      pthread_t unused;
+      long ret = pthread_create(&unused, NULL, PTHREAD_FUNCTION_CAST(threadWaitingOnProcess), PTHREAD_PARAMETER_CAST(child_pids[i]));
       ASSERT_TRUE(ret != -1, "pthread_create failed");
     }
   }
