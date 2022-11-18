@@ -26,6 +26,7 @@ class Syscall
   static size_t dup2(size_t old, size_t newfd);
   static size_t getcwd(size_t buf, size_t size);
   static void pseudols(const char *pathname, char *buffer, size_t size);
+  static size_t link(const char* oldpath, const char* newpath);
 
   static size_t createprocess(size_t path, size_t sleep);
 

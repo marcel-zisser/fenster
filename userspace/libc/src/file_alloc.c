@@ -14,7 +14,8 @@
  */
 int link(const char *old_path, const char *new_path)
 {
-  return -1;
+  if (!old_path || !new_path) return -1;
+  return __syscall(sc_link, (size_t) old_path, (size_t) new_path, 0, 0, 0);
 }
 
 

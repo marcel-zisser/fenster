@@ -271,8 +271,7 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
 void UserThread::initializeStartRoutineRegisters(void* start_routine, void* arg, void* pthread_wrapper) {
 
-  //TODO: Check Arguments
-
+  // when the thread access the parameters it is in the user space, so it will crash if the addresses are kernel addresses
   if (pthread_wrapper) {
     ArchThreads::atomic_set(user_registers_->rip, (pointer) pthread_wrapper);
   }
