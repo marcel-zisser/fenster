@@ -67,7 +67,6 @@ class UserProcess
 
     // Setters
     void setFd(int32 fd);
-    void setExecFd(int32 execFd);
     void setLoader(Loader *loader);
     void setFilename(const ustl::string &filename);
 
@@ -76,8 +75,6 @@ class UserProcess
     size_t getActiveThreadCount();
 
     size_t incrementThreadIDCount();
-    size_t getThreadIDCount();
-
     size_t generateNextTid();
 
     bool isReservedVPN(size_t vpn) const;

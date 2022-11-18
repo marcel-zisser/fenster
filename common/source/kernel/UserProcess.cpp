@@ -345,11 +345,6 @@ size_t UserProcess::incrementThreadIDCount() {
   return tid;
 }
 
-size_t UserProcess::getThreadIDCount() {
-  return thread_id_counter_;
-}
-
-
 size_t UserProcess::decreaseActiveThreads() {
   return ArchThreads::atomic_add(active_threads_, -1) - 1;
 }
@@ -450,10 +445,6 @@ UserThread *UserProcess::getFirstUserThread() {
 
 void UserProcess::setFd(int32 fd) {
   fd_ = fd;
-}
-
-void UserProcess::setExecFd(int32 execFd) {
-  exec_fd_ = execFd;
 }
 
 void UserProcess::setLoader(Loader *loader) {
