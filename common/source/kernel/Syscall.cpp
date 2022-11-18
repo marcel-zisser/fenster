@@ -128,6 +128,8 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
     return;
   if((size_t)pathname >= USER_BREAK)
     return;
+
+  ScopeLock lock(VfsSyscall::getVfsLock());
   VfsSyscall::readdir(pathname, buffer, size);
 }
 
@@ -136,6 +138,7 @@ size_t Syscall::link(const char* oldpath, const char* newpath) {
     return -1;
   }
 
+  ScopeLock lock(VfsSyscall::getVfsLock());
   return VfsSyscall::link(oldpath, newpath);
 }
 
@@ -188,6 +191,7 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
   }
   else if (fd_pair->getGlobalFd() != -1) {
+    ScopeLock lock(VfsSyscall::getVfsLock());
     num_written = VfsSyscall::write(fd_pair->getGlobalFd(), (char*) buffer, size);
   }
   else {
@@ -233,6 +237,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
   }
   else if (fd_pair->getGlobalFd() != -1) {
+    ScopeLock lock(VfsSyscall::getVfsLock());
     num_read = VfsSyscall::read(fd_pair->getGlobalFd(), (char*) buffer, count);
   }
   else {
@@ -280,7 +285,9 @@ size_t Syscall::open(size_t path, size_t flags)
     return -1U;
   }
 
+  VfsSyscall::getVfsLock().acquire();
   int32 global_fd = VfsSyscall::open((char*) path, flags);
+  VfsSyscall::getVfsLock().release();
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   ScopeLock lock(current_process->getLocalFdMapLock());
@@ -347,12 +354,14 @@ size_t Syscall::createprocess(size_t path, size_t sleep)
     return -1U;
   }
   debug(SYSCALL, "Syscall::createprocess: path:%s sleep:%zd\n", (char*) path, sleep);
+  VfsSyscall::getVfsLock().acquire();
   ssize_t fd = VfsSyscall::open((const char*) path, O_RDONLY);
   if (fd == -1)
   {
     return -1U;
   }
   VfsSyscall::close(fd);
+  VfsSyscall::getVfsLock().release();
   // parameter check end
 
   size_t process_count = ProcessRegistry::instance()->processCount();
@@ -613,7 +622,10 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   debug(EXECV, "ENTERED EXECV\n");
 
+  VfsSyscall::getVfsLock().acquire();
   int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
+  VfsSyscall::getVfsLock().release();
+
   Loader* new_loader = nullptr;
 
   if (new_fd >= 0){
@@ -707,8 +719,10 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   }
 
   //Clear Resources which are not needed anymore
+  VfsSyscall::getVfsLock().acquire();
   if (old_fd >= 0)
     VfsSyscall::close(old_fd);
+  VfsSyscall::getVfsLock().release();
 
   delete old_user_registers;
   old_user_registers = 0;
@@ -746,7 +760,10 @@ size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
   fd_pair->openReference();
   current_process->getLocalFdMapLock().release();
 
+  VfsSyscall::getVfsLock().acquire();
   auto resulting_offset_location = VfsSyscall::lseek(fd_pair->getGlobalFd(), offset, whence);
+  VfsSyscall::getVfsLock().release();
+
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
   current_process->getLocalFdMapLock().release();

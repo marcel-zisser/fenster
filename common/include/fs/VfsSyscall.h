@@ -1,6 +1,7 @@
 #pragma once
 
 #include "types.h"
+#include "Mutex.h"
 
 class Dirent;
 class Dentry;
@@ -146,8 +147,11 @@ class VfsSyscall
      */
     static FileDescriptor* getFileDescriptor(uint32 fd);
 
+    static Mutex& getVfsLock() { return vfs_lock_; };
+
   private:
     VfsSyscall();
     ~VfsSyscall();
+    static Mutex vfs_lock_;
 };
 

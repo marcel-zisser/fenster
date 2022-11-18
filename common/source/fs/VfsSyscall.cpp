@@ -21,6 +21,8 @@
 #define SEPARATOR '/'
 #define CHAR_DOT '.'
 
+Mutex VfsSyscall::vfs_lock_("VfsSyscal::lock");
+
 FileDescriptor* VfsSyscall::getFileDescriptor(uint32 fd)
 {
   return global_fd_list.getFileDescriptor(fd);
