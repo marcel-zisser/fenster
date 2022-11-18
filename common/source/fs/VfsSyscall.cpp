@@ -478,3 +478,53 @@ uint32 VfsSyscall::getFileSize(uint32 fd)
 
   return file_descriptor->getFile()->getSize();
 }
+
+int32 VfsSyscall::link(const char *oldpath, const char *newpath) {
+  FileSystemInfo *fs_info = getcwd();
+
+  int32 path_walk_status;
+
+  Path target_old_path;
+  path_walk_status = PathWalker::pathWalk(oldpath, fs_info, target_old_path);
+
+  if (path_walk_status != PW_SUCCESS)
+  {
+    debug(VFSSYSCALL, "(link) Error: Invalid old pathname / directory not found\n");
+    return -1;
+  }
+
+  Path target_new_path;
+  Path target_new_path_parent;
+  path_walk_status = PathWalker::pathWalk(newpath, fs_info, target_new_path, &target_new_path_parent);
+
+  if (path_walk_status == PW_SUCCESS)
+  {
+    debug(VFSSYSCALL, "(link) Error: new path already exists\n");
+    return -1;
+  }
+  else if (path_walk_status == PW_EINVALID)
+  {
+    debug(VFSSYSCALL, "(link) Error: Invalid pathname\n");
+    return -1;
+  }
+  else if ((path_walk_status == PW_ENOTFOUND) && !target_new_path_parent.dentry_)
+  {
+    debug(VFSSYSCALL, "(link) Error: Parent directory not found\n");
+    return -1;
+  }
+
+  ustl::string new_path_name = PathWalker::lastPathSegment(newpath, true);
+
+  auto* i_node = target_old_path.dentry_->getInode();
+  auto* new_path_parent_dentry = target_new_path_parent.dentry_;
+  auto* new_path_dentry = new Dentry{i_node, new_path_parent_dentry, new_path_name};
+
+  if (i_node->link(new_path_dentry) == -1) {
+    delete new_path_dentry;
+    return -1;
+  }
+
+  new_path_parent_dentry->childInsert(new_path_dentry);
+  new_path_dentry->setParent(new_path_parent_dentry);
+  return 0;
+}

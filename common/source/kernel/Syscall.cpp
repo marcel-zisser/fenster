@@ -109,6 +109,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_lseek:
       return_value = lseek(arg1, arg2, arg3);
       break;
+    case sc_link:
+      return_value = link((const char* )arg1, (const char*)arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -126,6 +129,14 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
   if((size_t)pathname >= USER_BREAK)
     return;
   VfsSyscall::readdir(pathname, buffer, size);
+}
+
+size_t Syscall::link(const char* oldpath, const char* newpath) {
+  if ((oldpath && (size_t)oldpath >= USER_BREAK) || (newpath && (size_t)newpath >= USER_BREAK)) {
+    return -1;
+  }
+
+  return VfsSyscall::link(oldpath, newpath);
 }
 
 void Syscall::exit(size_t exit_code)
@@ -379,7 +390,6 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
   if (attr && (pointer)attr <= USER_BREAK) {
     attribute_copy = *(thread_creation_attr*)attr;
   }
-
   if(!creationAttributesValid(attribute_copy))
     return -1;
 
@@ -571,7 +581,7 @@ size_t Syscall::pthread_detach(size_t thread_id) {
 }
 
 void Syscall::sleep(size_t seconds) {
-  usleep(seconds * 1000000);
+  usleep(seconds * 1000);
 }
 
 void Syscall::usleep(size_t usec) {
@@ -765,3 +775,4 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 
   return true;
 }
+

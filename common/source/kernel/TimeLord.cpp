@@ -29,7 +29,7 @@ void TimeLord::calculateRdtscPerSecondDuringBoot()
   static uint8 skip_measurements = SKIP_RDTSC_MEASUREMENTS;
   static uint8 take_measurements = TAKE_RDTSC_MEASUREMENTS;
 
-  if (take_measurements <= 0) { // check first because it will most often fail
+  if (take_measurements <= 0) { // check first because it will most often return
     return;
   }
 

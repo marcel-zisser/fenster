@@ -11,6 +11,7 @@
 #define sc_write 4
 #define sc_open 5
 #define sc_close 6
+#define sc_link 17
 #define sc_lseek 19
 #define sc_pipe 22
 #define sc_pseudols 43

@@ -131,7 +131,8 @@ class VfsSyscall
      */
     static int32 umount(const char *dir_name, int32 flag);
 
-    /**
+    static int32 link(const char *oldpath, const char *newpath);
+  /**
      * returns the size of a file
      * @param fd the file looking for
      * @return the size
