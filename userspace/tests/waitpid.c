@@ -173,7 +173,7 @@ void processOfWaitingThreadsDies() {
     }
     else {
       pthread_t unused;
-      long ret = pthread_create(((void*)0xfffff00000732000), NULL, PTHREAD_FUNCTION_CAST(threadWaitingOnProcess), PTHREAD_PARAMETER_CAST(child_pids[i]));
+      long ret = pthread_create(&unused, NULL, PTHREAD_FUNCTION_CAST(threadWaitingOnProcess), PTHREAD_PARAMETER_CAST(child_pids[i]));
       ASSERT_TRUE(ret != -1, "pthread_create failed");
     }
   }
