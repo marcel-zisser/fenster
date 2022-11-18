@@ -11,6 +11,8 @@ void writeStringReadSubString();
 #define MESSAGE_SIZE_2 (sizeof(MESSAGE_2))
 void loopedReadWrite();
 
+// NOTE: LSEEK IS BEING TESTED THROUGHOUT OTHER I/O SYSCALL TESTS
+
 int main()
 {
   //writeStringReadSubString();
