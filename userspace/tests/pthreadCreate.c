@@ -30,20 +30,20 @@ void recursion_and_stack_access_test();
 
 int global = 0;
 
-int main(){
-  basic_create_test();
-  basic_create_with_arguments_test();
-  basic_create_retVal_test();
-  create_with_invalid_pthread_attr();
-  create_a_lot_of_threads();
-  created_threads_create_even_more_threads();
-  access_stack_of_parent();
-  recursion_and_stack_access_test();
-//  create_with_thread_null();  //Only works stand-alone
-//  create_with_thread_kernel_address();  //Only works stand-alone
-//  create_with_thread_function_null(); //Not finished //Only works stand-alone
-//  create_with_thread_function_kernel_address(); // Not finished //Only works stand-alone
-
+int main() {
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+    basic_create_test();
+  //  basic_create_with_arguments_test();
+  //  basic_create_retVal_test();
+  //  create_with_invalid_pthread_attr();
+  //  create_a_lot_of_threads();
+  //  created_threads_create_even_more_threads();
+  //  access_stack_of_parent();
+  //  recursion_and_stack_access_test();
+  //  create_with_thread_null();  //Only works stand-alone
+  //  create_with_thread_kernel_address();  //Only works stand-alone
+  //  create_with_thread_function_null(); //Not finished //Only works stand-alone
+  //  create_with_thread_function_kernel_address(); // Not finished //Only works stand-alone
   return 0;
 }
 

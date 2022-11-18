@@ -35,7 +35,7 @@ void initDeletedLock();
 int main() {
 
   // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
-  //simpleIncreaseTest();
+  simpleIncreaseTest();
   //killProcessTest();
   //holdingLockOnExec();
   //holdingLockOnFork();

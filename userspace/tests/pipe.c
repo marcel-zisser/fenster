@@ -76,6 +76,7 @@ void overflow_max_pipe_size()
   pid_t cpid;
   char buf;
 
+
   if (pipe(pipefd) == -1) {
     ASSERT_UNREACHABLE("Pipe creation should not fail.")
   }

@@ -48,21 +48,22 @@ void threadAction();
 
 int main()
 {
-  //simpleIncreaseTest();
-  //killProcessTest();
-  //holdingLockOnExec();
-  //holdingLockOnFork();
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  // simpleIncreaseTest();
+  // killProcessTest();
+  // holdingLockOnExec();
+  // holdingLockOnFork();
 
-  //initLockTwice();
-  //deleteLockTwice();
-  //lockAfterDelete();
-  //lockBeforeInit();
-  //invalidUnlock();
-  //initDeletedLock();
-  //trylockTest();
-  //multipleMutexesTest();
+  // initLockTwice();
+  // deleteLockTwice();
+  // lockAfterDelete();
+  // lockBeforeInit();
+  // invalidUnlock();
+  // initDeletedLock();
+  // trylockTest();
+  // multipleMutexesTest();
 
-  //longMutexTestcase();
+  // longMutexTestcase();
 
   doubleLockTest();
 
