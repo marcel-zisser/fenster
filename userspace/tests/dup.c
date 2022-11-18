@@ -21,8 +21,13 @@ void dupChildWritesAfterParentDies();
 #define NUMBER_OF_KIDS 10
 #define KID_MESSAGE "Hello, I am one of the kids!\n"
 #define KID_MESSAGE_SIZE sizeof (KID_MESSAGE)
-
 void dupChildrenWriteInLoop();
+
+#define MESSAGE_OLD "Hello, I am old!\n"
+#define MESSAGE_OLD_SIZE sizeof (MESSAGE_OLD)
+#define MESSAGE_NEW "Hello, I am new!\n"
+#define MESSAGE_NEW_SIZE sizeof (MESSAGE_NEW)
+void dupCloseOldOneWriteInNewOne();
 
 int main () {
 
@@ -30,7 +35,8 @@ int main () {
   // dupWithFork();
   // dupForkParentWritesChildOverwrites();
   // dupChildWritesAfterParentDies();
-  dupChildrenWriteInLoop();
+  // dupChildrenWriteInLoop();
+  dupCloseOldOneWriteInNewOne();
 }
 
 void quickDupTest()
@@ -233,4 +239,30 @@ void dupChildrenWriteInLoop() {
 
   }
   exit(0);
+}
+
+void dupCloseOldOneWriteInNewOne()
+{
+  size_t ret;
+  int file_desc = open("./dup", O_CREAT | O_RDWR);
+  ASSERT_TRUE(file_desc != -1, "Opening of the fd failed");
+
+  int copy_desc = dup(file_desc);
+  close(file_desc);
+
+  ret = write(file_desc,MESSAGE_OLD, MESSAGE_OLD_SIZE);
+  ASSERT_TRUE(ret == -1, "Write should fail since we closed the old fd");
+
+  char buffer[MESSAGE_NEW_SIZE];
+
+  lseek(file_desc, 0, SEEK_SET);
+  ret = write(copy_desc, MESSAGE_NEW, MESSAGE_NEW_SIZE);
+  ASSERT_TRUE(ret != -1, "Write failed, this is bad");
+
+  ret = read(copy_desc, buffer, MESSAGE_NEW_SIZE);
+  ASSERT_TRUE(ret != -1, "First read has failed");
+  ret = write(1, buffer, MESSAGE_NEW_SIZE);
+  ASSERT_TRUE(ret != -1, "Second write has failed");
+
+  close(copy_desc);
 }
