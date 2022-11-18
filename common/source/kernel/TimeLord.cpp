@@ -58,7 +58,7 @@ void TimeLord::calculateRdtscPerSecondDuringBoot()
 
 size_t TimeLord::getEndOfSleepRdtsc(size_t usec)
 {
-  return getCurrentRdtsc() + rdtsc_increment_per_second_ * usec / 1000000ULL;
+  return getCurrentRdtsc() + rdtsc_increment_per_second_ * usec / 1000ULL;
 }
 
 size_t TimeLord::getCurrentRdtsc() {
