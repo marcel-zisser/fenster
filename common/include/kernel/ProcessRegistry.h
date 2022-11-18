@@ -57,7 +57,6 @@ class ProcessRegistry : public Thread
 
     void deleteFromProcessMap(size_t pid);
 
-    ustl::list<Pipe*> &getPipeList();
     Pipe* createPipe(size_t local_fd_read, size_t local_fd_write);
     Pipe* getPipeFromList(size_t local_fd);
     size_t closePipeFileDescriptor(size_t local_fd);

@@ -67,9 +67,9 @@ const size_t IDE_DRIVER         = Ansi_Yellow;
 const size_t MMC_DRIVER         = Ansi_Yellow;
 
 //group arch
-const size_t A_BOOT             = Ansi_Yellow | OUTPUT_ENABLED;
+const size_t A_BOOT             = Ansi_Yellow;
 const size_t A_COMMON           = Ansi_Yellow;
-const size_t A_MEMORY           = Ansi_Yellow | OUTPUT_ENABLED;
+const size_t A_MEMORY           = Ansi_Yellow;
 const size_t A_SERIALPORT       = Ansi_Yellow;
 const size_t A_KB_MANAGER       = Ansi_Yellow;
 const size_t A_INTERRUPTS       = Ansi_Yellow;
@@ -81,8 +81,8 @@ const size_t DENTRY             = Ansi_Blue;
 const size_t INODE              = Ansi_Blue;
 const size_t PATHWALKER         = Ansi_Yellow;
 const size_t PSEUDOFS           = Ansi_Yellow;
-const size_t VFSSYSCALL         = Ansi_Yellow | OUTPUT_ENABLED;
-const size_t VFS                = Ansi_Yellow | OUTPUT_ENABLED;
+const size_t VFSSYSCALL         = Ansi_Yellow;
+const size_t VFS                = Ansi_Yellow;
 const size_t VFS_FILE           = Ansi_Yellow;
 const size_t SUPERBLOCK         = Ansi_Yellow;
 

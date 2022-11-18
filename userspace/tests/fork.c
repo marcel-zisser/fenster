@@ -9,7 +9,6 @@
 #define FORK_IN_LOOP "Fork in Loop Test"
 #define FORK_TWICE "Fork Twice Test"
 #define FORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS "Fork and access parent process page"
-#define XFORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS "Fork x times and access parent process page"
 #define CREATE_THREAD_AFTER_FORK "Create a thread after forking"
 
 void basicForkTest();
@@ -17,7 +16,6 @@ void forkInLoop();
 void forkTwice();
 void forkAccessParentProcessPage();
 void writeOnStack();
-void forkx10();
 void forkAndCreateNewThread();
 
 pthread_mutex_t lock;
@@ -30,7 +28,6 @@ int main(int argc, char **argv) {
      forkInLoop();
   // forkTwice();
   // forkAccessParentProcessPage();
-  // forkx10();
   // forkAndCreateNewThread();
 }
 
@@ -126,17 +123,6 @@ void writeOnStack(){
 
   pthread_mutex_lock(&lock);
   DEBUG(FORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS, "Thread Dying\n");
-}
-
-void forkx10(){
-  DEBUG(XFORK_AND_ACCESS_PAGE_OF_PARENT_PROCESS, "Starting Testcase");
-  size_t var = 45;
-  global_pointer = &var;
-
-  for (int i = 0; i < 5; ++i)
-    fork();
-
-  ASSERT_TRUE(*global_pointer == 45, "ACCESS TO PARENT PAGE FAILED");
 }
 
 void simple_function()

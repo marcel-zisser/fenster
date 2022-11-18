@@ -20,7 +20,6 @@ class ArchThreadRegisters;
 class Loader;
 class Terminal;
 class Mutex;
-class FsWorkingDirectory;
 class Lock;
 
 extern Thread* currentThread;

@@ -203,10 +203,6 @@ int32 UserProcess::getFd() const {
   return fd_;
 }
 
-int32 UserProcess::getExecFd() const {
-  return exec_fd_;
-}
-
 FileSystemInfo *UserProcess::getFsInfo() const {
   return fs_info_;
 }
@@ -219,11 +215,6 @@ ustl::map<size_t, UserThread*> &UserProcess::getThreadMap() {
 ustl::map<size_t, size_t> &UserProcess::getDeadThreadMap() {
   assert(dead_thread_map_lock_.isHeldBy(currentThread));
   return dead_thread_map_;
-}
-
-ustl::map<size_t, DescriptorDecryptor*> &UserProcess::getLocalFdMap() {
-  assert(local_fd_map_lock_.isHeldBy(currentThread));
-  return local_fd_map_;
 }
 
 DescriptorDecryptor* UserProcess::deleteFromLocalFdMap(size_t local_fd) {

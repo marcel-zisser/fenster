@@ -38,7 +38,6 @@ class UserProcess
     size_t getPid() const;
     const ustl::string &getFilename() const;
     int32 getFd() const;
-    int32 getExecFd() const;
     FileSystemInfo *getFsInfo() const;
     TimeLord* getTimeLord();
 
@@ -56,13 +55,11 @@ class UserProcess
     bool isInDeadThreadMap(const size_t thread_id);
 
     Mutex &getLocalFdMapLock();
-    ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
     DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd, size_t local_fd);
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     size_t getNextLowestUnusedFd();
-    void unmapLocalFds();
 
 
     // Setters

@@ -65,9 +65,6 @@ public:
 
     size_t* moveStackForLockAttributes(size_t ppn);
 
-    size_t *getMutexSleeperPointer();
-    size_t *getMutexSchedule();
-
     UserProcess* getProcessToWaitOn();
     void setProcessToWaitOn(UserProcess* process);
     Condition &getRetvalConditionWaitPid();

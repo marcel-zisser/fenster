@@ -623,7 +623,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   //Wait until other thread is finished with execv
   if(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
-    //Scheduler::instance()->yield();
     return -1;
   }
 
@@ -652,9 +651,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   Loader* old_loader = current_process->getLoader();
   int32 old_fd = current_process->getFd();
   ArchThreadRegisters* old_user_registers = currentThread->user_registers_;
-
-  //killing running threads
-  //current_process->clearThreads();
 
   current_process->setExiting(1);
 
@@ -792,7 +788,9 @@ size_t Syscall::dup(size_t oldfd) {
   }
   current_process->getLocalFdMapLock().release();
 
+  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
+  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -823,7 +821,9 @@ size_t Syscall::dup2(size_t old, size_t newfd) {
   }
   current_process->getLocalFdMapLock().release();
 
+  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
+  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
