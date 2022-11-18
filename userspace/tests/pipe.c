@@ -61,9 +61,10 @@ void simple_pipe_test() {
     char *str1 = "String 1";
     char *str2 = "String 2";
     close(pipefd[0]);          /* Close unused read end */
-    write(pipefd[1], str1, strlen(str1));
-    write(pipefd[1], str2, strlen(str2));
+    int written = write(pipefd[1], str1, strlen(str1));
+    written += write(pipefd[1], str2, strlen(str2));
     close(pipefd[1]);          /* Reader will see EOF */
+    ASSERT_TRUE(written == 16, "Wrong amount of characters written")
     waitpid(cpid, NULL, NULL);                /* Wait for child */
     return;
   }
