@@ -393,14 +393,6 @@ void UserThread::setThreadToJoin(UserThread *joiner) {
   thread_to_join_ = joiner;
 }
 
-size_t *UserThread::getMutexSleeperPointer() {
-  return mutex_sleeper_pointer_;
-}
-
-size_t *UserThread::getMutexSchedule() {
-  return mutex_schedule_;
-}
-
 UserProcess *UserThread::getProcessToWaitOn() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
   return process_to_wait_on_;
