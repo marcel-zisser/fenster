@@ -50,7 +50,7 @@ const size_t USERPROCESS        = Ansi_Cyan;
 const size_t USERTHREAD         = Ansi_Magenta;
 const size_t PROCESS_REG        = Ansi_Yellow;
 const size_t PIPE               = Ansi_Yellow;
-const size_t BACKTRACE          = Ansi_Cyan;
+const size_t BACKTRACE          = Ansi_Cyan           | OUTPUT_ENABLED;
 const size_t USERTRACE          = Ansi_Red;
 const size_t EXECV              = Ansi_Magenta;
 
