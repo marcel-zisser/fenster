@@ -13,6 +13,7 @@
 #include "Pipe.h"
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
+#include "Dentry.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -110,11 +111,13 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = lseek(arg1, arg2, arg3);
       break;
     case sc_dup:
-      return_value =
-
+      return_value = dup(arg1);
+      break;
     case sc_dup2:
       return_value = dup2(arg1, arg2);
       break;
+    case sc_getcwd:
+      return_value = getcwd(arg1, arg2);
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -809,6 +812,17 @@ size_t Syscall::dup2(size_t old, size_t newfd) {
   return new_fd->getLocalFd();
 }
 
+size_t Syscall::getcwd(size_t buf, size_t size) {
+
+  if (buf >= USER_BREAK || buf + size >= USER_BREAK)
+    return -1;
+
+  ustl::string curr_dir_path = (::getcwd()->getPwd().dentry_)->getName();
+  curr_dir_path.copyto((char*)buf, size);
+
+  return buf;
+}
+
 bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   if(attr.detach_state != 0 && attr.detach_state != 1)
     return false;
@@ -830,3 +844,4 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 
   return true;
 }
+
