@@ -72,8 +72,9 @@ void parentOpensAndDiesThenChildUsesFd();
 
 
 
-int main()
-{
+int main() {
+
+// NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
 //  createAndClose();
 //  createThenOpenAndCloseInLoop();
 //  createThenOpenInLoopThenClose();

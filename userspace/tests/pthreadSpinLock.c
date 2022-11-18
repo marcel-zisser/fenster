@@ -1,6 +1,3 @@
-//
-// Created by marcel on 16.10.22.
-//
 #include <stdio.h>
 #include "pthread.h"
 #include "assert.h"
@@ -35,8 +32,9 @@ void lockAfterDelete();
 void lockBeforeInit();
 void initDeletedLock();
 
-int main()
-{
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   //simpleIncreaseTest();
   //killProcessTest();
   //holdingLockOnExec();

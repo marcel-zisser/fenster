@@ -31,6 +31,7 @@ void dupCloseOldOneWriteInNewOne();
 
 int main () {
 
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   // quickDupTest();
   // dupWithFork();
   // dupForkParentWritesChildOverwrites();

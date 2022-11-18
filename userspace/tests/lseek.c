@@ -13,8 +13,9 @@ void loopedReadWrite();
 
 // NOTE: LSEEK IS BEING TESTED THROUGHOUT OTHER I/O SYSCALL TESTS
 
-int main()
-{
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   //writeStringReadSubString();
   loopedReadWrite();
 }

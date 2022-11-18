@@ -1,7 +1,3 @@
-//
-// Created by ema265 on 18.10.22.
-//
-
 #include <stdio.h>
 #include "time.h"
 #include "./tests/test-suite.h"
@@ -21,13 +17,14 @@ void clockTimerWithSleep();
 void clockTimerWithYield();
 void clockTimerWithInstructions();
 
-int main()
-{
-    //originalClockTest();
-    clockTimerBasic();
-    clockTimerWithSleep();
-    //clockTimerWithYield();
-    clockTimerWithInstructions();
+int main() {
+
+// NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+//    originalClockTest();
+//    clockTimerBasic();
+//    clockTimerWithSleep();
+//    clockTimerWithYield();
+      clockTimerWithInstructions();
 }
 
 void originalClockTest(){

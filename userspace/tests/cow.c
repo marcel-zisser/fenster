@@ -1,7 +1,3 @@
-//
-// Created by marcel on 18.11.22.
-//
-
 #include "unistd.h"
 #include "stdio.h"
 #include "pthread.h"
@@ -15,8 +11,9 @@ pthread_mutex_t lock;
 
 void multi_threaded_cow_test();
 
-int main()
-{
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   multi_threaded_cow_test();
 }
 

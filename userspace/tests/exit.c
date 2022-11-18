@@ -1,7 +1,3 @@
-//
-// Created by marcel on 17.11.22.
-//
-
 #include "pthread.h"
 #include "tests/test-suite.h"
 #include "stdio.h"
@@ -21,13 +17,13 @@ void fork_exit_parent();
 void join_on_exiting_thread();
 void threadExiting();
 
-int main()
-{
-  //EXIT is also tested in a lot of other testcases e.g. mutexes
+int main() {
 
-  //all_threads_call_exit_test();
-  //thread_call_exit_while_creating_test();
-  //fork_exit_parent();
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  // EXIT is also tested in a lot of other testcases e.g. mutexes
+  // all_threads_call_exit_test();
+  // thread_call_exit_while_creating_test();
+  // fork_exit_parent();
   join_on_exiting_thread();
 
 }

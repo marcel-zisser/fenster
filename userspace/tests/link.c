@@ -34,11 +34,12 @@ void linkTwiceToSamePath();
 void quadrupleLink();
 
 
-int main()
-{
-  readFromLinkedFile();
-  parentReadsFromFileLinkedInChild();
-  linkTwiceToSamePath();
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  //  readFromLinkedFile();
+  //  parentReadsFromFileLinkedInChild();
+  //  linkTwiceToSamePath();
   quadrupleLink();
 }
 

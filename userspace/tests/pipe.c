@@ -1,7 +1,3 @@
-//
-// Created by marcel on 11.11.22.
-//
-
 #include "unistd.h"
 #include "stdio.h"
 #include "assert.h"
@@ -22,8 +18,9 @@ void simple_pipe_test();
 void overflow_max_pipe_size();
 
 int main() {
-  // Only call one by one. Otherwise, multiple processes return to main and things will get messy.
-  simple_pipe_test();
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  // simple_pipe_test();
   overflow_max_pipe_size();
   return 0;
 }

@@ -1,6 +1,3 @@
-//
-// Created by nico on 10.11.22.
-//
 #include "stdio.h"
 #include "stdlib.h"
 #include "unistd.h"
@@ -40,10 +37,11 @@ void execvInvalidFile();
 void threadExecingAndWaiting();
 void execvJoinExecingThread();
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
+
   size_t pid = fork();
-  if (pid == 0){
+  if (pid == 0) {
+    // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
     //execvSimplePrint();
     execvPthreadCreate();
     //execvThreadCancel();

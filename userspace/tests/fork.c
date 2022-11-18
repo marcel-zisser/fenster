@@ -23,10 +23,11 @@ void forkAndCreateNewThread();
 pthread_mutex_t lock;
 size_t* global_pointer;
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   // basicForkTest();
-   forkInLoop();
+     forkInLoop();
   // forkTwice();
   // forkAccessParentProcessPage();
   // forkx10();

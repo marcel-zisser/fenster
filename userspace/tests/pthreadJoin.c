@@ -44,13 +44,14 @@ pthread_t joiner_threads[NUMBER_OF_THREADS];
 void loopedJoin();
 
 //---------------------------------------------------------------------------------------------------------------------
-int main(int argc, char **argv)
-{
-  basicJoin();
-  invalidParameters();
-  multipleThreadsJoinOneThread();
-  selfJoin();
-  joinDetachedThread();
+int main(int argc, char **argv) {
+
+// NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+//  basicJoin();
+//  invalidParameters();
+//  multipleThreadsJoinOneThread();
+//  selfJoin();
+//  joinDetachedThread();
   loopedJoin();
 
 }

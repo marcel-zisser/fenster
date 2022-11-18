@@ -18,13 +18,14 @@ void storeExitStatus();
 void processOfWaitingThreadsDies();
 
 
-int main(int argc, char **argv)
-{
-  //basicWaitpidTest();
-  //waitOnSelf();
-  //callWaitPidTwice();
-  //storeExitStatus();
-//  circularWait();
+int main(int argc, char **argv) {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  // basicWaitpidTest();
+  // waitOnSelf();
+  // callWaitPidTwice();
+  // storeExitStatus();
+  // circularWait();
   processOfWaitingThreadsDies();
 }
 

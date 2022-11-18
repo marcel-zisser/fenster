@@ -19,6 +19,7 @@ void dup2LoopedFork();
 
 int main () {
 
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   //quickDup2Test();
   //dup2WithFork();
   dup2LoopedFork();

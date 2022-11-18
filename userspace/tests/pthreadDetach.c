@@ -1,7 +1,3 @@
-//
-// Created by marcel on 19.10.22.
-//
-
 #include "stdio.h"
 #include "pthread.h"
 #include "assert.h"
@@ -13,9 +9,10 @@
 void basic_detach_test();
 void detach_while_join_is_waiting_test();
 
-int main()
-{
-  basic_detach_test();
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
+  // basic_detach_test();
   detach_while_join_is_waiting_test();
 }
 

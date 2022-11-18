@@ -1,6 +1,3 @@
-//
-// Created by nico on 15.11.22.
-//
 #include <stdio.h>
 #include "pthread.h"
 #include "semaphore.h"
@@ -22,8 +19,9 @@ void simpleBroadcastTest();
 void simpleSignalTest();
 
 
-int main()
-{
+int main() {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   //simpleSignalTest();
   simpleBroadcastTest();
 }

@@ -1,7 +1,3 @@
-//
-// Created by ema265 on 18.10.22.
-//
-
 #include <stdio.h>
 #include "time.h"
 

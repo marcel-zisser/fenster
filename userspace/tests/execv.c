@@ -1,6 +1,3 @@
-//
-// Created by nico on 10.11.22.
-//
 #include "stdio.h"
 #include "stdlib.h"
 #include "unistd.h"
@@ -36,8 +33,9 @@ void execvInvalidPathPointer();
 void execvInvalidFile();
 void execvJoinExecingThread();
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
+
+  // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
   //As this is testsuite is JUST for execv - just 1 testcase will be called on success (except the ones that should return -1)
   //execvSimplePrint();
   //execvThreadCancel();

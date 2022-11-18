@@ -1,6 +1,3 @@
-//
-// Created by nico on 19.10.22.
-//
 #include "stdio.h"
 #include "assert.h"
 
