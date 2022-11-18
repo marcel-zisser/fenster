@@ -21,6 +21,11 @@ void* sbrk(intptr_t increment)
   return (void*) -1;
 }
 
+extern char *getcwd(char *buf, size_t size)
+{
+  return (char *) __syscall(sc_getcwd, (size_t) buf, size, 0, 0, 0);
+}
+
 
 /**
  * function stub

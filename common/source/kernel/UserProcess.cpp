@@ -142,7 +142,14 @@ UserProcess::~UserProcess() {
     delete fd_pair.second;
   }
 
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  for (auto & waiting_process_cond : waiting_cond_list_) {
+    waiting_process_cond->signal();
+  }
+
   debug(USERPROCESS, "Deleted the local fd map\n");
+  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
+  ProcessRegistry::instance()->getProcessMapLock().release();
 
   if (is_initialized_)
     ProcessRegistry::instance()->processExit();
@@ -161,9 +168,6 @@ void UserProcess::processExit(size_t exit_code) {
   debug(USERPROCESS, "Return value %d is available\n", ProcessRegistry::instance()->getDeadProcessMap()[pid_]);
   ProcessRegistry::instance()->getDeadProcessMapLock().release();
 
-  for (auto & waiting_process_cond : waiting_cond_list_)
-    waiting_process_cond->signal();
-
   wakeUpWaitingThreadsOnProcessExit();
 
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
@@ -173,7 +177,6 @@ void UserProcess::processExit(size_t exit_code) {
 }
 
 void UserProcess::wakeUpWaitingThreadsOnProcessExit() {
-
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
 
   thread_map_lock_.acquire();
@@ -253,13 +256,36 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   return local_fd_map_[local_fd];
 }
 
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t local_fd) {
+  if (local_fd_map_.count(local_fd))
+  {
+    return nullptr;
+  }
+  local_fd_map_[local_fd] = new DescriptorDecryptor(global_fd, local_fd, this);
+
+  return local_fd_map_[local_fd];
+}
+
+size_t UserProcess::getNextLowestUnusedFd() {
+
+  size_t fd_counter = 4;
+
+  do {
+    fd_counter++;
+  } while(local_fd_map_.count(fd_counter) && !FileDescriptor::isReservedFd(fd_counter));
+
+  return fd_counter;
+}
+
 DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
 {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
-  if (!local_fd_map_.count(local_fd)) {
+  if (!local_fd_map_.count(local_fd))
     return nullptr;
-  }
+
+  local_fd_map_[local_fd]->openReference();
+
   return local_fd_map_[local_fd];
 }
 
@@ -438,38 +464,6 @@ void UserProcess::setFilename(const ustl::string &filename) {
   filename_ = filename;
 }
 
-void UserProcess::clearThreads(){
-  this->getThreadMapLock().acquire();
-  //ustl::list<size_t> tid_list;
-
-  /*for (auto thread_info : this->getThreadMap()){
-    if (thread_info.second->thread_ && thread_info.second->thread_ != ((UserThread*)currentThread)){
-      assert((currentThread != nullptr) && "Current Thread should never be null");
-      size_t tid = thread_info.second->thread_->getTID();
-      thread_info.second->thread_->preDestructor();
-      tid_list.push_back(tid);
-    }
-  }
-
-  for (size_t tid : tid_list){
-    debug(USERPROCESS, "Deleting Map Entry for TID %lu\n", tid);
-    this->deleteFromThreadMap(tid);
-  }*/
-
-  for (auto thread_info : this->getThreadMap()) {
-    if (thread_info.second && thread_info.second != ((UserThread *) currentThread)) {
-      thread_info.second->setCancelType(CancelType::CANCEL_ASYNCHRONOUS);
-      thread_info.second->setCancelState(CancelState::CANCEL_ENABLE);
-      thread_info.second->requestCancellation();
-      if (thread_info.second->getMutexSchedule() != nullptr){
-        *(thread_info.second->getMutexSchedule()) = 1;
-      }
-    }
-  }
-
-  this->getThreadMapLock().release();
-}
-
 bool UserProcess::isReservedVPN(size_t vpn) const
 {
   assert(thread_map_lock_.isHeldBy(currentThread));
@@ -531,4 +525,5 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 
   return processes_child_is_waiting_on;
 }
+
 
