@@ -47,6 +47,5 @@ int main(){
 
   printf("\n###########################################\n####End of main reached - press key to exit####\n###########################################\n");
   getchar();
-
   return 0;
 }
