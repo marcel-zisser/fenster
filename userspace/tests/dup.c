@@ -2,9 +2,16 @@
 #include "unistd.h"
 #include "./tests/test-suite.h"
 
+void quickDupTest();
 
 int main () {
 
+  quickDupTest();
+
+}
+
+void quickDupTest()
+{
   int file_desc = open("./dup", O_CREAT | O_RDWR);
   ASSERT_TRUE(file_desc != -1, "Opening of the fd failed");
 
