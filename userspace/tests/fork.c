@@ -25,12 +25,12 @@ size_t* global_pointer;
 
 int main(int argc, char **argv)
 {
-  //basicForkTest();
-  //forkInLoop();
-  //forkTwice();
-  //forkAccessParentProcessPage();
+  // basicForkTest();
+   forkInLoop();
+  // forkTwice();
+  // forkAccessParentProcessPage();
   // forkx10();
-  forkAndCreateNewThread();
+  // forkAndCreateNewThread();
 }
 
 void basicForkTest()
@@ -53,7 +53,7 @@ void basicForkTest()
 
 void forkInLoop(){
   int parent_process_counter = 0;
-  int loop_limit = 1000;
+  int loop_limit = 10;
 
   DEBUG(FORK_IN_LOOP, "Starting Testcase\n");
 
@@ -73,7 +73,7 @@ void forkInLoop(){
   }
   printf("END OF TESTCASE\n");
   getchar();
-  //ASSERT_TRUE(parent_process_counter == loop_limit, "Wrong forked process count");
+  ASSERT_TRUE(parent_process_counter == loop_limit, "Wrong forked process count");
 }
 
 void forkTwice()
