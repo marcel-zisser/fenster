@@ -48,7 +48,7 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0),
-        thread_to_join_(nullptr), retval_ready_(&user_process_->getDeadThreadMapLock(), "UserThread::retval_ready_"),
+        thread_to_join_(nullptr), retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
         process_to_wait_on_(nullptr),
         retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
@@ -215,7 +215,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
-  if (stack_addr && (pointer)stack_addr <= USER_BREAK) {
+  if (stack_addr && (pointer)stack_addr < USER_BREAK) {
     virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
@@ -414,5 +414,6 @@ void UserThread::setProcessToWaitOn(UserProcess* process) {
 
 Condition &UserThread::getRetvalConditionWaitPid() {
   assert(ProcessRegistry::instance()->getProcessMapLock().isHeldBy(currentThread));
+  debug(USERTHREAD, "address of the conditional %p\n", &retval_ready_waitpid_);
   return retval_ready_waitpid_;
 }

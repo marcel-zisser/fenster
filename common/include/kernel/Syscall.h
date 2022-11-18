@@ -41,8 +41,8 @@ class Syscall
 
   static int execv(const char* path, char* argv, size_t argc);
   static size_t waitpid(size_t pid, pointer status, size_t options);
-  static void sleep(size_t seconds);
-  static void usleep(size_t usec);
+  static int sleep(size_t seconds);
+  static int usleep(size_t usec);
   static size_t clock();
   static size_t getpid();
 

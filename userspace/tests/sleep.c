@@ -5,19 +5,23 @@
 #include <stdio.h>
 #include "time.h"
 
-int main()
-{
-    unsigned a, d;
+int main() {
 
-    asm volatile("rdtsc" : "=a" (a), "=d" (d));
-    unsigned long timestamp_1 = ((unsigned long)a) | (((unsigned long)d) << 32);
-    printf("%ld\n", timestamp_1);
+  //TESTET WITH PHONE STOPWATCH
 
-    sleep(5);
+  printf("TIMER STARTING 1 SECOND\n");
+  sleep(1);
+  printf("TIMER STOPPED: 1 SECOND\n");
 
-    asm volatile("rdtsc" : "=a" (a), "=d" (d));
-    unsigned long timestamp_2 = ((unsigned long)a) | (((unsigned long)d) << 32);
-    printf("%ld\n", timestamp_2);
+  printf("TIMER STARTING 5 SECOND\n");
+  sleep(5);
+  printf("TIMER STOPPED: 5 SECOND\n");
 
-    printf("%ld",( timestamp_2 - timestamp_1));
+  printf("TIMER STARTING 10 SECOND\n");
+  sleep(10);
+  printf("TIMER STOPPED: 10 SECOND\n");
+
+  printf("TIMER STARTING 20 SECOND\n");
+  sleep(20);
+  printf("TIMER STOPPED: 20 SECOND\n");
 }

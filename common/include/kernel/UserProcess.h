@@ -64,7 +64,6 @@ class UserProcess
     size_t getNextLowestUnusedFd();
     void unmapLocalFds();
 
-  void clearThreads();
 
     // Setters
     void setFd(int32 fd);

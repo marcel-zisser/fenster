@@ -126,8 +126,6 @@ int sem_destroy(sem_t *sem)
 int sem_post(sem_t *sem)
 {
 
-  size_t rbp_iterator;
-  size_t* thread_identification_pointer;
   size_t* thread_to_wake_up;
 
   if (sem == 0 || sem->init_ != 1){

@@ -66,10 +66,10 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       pseudols((const char*) arg1, (char*) arg2, arg3);
       break;
     case sc_sleep:
-      sleep(arg1);
+      return_value = sleep(arg1);
       break;
     case sc_usleep:
-      usleep(arg1);
+      return_value = usleep(arg1);
       break;
     case sc_clock:
       return_value = clock();
@@ -382,7 +382,7 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
   UserThread* new_thread;
   thread_creation_attr attribute_copy = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
 
-  if (attr && (pointer)attr <= USER_BREAK) {
+  if (attr && (pointer)attr < USER_BREAK) {
     attribute_copy = *(thread_creation_attr*)attr;
   }
 
@@ -576,12 +576,14 @@ size_t Syscall::pthread_detach(size_t thread_id) {
     }
 }
 
-void Syscall::sleep(size_t seconds) {
-  usleep(seconds * 1000000);
+int Syscall::sleep(size_t seconds) {
+  usleep(seconds * 1000);
+  return 0;
 }
 
-void Syscall::usleep(size_t usec) {
+int Syscall::usleep(size_t usec) {
   ((UserThread *) currentThread)->usleep(usec);
+  return 0;
 }
 
 size_t Syscall::clock() {
@@ -630,14 +632,15 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   //killing running threads
   //current_process->clearThreads();
-  ProcessRegistry::instance()->getProcessMapLock().acquire();
-  for (auto & waiting_process_cond : current_process->getWaitCondList())
-    waiting_process_cond->signal();
-
-  ProcessRegistry::instance()->getProcessMapLock().release();
 
   current_process->setExiting(1);
 
+  current_process->getThreadMapLock().acquire();
+  for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
+    joiner->signal();
+
+  ((UserThread*)currentThread)->getJoinerCondList().clear();
+  current_process->getThreadMapLock().release();
   //wait for threads to be killed
   while (current_process->getActiveThreadCount() > 1)
     Scheduler::instance()->yield();
@@ -837,7 +840,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   if(attr.inherit_scheduler != 0 && attr.inherit_scheduler != 1)
     return false;
 
-  if((pointer)attr.stackaddr > USER_BREAK)
+  if((pointer)attr.stackaddr >= USER_BREAK)
     return false;
 
   if(attr.stacksize < PAGE_SIZE)
