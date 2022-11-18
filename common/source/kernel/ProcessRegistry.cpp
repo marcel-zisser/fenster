@@ -295,11 +295,6 @@ UserProcess *ProcessRegistry::getProcessFromProcessMap(size_t pid) {
   return nullptr;
 }
 
-ustl::list<Pipe*> &ProcessRegistry::getPipeList() {
-  assert(pipe_list_lock_.isHeldBy(currentThread));
-  return pipe_list_;
-}
-
 size_t ProcessRegistry::closePipeFileDescriptor(size_t local_fd) {
   ScopeLock lock(pipe_list_lock_);
 
