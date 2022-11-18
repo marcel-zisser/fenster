@@ -1,6 +1,3 @@
-//
-// Created by nico on 09.10.22.
-//
 #include "stdio.h"
 #include "pthread.h"
 #include "unistd.h"
@@ -32,10 +29,6 @@ void pthreadCreate1(){
   }
   pthread_create(&a, 0, (void*(*)(void*))&pthreadCreate3, 0);
 }
-
-
-
-
 
 int main(){
   pthread_t threads[THREADCOUNT];

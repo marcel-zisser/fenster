@@ -1,6 +1,3 @@
-//
-// Created by nico on 09.10.22.
-//
 #include "stdio.h"
 #include "pthread.h"
 #include "./tests/test-suite.h"

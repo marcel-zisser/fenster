@@ -1,6 +1,3 @@
-//
-// Created by marcel on 26.10.22.
-//
 #include "stdio.h"
 #include "pthread.h"
 #include "assert.h"
