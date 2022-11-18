@@ -8,6 +8,7 @@
 #include "string.h"
 #include "wait.h"
 #include "tests/test-suite.h"
+#include "string.h"
 
 #define SIMPLE_PIPE_TEST "Simple pipe Test"
 #define PIPE_OVERFLOW "Pipe overflow Test"
@@ -21,8 +22,8 @@ void simple_pipe_test();
 void overflow_max_pipe_size();
 
 int main() {
-
-//  simple_pipe_test();
+  // Only call one by one. Otherwise, multiple processes return to main and things will get messy.
+  simple_pipe_test();
   overflow_max_pipe_size();
   return 0;
 }
@@ -44,18 +45,18 @@ void simple_pipe_test() {
   }
 
   if (cpid == 0) {    /* Child reads from pipe */
-    printf("child fds: %d %d\n", pipefd[0], pipefd[1]);
+    char string_buffer[5000];
     close(pipefd[1]);          /* Close unused write end */
 
-    while (read(pipefd[0], &buf, 1) > 0)
-      write(STDOUT_FILENO, &buf, 1);
+    for (int i = 0; read(pipefd[0], &buf, 1) > 0; i++)
+      string_buffer[i] = buf;
 
-    write(STDOUT_FILENO, "\n", 1);
+    write(STDOUT_FILENO, "Finished reading\n", 17);
     close(pipefd[0]);
-    return;
+    ASSERT_TRUE(strcmp(string_buffer, "String 1String2"), "Read string differs from written string.")
+    exit(0);
 
   } else {            /* Parent writes argv[1] to pipe */
-    printf("parent fds: %d %d\n", pipefd[0], pipefd[1]);
     sleep(3);
     char *str1 = "String 1";
     char *str2 = "String 2";
@@ -89,15 +90,13 @@ void overflow_max_pipe_size()
   if (cpid == 0) {    /* Child reads from pipe */
     close(pipefd[1]);          /* Close unused write end */
 
-    while (read(pipefd[0], &buf, 1) > 0)
-      write(STDOUT_FILENO, &buf, 1);
+    for (int i = 0; read(pipefd[0], &buf, 1) > 0; i++);
 
-    write(STDOUT_FILENO, "\n", 1);
+    write(STDOUT_FILENO, "Finished reading\n", 17);
     close(pipefd[0]);
-    return;
+    exit(0);
 
   } else {            /* Parent writes argv[1] to pipe */
-    sleep(3);
     char buffer[5000];
 
     for(int i = 0; i < 5000; i++)
