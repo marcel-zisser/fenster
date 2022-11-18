@@ -623,7 +623,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   //Wait until other thread is finished with execv
   if(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
-    //Scheduler::instance()->yield();
     return -1;
   }
 
