@@ -143,10 +143,12 @@ size_t ProcessRegistry::forkProcess(UserProcess* parent_process)
   process_map_[child_process->getPid()] = child_process;
   process_map_lock_.release();
 
+  size_t temp_pid = child_process->getPid();
+
   Scheduler::instance()->addNewThread(child_process->getFirstUserThread());
   debug(PROCESS_REG, "added thread %s\n", child_process->getFirstUserThread()->getName());
 
-  return child_process->getPid();
+  return temp_pid;
 }
 
 size_t ProcessRegistry::waitProcess(size_t pid, int *stat_loc, size_t options __attribute__((unused)))

@@ -46,13 +46,19 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
         reserved_virtual_pages_range_(parent_thread.reserved_virtual_pages_range_),
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
-        cancel_state_((uint8)CancelState::CANCEL_ENABLE),cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
+        cancel_state_(0),cancel_type_(0),
         detached_(false),  end_of_sleep_rdtsc_(0),
         thread_to_join_(nullptr), retval_ready_(&user_process_->getThreadMapLock(), "UserThread::retval_ready_"),
         process_to_wait_on_(nullptr),
         retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
+    if (parent_thread.detached_ == true){
+      detached_ = true;
+    }
+    cancel_type_ += parent_thread.cancel_type_;
+    cancel_state_ += parent_thread.cancel_state_;
+
     assert((user_process_ != nullptr) && "A UserThread needs a process to associate with");
     assert((loader_ != nullptr) && "A UserThread requires a valid loader");
 
@@ -248,7 +254,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
 
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
 
-  loader_->arch_memory_.getArchMemoryLock().acquire();
+  //loader_->arch_memory_.getArchMemoryLock().acquire();
   virtual_pages_list_ = ustl::list<size_t>(parent_thread->virtual_pages_list_);
   //assert(!loader_->arch_memory_.isPageMapped(virtual_pages_list_[0]));
 
@@ -265,7 +271,7 @@ void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
     memcpy((void*)ArchMemory::getIdentAddressOfPPN(stack_physical_page), (void*)ArchMemory::getIdentAddressOfPPN(parent_ppn), PAGE_SIZE);
   }*/
 
-  loader_->arch_memory_.getArchMemoryLock().release();
+  //loader_->arch_memory_.getArchMemoryLock().release();
 }
 
 

@@ -398,6 +398,7 @@ void Syscall::trace()
  */
 size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routine, void* arg , void* pthread_wrapper)
 {
+  size_t temp_tid = -1;
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
 
   UserThread* new_thread;
@@ -413,10 +414,12 @@ size_t Syscall::pthread_create(size_t* thread, size_t* attr , void* start_routin
 
   if (thread && (pointer) thread <= USER_BREAK)
   {
-    *thread = new_thread->getTID();
+    temp_tid = new_thread->getTID();
   }
 
   Scheduler::instance()->addNewThread(new_thread);
+
+  *thread = temp_tid;
 
   return 0;
 }
@@ -555,14 +558,19 @@ size_t Syscall::pthread_join(size_t thread, void **value_ptr)
       }
     }
 
-    debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
-    current_thread->setThreadToJoin(joinee_thread);
-    joinee_thread->getJoinerCondList().push_back(&current_thread->getRetvalCondition());
+    if (current_process->isExiting() == 0){
+      debug(SYSCALL, "%p is trying to join %p\n", currentThread, joinee_thread);
+      current_thread->setThreadToJoin(joinee_thread);
+      joinee_thread->getJoinerCondList().push_back(&current_thread->getRetvalCondition());
 
-    // waiting for the signal
-    current_thread->getRetvalCondition().wait();
-    current_thread->setThreadToJoin(nullptr);
-    current_process->getThreadMapLock().release();
+      // waiting for the signal
+      current_thread->getRetvalCondition().wait();
+      current_thread->setThreadToJoin(nullptr);
+      current_process->getThreadMapLock().release();
+    } else {
+      return -1;
+    }
+
 
 check_dead_thread_map:
   current_process->getDeadThreadMapLock().acquire();
@@ -622,16 +630,17 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   char* string_addr = 0;
 
   //Wait until other thread is finished with execv
-  if(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
-    return -1;
+  while(ArchThreads::atomic_add(current_process->is_execing, 0) == 1){
+    Scheduler::instance()->yield();
   }
 
   ArchThreads::atomic_set(current_process->is_execing, 1);
 
   debug(EXECV, "ENTERED EXECV\n");
+  ustl::string path_copy(path);
 
   VfsSyscall::getVfsLock().acquire();
-  int32 new_fd = (VfsSyscall::open(path, O_RDONLY));
+  int32 new_fd = (VfsSyscall::open(path_copy.c_str(), O_RDONLY));
   VfsSyscall::getVfsLock().release();
 
   Loader* new_loader = nullptr;
@@ -685,7 +694,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   }
 
   //Setting new values (Process & Thread)
-  current_process->setFilename(path);
+  current_process->setFilename(path_copy.c_str());
   current_process->setFd(new_fd);
   current_process->setLoader(new_loader);
   currentThread->loader_ = current_process->getLoader();
