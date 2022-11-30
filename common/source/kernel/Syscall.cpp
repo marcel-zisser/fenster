@@ -747,6 +747,9 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);
+
+  currentThread->switch_to_userspace_ = 1;
+  Scheduler::instance()->yield();
   return 0;
 }
 
