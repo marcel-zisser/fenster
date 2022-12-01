@@ -4,6 +4,7 @@
 #include <ulist.h>
 #include "IdleThread.h"
 #include "CleanupThread.h"
+#include "SwappingThread.h"
 
 #define DELAY_USER_THREAD_ROUNDS 15
 
@@ -73,4 +74,5 @@ class Scheduler
 
     IdleThread idle_thread_;
     CleanupThread cleanup_thread_;
+
 };
