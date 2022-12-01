@@ -14,7 +14,7 @@ build:
     paths:
       - build
 
-test-basic:
+test-pthread:
   cache:
     key: build-cache-$CI_COMMIT_SHORT_SHA
     paths:
@@ -26,9 +26,9 @@ test-basic:
     - cmake ..
     - make -j
     - cd ..
-    - python3 utils/start_all_tests.py --prefix test-basic
+    - python3 utils/start_all_tests.py --prefix test-pthread
 
-test-fail:
+test-stack:
   cache:
     key: build-cache-$CI_COMMIT_SHORT_SHA
     paths:
@@ -40,7 +40,22 @@ test-fail:
     - cmake ..
     - make -j
     - cd ..
-    - python3 utils/start_all_tests.py --prefix test-fail
+    - python3 utils/start_all_tests.py --prefix test-stack
+
+test-fork:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-fork
+
 
 
 # add more tests with prefix:
