@@ -26,3 +26,6 @@ cmake-build-*/*
 # OS-specific files
 *.DS_Store
 *Thumbs.db
+.vscode/launch.json
+.vscode/settings.json
+.vscode/tasks.json
