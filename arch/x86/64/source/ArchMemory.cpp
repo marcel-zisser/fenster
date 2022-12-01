@@ -463,9 +463,6 @@ bool ArchMemory::handleCOW(size_t address) {
 
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
-  if (mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)
-    return false;
-
   PageManager::instance()->getPageManagerLock().acquire();
 
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];

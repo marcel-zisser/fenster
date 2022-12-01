@@ -13,13 +13,16 @@ extern "C" void arch_contextSwitch();
 
 const size_t PageFaultHandler::null_reference_check_border_ = PAGE_SIZE;
 
-inline bool PageFaultHandler::checkPageFaultIsValid(size_t address, bool user,
+inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(size_t address, bool user,
                                                     bool present, bool writing,
                                                     bool switch_to_us)
 {
   assert((user == switch_to_us) && "Thread is in user mode even though is should not be.");
   assert(!(address < USER_BREAK && currentThread->loader_ == 0) && "Thread accesses the user space, but has no loader.");
   assert(!(user && currentThread->user_registers_ == 0) && "Thread is in user mode, but has no valid registers.");
+  assert(currentThread->loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
+
+  ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, address / PAGE_SIZE);
 
   if(address < null_reference_check_border_)
   {
@@ -36,13 +39,15 @@ inline bool PageFaultHandler::checkPageFaultIsValid(size_t address, bool user,
   else if(present && !writing)
   {
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
+  } else if (!(mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)){
+    return COPY_ON_WRITE;
   }
   else
   {
     // everything seems to be okay
-    return true;
+    return VALID;
   }
-  return false;
+  return INVALID;
 }
 
 inline void PageFaultHandler::handlePageFault(size_t address, bool user,
@@ -62,26 +67,31 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   ArchThreads::printThreadRegisters(currentThread, false);
 
-  if (checkPageFaultIsValid(address, user, present, writing, switch_to_us))
-  {
-    currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
-
-    if (!currentThread->loader_->arch_memory_.handleCOW(address)) {
+  currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
+  switch(checkPageFaultIsValid(address, user,present, writing, switch_to_us)){
+    case VALID:
       currentThread->loader_->loadPage(address);
-    }
-    currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+      break;
+
+    case COPY_ON_WRITE:
+      currentThread->loader_->arch_memory_.handleCOW(address);
+      break;
+
+    case INVALID:
+    default:
+      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+      // the page-fault seems to be faulty, print out the thread stack traces
+      ArchThreads::printThreadRegisters(currentThread, true);
+      currentThread->printBacktrace(true);
+      if (currentThread->loader_) {
+        Syscall::exit(9999);
+      }
+      else
+        currentThread->kill();
+      break;
   }
-  else
-  {
-    // the page-fault seems to be faulty, print out the thread stack traces
-    ArchThreads::printThreadRegisters(currentThread, true);
-    currentThread->printBacktrace(true);
-    if (currentThread->loader_) {
-      Syscall::exit(9999);
-    }
-    else
-      currentThread->kill();
-  }
+  currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+
   debug(PAGEFAULT, "Page fault handling finished for Address: %18zx.\n", address);
 }
 
