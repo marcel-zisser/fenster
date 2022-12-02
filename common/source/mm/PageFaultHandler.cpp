@@ -8,6 +8,7 @@
 #include "Syscall.h"
 #include "ArchThreads.h"
 #include "UserThread.h"
+#include "PageManager.h"
 
 extern "C" void arch_contextSwitch();
 
@@ -39,7 +40,11 @@ inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(s
   else if(present && !writing)
   {
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
-  } else if (!(mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)){
+  } else if ((mapping.pml4 != NULL && mapping.pml4[mapping.pml4i].cow == 1) || 
+             (mapping.pdpt != NULL && mapping.pdpt[mapping.pdpti].pd.cow == 1) ||
+             (mapping.pd   != NULL && mapping.pd[mapping.pdi].pt.cow == 1) || 
+             (mapping.pt   != NULL && mapping.pt[mapping.pti].cow == 1)){
+    debug(COW, "You got a pagefault on a cow page\n");
     return COPY_ON_WRITE;
   }
   else

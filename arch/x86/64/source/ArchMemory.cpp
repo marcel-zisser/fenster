@@ -30,7 +30,7 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
 
   auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
   auto *child_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(page_map_level_4_);
-  memcpy(child_pml4, parent_pml4, PAGE_SIZE);
+  memcpy(child_pml4, parent_pml4, PAGE_MAP_LEVEL_4_ENTRIES * sizeof(PageMapLevel4Entry));
 
   for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES / 2; pml4_counter++)
   {
@@ -56,21 +56,14 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
           {
             if (parent_pd[pd_counter].pt.present == 1)
             {
-              child_pd[pd_counter].pt.page_ppn = PageManager::instance()->allocPPN();
-
               auto *parent_pt = (PageTableEntry *) getIdentAddressOfPPN(parent_pd[pd_counter].pt.page_ppn);
-              auto *child_pt = (PageTableEntry *) getIdentAddressOfPPN(child_pd[pd_counter].pt.page_ppn);
-              memcpy(child_pt, parent_pt, PAGE_SIZE);
 
               for (uint64 pt_counter = 0; pt_counter < PAGE_TABLE_ENTRIES; pt_counter++)
               {
                 if (parent_pt[pt_counter].present == 1)
                 {
                   parent_pt[pt_counter].cow = 1;
-                  child_pt[pt_counter].cow = 1;
-
                   parent_pt[pt_counter].writeable = 0; // switch to non-writable to trigger a page fault
-                  child_pt[pt_counter].writeable = 0;  // switch to non-writable to trigger a page fault
 
                   // increment reference page count
                   debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
@@ -78,10 +71,19 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
                   PageManager::instance()->incrementPageRefCount(parent_pt[pt_counter].page_ppn);
                 }
               }
+              parent_pd[pd_counter].pt.cow = 1;
+              parent_pd[pd_counter].pt.writeable = 0;
+              PageManager::instance()->incrementPageRefCount(parent_pd[pd_counter].pt.page_ppn);
             }
           }
+          // parent_pdpt[pdpt_counter].pd.cow = 1;
+          // parent_pdpt[pdpt_counter].pd.writeable = 0;
+          // PageManager::instance()->incrementPageRefCount(parent_pdpt[pdpt_counter].pd.page_ppn);
         }
       }
+      // parent_pml4[pml4_counter].cow = 1;
+      // parent_pml4[pml4_counter].writeable = 0;
+      // PageManager::instance()->incrementPageRefCount(parent_pml4[pml4_counter].page_ppn);
     }
   }
 
@@ -115,7 +117,6 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 
   if (number_of_references > 1)
     PageManager::instance()->decreasePageRefCount(m.page_ppn);
-
   else
     PageManager::instance()->freePPN(m.page_ppn);
 
@@ -243,28 +244,55 @@ ArchMemory::~ArchMemory()
                 {
                   continue;
                 }
-                pt[pti].present = 0;
 
                 size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
 
                 if (number_of_references > 1)
                   PageManager::instance()->decreasePageRefCount(pt[pti].page_ppn);
-                else
+                else{
+                  pt[pti].present = 0;
                   PageManager::instance()->freePPN(pt[pti].page_ppn);
+                }
               }
-              pd[pdi].pt.present = 0;
-              PageManager::instance()->freePPN(pd[pdi].pt.page_ppn);
+
+              size_t number_of_references = PageManager::instance()->getPageRefCounts()[pd[pdi].pt.page_ppn];
+
+              if (number_of_references > 1)
+                PageManager::instance()->decreasePageRefCount(pd[pdi].pt.page_ppn);
+              else{
+                pd[pdi].pt.present = 0;
+                PageManager::instance()->freePPN(pd[pdi].pt.page_ppn);
+              }
             }
           }
-          pdpt[pdpti].pd.present = 0;
-          PageManager::instance()->freePPN(pdpt[pdpti].pd.page_ppn);
+
+          size_t number_of_references = PageManager::instance()->getPageRefCounts()[pdpt[pdpti].pd.page_ppn];
+
+          if (number_of_references > 1)
+            PageManager::instance()->decreasePageRefCount(pdpt[pdpti].pd.page_ppn);
+          else{
+            pdpt[pdpti].pd.present = 0;
+            PageManager::instance()->freePPN(pdpt[pdpti].pd.page_ppn);
+          }
         }
       }
-      pml4[pml4i].present = 0;
-      PageManager::instance()->freePPN(pml4[pml4i].page_ppn);
+
+      size_t number_of_references = PageManager::instance()->getPageRefCounts()[pml4[pml4i].page_ppn];
+
+      if (number_of_references > 1)
+        PageManager::instance()->decreasePageRefCount(pml4[pml4i].page_ppn);
+      else{
+        pml4[pml4i].present = 0;
+        PageManager::instance()->freePPN(pml4[pml4i].page_ppn);
+      }
     }
   }
-  PageManager::instance()->freePPN(page_map_level_4_);
+  size_t number_of_references = PageManager::instance()->getPageRefCounts()[page_map_level_4_];
+
+  if (number_of_references > 1)
+    PageManager::instance()->decreasePageRefCount(page_map_level_4_);
+  else
+    PageManager::instance()->freePPN(page_map_level_4_);
 
   PageManager::instance()->getPageManagerLock().release();
 }
@@ -465,28 +493,53 @@ bool ArchMemory::handleCOW(size_t address) {
 
   PageManager::instance()->getPageManagerLock().acquire();
 
-  auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
+  // Cow for pd
+  if(mapping.pd[mapping.pdi].pt.cow == 1){
+    auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pd[mapping.pdi].pt.page_ppn];
 
-  uint64 ppn;
+    uint64 ppn;
 
-  if (number_of_references > 1) {
-    PageManager::instance()->decreasePageRefCount(mapping.pt[mapping.pti].page_ppn);
-    ppn = PageManager::instance()->allocPPN();
-    auto new_entry = getIdentAddressOfPPN(ppn);
-    auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
-    memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);
+    if (number_of_references > 1) {
+      PageManager::instance()->decreasePageRefCount(mapping.pd[mapping.pdi].pt.page_ppn);
+      ppn = PageManager::instance()->allocPPN();
+      auto new_entry = getIdentAddressOfPPN(ppn);
+      auto existing_entry = getIdentAddressOfPPN(mapping.pd[mapping.pdi].pt.page_ppn);
+      memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);
+    }
+    else if (number_of_references == 1) {
+      ppn = mapping.page_ppn; // keep the previous page
+    }
+    assert(number_of_references > 0 &&
+          "reference count for a page should not be below one - for now");
+
+    mapping.pd[mapping.pdi].pt.page_ppn = ppn;
+    mapping.pd[mapping.pdi].pt.cow = 0;
+    mapping.pd[mapping.pdi].pt.writeable = 1;
   }
-  else if (number_of_references == 1) {
-    ppn = mapping.page_ppn; // keep the previous page
+
+  // Cow for pt
+  if(mapping.pt[mapping.pti].cow == 1){
+    auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
+
+    uint64 ppn;
+
+    if (number_of_references > 1) {
+      PageManager::instance()->decreasePageRefCount(mapping.pt[mapping.pti].page_ppn);
+      ppn = PageManager::instance()->allocPPN();
+      auto new_entry = getIdentAddressOfPPN(ppn);
+      auto existing_entry = getIdentAddressOfPPN(mapping.pt[mapping.pti].page_ppn);
+      memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);
+    }
+    else if (number_of_references == 1) {
+      ppn = mapping.page_ppn; // keep the previous page
+    }
+    assert(number_of_references > 0 &&
+          "reference count for a page should not be below one - for now");
+
+    mapping.pt[mapping.pti].page_ppn = ppn;
+    mapping.pt[mapping.pti].cow = 0;
+    mapping.pt[mapping.pti].writeable = 1;
   }
-
-  assert(number_of_references > 0 &&
-         "reference count for a page should not be below one - for now");
-
-  mapping.pt[mapping.pti].page_ppn = ppn;
-  mapping.pt[mapping.pti].cow = 0;
-  mapping.pt[mapping.pti].writeable = 1;
-
   PageManager::instance()->getPageManagerLock().release();
 
   return true;
