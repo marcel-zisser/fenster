@@ -459,12 +459,15 @@ size_t ArchMemory::getMappedPagesCount() {
 
 bool ArchMemory::handleCOW(size_t address) {
 
-  assert(arch_memory_lock_.isHeldBy(currentThread));
+  arch_memory_lock_.acquire();
 
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)
+  {
+    arch_memory_lock_.release();
     return false;
+  }
 
   PageManager::instance()->getPageManagerLock().acquire();
 
@@ -491,7 +494,7 @@ bool ArchMemory::handleCOW(size_t address) {
   mapping.pt[mapping.pti].writeable = 1;
 
   PageManager::instance()->getPageManagerLock().release();
-
+  arch_memory_lock_.release();
   return true;
 
 }

@@ -204,24 +204,34 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
   assert((page_size % PAGE_SIZE) == 0);
 
-  lock_.acquire();
+  do {
+    lock_.acquire();
 
-  for (p = lowest_unreserved_page_; !found && (p < number_of_pages_); ++p)
-  {
-    if ((p % (page_size / PAGE_SIZE)) != 0)
-      continue;
-    if (reservePages(p, page_size / PAGE_SIZE))
-      found = p;
-  }
-  while ((lowest_unreserved_page_ < number_of_pages_) && page_usage_table_->getBit(lowest_unreserved_page_))
-    ++lowest_unreserved_page_;
+    for (p = lowest_unreserved_page_; !found && (p < number_of_pages_); ++p) {
+      if ((p % (page_size / PAGE_SIZE)) != 0)
+        continue;
+      if (reservePages(p, page_size / PAGE_SIZE))
+        found = p;
+    }
 
-  lock_.release();
+    while ((lowest_unreserved_page_ < number_of_pages_) && page_usage_table_->getBit(lowest_unreserved_page_))
+      ++lowest_unreserved_page_;
 
-  if (found == 0)
-  {
-    assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
-  }
+    lock_.release();
+
+    if (found == 0)
+    {
+      SwappingThread::instance()->getSwappingLock().acquire();
+      SwappingThread::instance()->requestPageSwap(-1, -1);
+      SwappingThread::instance()->getSwappingActive().signal();
+      SwappingThread::instance()->getSwappingDone().wait();
+      SwappingThread::instance()->getSwappingLock().release();
+    }
+
+  } while (found == 0);
+
+  // assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
+
 
   const char* page_ident_addr = (const char*)ArchMemory::getIdentAddressOfPPN(found);
   const char* page_modified = (const char*)memnotchr(page_ident_addr, 0xFF, page_size);
