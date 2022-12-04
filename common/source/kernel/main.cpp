@@ -32,6 +32,7 @@
 #include "Terminal.h"
 #include "outerrstream.h"
 #include "user_progs.h"
+#include "OOMKiller.h"
 
 extern void* kernel_end_address;
 extern Console* main_console;
@@ -123,6 +124,7 @@ extern "C" void startup()
   Scheduler::instance()->addNewThread(main_console);
   Scheduler::instance()->addNewThread(new ProcessRegistry(new FileSystemInfo(*default_working_dir), user_progs /*see user_progs.h*/));
   Scheduler::instance()->addNewThread(SwappingThread::instance());
+  Scheduler::instance()->addNewThread(OOMKiller::instance());
   debug(MAIN, "Added Kernel threads\n");
   Scheduler::instance()->printThreadList();
 

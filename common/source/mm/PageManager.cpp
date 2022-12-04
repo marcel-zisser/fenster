@@ -224,8 +224,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
       SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->requestPageSwap(-1, -1);
       SwappingThread::instance()->getSwappingActive().signal();
-      SwappingThread::instance()->getSwappingDone().wait();
-      SwappingThread::instance()->getSwappingLock().release();
+      SwappingThread::instance()->getSwappingDone().waitAndRelease();
     }
 
   } while (found == 0);

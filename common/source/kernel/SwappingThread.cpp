@@ -8,11 +8,13 @@
 #include "ProcessRegistry.h"
 #include "PageManager.h"
 #include "Loader.h"
+#include "OOMKiller.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
 
 SwappingThread::SwappingThread() :
-        Thread(0, "SwappingThread", Thread::KERNEL_THREAD),
+        Thread(nullptr, "SwappingThread", Thread::KERNEL_THREAD),
+        lock_("SwappingThread::lock_"),
         swapping_lock_("SwappingThread::swapping_lock_"),
         swapping_start_(&swapping_lock_, "SwappingThread::swapping_start_"),
         swapping_done_(&swapping_lock_, "SwappingThread::swapping_done_")
@@ -20,7 +22,9 @@ SwappingThread::SwappingThread() :
   swapping_device_ = BDManager::getInstance()->getDeviceByNumber(3);
   swapping_device_->setBlockSize(PAGE_SIZE);
 
-  swap_usage_table_ = new Bitmap(swapping_device_->getNumBlocks());
+  number_of_swap_pages_ = swapping_device_->getNumBlocks();
+  swap_usage_table_ = new Bitmap(number_of_swap_pages_);
+  lowest_unreserved_swap_page_ = 0;
   current_pra_ = new RandomPRA();
   debug(SWAPPING_THREAD, "Swapping Thread Created\n");
 
@@ -93,4 +97,67 @@ Condition &SwappingThread::getSwappingActive() {
 
 Condition &SwappingThread::getSwappingDone() {
   return swapping_done_;
+}
+
+bool SwappingThread::reserveSwapPages(uint32 spn, uint32 num)
+{
+  assert(lock_.heldBy() == currentThread);
+  if (spn < number_of_swap_pages_ && !swap_usage_table_->getBit(spn))
+  {
+    if (num == 1 || reserveSwapPages(spn + 1, num - 1))
+    {
+      swap_usage_table_->setBit(spn);
+      return true;
+    }
+  }
+  return false;
+}
+
+size_t SwappingThread::allocSPN(size_t page_size) {
+  uint32 p;
+  uint32 found = 0;
+
+  assert((page_size % PAGE_SIZE) == 0);
+
+  do {
+    lock_.acquire();
+
+    for (p = lowest_unreserved_swap_page_; !found && (p < number_of_swap_pages_); ++p) {
+      if ((p % (page_size / PAGE_SIZE)) != 0)
+        continue;
+      if (reserveSwapPages(p, page_size / PAGE_SIZE))
+        found = p;
+    }
+
+    while ((lowest_unreserved_swap_page_ < number_of_swap_pages_) && swap_usage_table_->getBit(lowest_unreserved_swap_page_))
+      ++lowest_unreserved_swap_page_;
+
+    lock_.release();
+
+    if (found == 0)
+    {
+      OOMKiller::instance()->getOomKillerLock().acquire();
+      OOMKiller::instance()->getOomKillerStart().signal();
+      OOMKiller::instance()->getOomKillerDone().waitAndRelease();
+    }
+
+  } while (found == 0);
+
+  return 0;
+}
+
+void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
+  assert((page_size % PAGE_SIZE) == 0);
+
+  memset((void*)ArchMemory::getIdentAddressOfPPN(swap_page_number), 0xFF, page_size);
+
+  lock_.acquire();
+  if (swap_page_number < lowest_unreserved_swap_page_)
+    lowest_unreserved_swap_page_ = swap_page_number;
+  for (uint32 p = swap_page_number; p < (swap_page_number + page_size / PAGE_SIZE); ++p)
+  {
+    assert(swap_usage_table_->getBit(p) && "Double free SPN");
+    swap_usage_table_->unsetBit(p);
+  }
+  lock_.release();
 }
