@@ -28,6 +28,11 @@
 #define KERNEL_START 0xffff800000000000ULL
 
 /**
+ * starting at USER_BREAK
+ */
+#define USER_STACK_START USER_BREAK
+
+/**
  * 1/4 of virtual-address-space for stack
  */
 #define USER_STACK_END 0x0000600000000000
@@ -35,4 +40,16 @@
 /**
  * lowest page for user stack
  */
-#define LAST_STACK_PAGE USER_BREAK/PAGE_SIZE * 3/4
+#define LAST_STACK_PAGE USER_STACK_END/PAGE_SIZE
+
+/**
+ * Heap end address
+ */
+#define HEAP_END 0x0000380000000000
+
+/**
+ * Heap start address
+ */
+#define HEAP_START 0x0000300000000000
+
+

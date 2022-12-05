@@ -1,5 +1,6 @@
 #include "unistd.h"
 #include "sys/syscall.h"
+#include "stdio.h"
 #include "../../../common/include/kernel/syscall-definitions.h"
 
 
@@ -18,7 +19,7 @@ int brk(void *end_data_segment)
  */
 void* sbrk(intptr_t increment)
 {
-  return (void*) -1;
+  return (void *) __syscall(sc_sbrk, (size_t) increment, 0, 0, 0, 0);
 }
 
 extern char *getcwd(char *buf, size_t size)
