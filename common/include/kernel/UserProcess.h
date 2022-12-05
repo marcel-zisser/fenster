@@ -7,6 +7,7 @@
 #include "ulist.h"
 #include "TimeLord.h"
 #include "Pipe.h"
+#include "RandomGenerator.h"
 
 class UserThread;
 class DescriptorDecryptor;
@@ -87,16 +88,6 @@ class UserProcess
     void wakeUpWaitingThreadsOnProcessExit();
     ustl::list<UserProcess*> getProcessesToWaitOn();
 
-    static unsigned lfsr_xorshift(void)
-    {
-      // from https://www.wikiwand.com/en/Xorshift & https://en.wikipedia.org/wiki/Linear-feedback_shift_register
-      static size_t start_state = 100;
-      size_t x = start_state;
-      x ^= x << 13;
-      x ^= x >> 7;
-      x ^= x << 17;
-      return start_state = x;
-    }
 
 private:
     size_t pid_;

@@ -379,7 +379,7 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
   debug(USERPROCESS, "%lu %lu\n", num_guard_pages, num_stack_pages);
   do{
     found_page = true;
-    size_t lfsr_val = lfsr_xorshift();
+    size_t lfsr_val = RandomGenerator::getInstance()->get64BitRandomNumber();
     rand = lfsr_val % ((USER_BREAK - USER_STACK_END) / PAGE_SIZE);
     rand = rand + LAST_STACK_PAGE;
 
