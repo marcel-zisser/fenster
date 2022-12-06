@@ -374,21 +374,22 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
 
 uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
 {
+  static uint64 prime = 5000011;
+  static uint64 rand = 31337;
+  static uint64 expos = 1;
+
   bool found_page;
-  size_t rand = 0;
-  debug(USERPROCESS, "%lu %lu\n", num_guard_pages, num_stack_pages);
   do{
     found_page = true;
-    size_t lfsr_val = RandomGenerator::getInstance()->get64BitRandomNumber();
-    rand = lfsr_val % ((USER_BREAK - USER_STACK_END) / PAGE_SIZE);
-    rand = rand + LAST_STACK_PAGE;
+    expos = expos * prime;
+    rand = rand + expos;
+    rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
 
     thread_map_lock_.acquire();
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
       if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
       {
-        debug(USERPROCESS, "MAPPED \n");
         found_page = false;
         break;
       }

@@ -7,7 +7,6 @@
 #include "ulist.h"
 #include "TimeLord.h"
 #include "Pipe.h"
-#include "RandomGenerator.h"
 
 class UserThread;
 class DescriptorDecryptor;
