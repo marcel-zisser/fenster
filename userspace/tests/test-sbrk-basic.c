@@ -11,16 +11,20 @@
 #define INVALID_INCREASE "SBKR INVALID INCREASE TEST"
 #define INVALID_DECREASE "SBKR INVALID DECREASE TEST"
 
+#define OUT_OF_PP "SBKR OUT OF PP"
+
 void basicIncrTest();
 void basicDecrTest();
 void invalidIncrTest();
 void invalidDecrTest();
+void outOfPPTest();
 
 int main(){
   //basicIncrTest();
   //invalidIncrTest();
   //invalidDecrTest();
-  basicDecrTest();
+  //basicDecrTest();
+  outOfPPTest();
 }
 
 void basicIncrTest(){
@@ -87,4 +91,9 @@ void basicDecrTest(){
 
   //THIS SHOULD FAIL
   printf("%d", *test1);
+}
+
+void outOfPPTest(){
+  DEBUG(OUT_OF_PP, "Test Starting");
+  ASSERT_TRUE(sbrk(4096*1000) == (void*)-1, "SBRK FAILED");
 }
