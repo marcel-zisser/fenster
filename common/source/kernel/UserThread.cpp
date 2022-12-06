@@ -229,9 +229,9 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
 
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1, this->getUserProcess()->getPid());
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-
+  debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page_);
   // Set reserved and guard ranges after vpn has for sure been mapped
   reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
   reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;

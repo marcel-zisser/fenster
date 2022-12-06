@@ -161,3 +161,46 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
   }
   lock_.release();
 }
+
+void SwappingThread::insertPhysicalMemoryMapping(size_t ppn, size_t pid, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti) {
+  debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %ld.\n", ppn);
+  if(physical_memory_map_.count(ppn) == 0)
+  {
+    physical_memory_map_[ppn] = ustl::list<SwapMemoryMapping>();
+  }
+  physical_memory_map_[ppn].push_back(SwapMemoryMapping(pid, pml4i, pdpti, pdi, pti));
+}
+
+void SwappingThread::removePhysicalMemoryMapping(size_t ppn, size_t pid) {
+  debug(SWAPPING_THREAD, "Removing physical memory mapping for PPN %ld.\n", ppn);
+  if(physical_memory_map_.count(ppn) == 0)
+  {
+    assert(false && "Trying to remove mapping from unmapped page!");
+  }
+  ustl::list<SwapMemoryMapping>& mapping_list = physical_memory_map_[ppn];
+  for(auto& mapping : mapping_list)
+  {
+    if(mapping.pid == pid)
+    {
+      mapping_list.remove(mapping);
+      break;
+    }
+  }
+
+  if(physical_memory_map_.count(ppn) == 0)
+  {
+    physical_memory_map_.erase(ppn);
+  }
+}
+
+SwapMemoryMapping::SwapMemoryMapping(size_t pid, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
+      : pid(pid), pml4i(pml4i), pdpti(pdpti), pdi(pdi), pti(pti)
+{}
+
+bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
+  return pid == rhs.pid &&
+         pml4i == rhs.pml4i &&
+         pdpti == rhs.pdpti &&
+         pdi == rhs.pdi &&
+         pti == rhs.pti;
+}

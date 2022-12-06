@@ -14,7 +14,7 @@ OOMKiller::OOMKiller() :
         oom_killer_start_(&oom_killer_lock_, "OOMKiller::oom_killer_start_"),
         oom_killer_done_(&oom_killer_lock_, "OOMKiller::oom_killer_done_")
 {
-  debug(SWAPPING_THREAD, "OOMKiller Created\n");
+  debug(OOM_KILLER, "OOMKiller Created\n");
 }
 
 OOMKiller *OOMKiller::instance() {

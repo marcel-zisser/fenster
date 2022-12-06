@@ -6,6 +6,9 @@
 #include "kstring.h"
 #include "ArchThreads.h"
 #include "Thread.h"
+#include "UserThread.h"
+#include "UserProcess.h"
+#include "SwappingThread.h"
 
 PageMapLevel4Entry kernel_page_map_level_4[PAGE_MAP_LEVEL_4_ENTRIES] __attribute__((aligned(0x1000)));
 PageDirPointerTableEntry kernel_page_directory_pointer_table[2 * PAGE_DIR_POINTER_TABLE_ENTRIES] __attribute__((aligned(0x1000)));
@@ -113,11 +116,14 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   PageManager::instance()->getPageManagerLock().acquire();
   size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
 
-  if (number_of_references > 1)
+  if (number_of_references > 1){
     PageManager::instance()->decreasePageRefCount(m.page_ppn);
-
-  else
+  }else {
     PageManager::instance()->freePPN(m.page_ppn);
+  }
+
+  UserProcess *current_process = ((UserThread *) currentThread)->getUserProcess();
+  SwappingThread::instance()->removePhysicalMemoryMapping(m.page_ppn, current_process->getPid());
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
 
@@ -168,7 +174,7 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
   return true;
 }
 
-bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
+bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, size_t pid)
 {
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
@@ -195,6 +201,10 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
 
   if (m.page_ppn == 0)
   {
+    if(pid != -1ULL)
+    {
+      SwappingThread::instance()->insertPhysicalMemoryMapping(physical_page, pid, m.pml4i, m.pdpti, m.pdi, m.pti);
+    }
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
 
@@ -251,6 +261,7 @@ ArchMemory::~ArchMemory()
                   PageManager::instance()->decreasePageRefCount(pt[pti].page_ppn);
                 else
                   PageManager::instance()->freePPN(pt[pti].page_ppn);
+
               }
               pd[pdi].pt.present = 0;
               PageManager::instance()->freePPN(pd[pdi].pt.page_ppn);

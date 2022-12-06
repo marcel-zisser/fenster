@@ -12,8 +12,23 @@
 #include "Condition.h"
 #include "PageReplacementAlgorithm.h"
 #include "umap.h"
+#include "ArchMemory.h"
 
 class PageReplacementAlgorithm;
+
+class SwapMemoryMapping
+{
+  public:
+    SwapMemoryMapping(size_t pid, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+    bool operator==(const SwapMemoryMapping &rhs) const;
+
+    ArchMemory* a_mem;
+
+    uint16 pml4i;
+    uint16 pdpti;
+    uint16 pdi;
+    uint16 pti;
+};
 
 class SwappingThread : public Thread
 {
@@ -21,6 +36,8 @@ public:
     static SwappingThread *instance();
 
     void requestPageSwap(size_t pid, size_t page);
+    void insertPhysicalMemoryMapping(size_t ppn, size_t pid, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+    void removePhysicalMemoryMapping(size_t ppn, size_t pid);
 
     //Getters
     Bitmap *getSwapUsageTable();
@@ -43,7 +60,8 @@ public:
     BDVirtualDevice* swapping_device_;
     size_t number_of_swap_pages_;
     ustl::list<ustl::pair<size_t, size_t>> swap_request_list_;
-    ustl::map<size_t, size_t> swap_device_map_;
+    ustl::map<size_t, ustl::list<SwapMemoryMapping>> swap_device_map_;
+    ustl::map<size_t, ustl::list<SwapMemoryMapping>> physical_memory_map_;
     Bitmap* swap_usage_table_;
     size_t lowest_unreserved_swap_page_;
     PageReplacementAlgorithm* current_pra_;

@@ -101,6 +101,7 @@ class Thread
     ArchThreadRegisters* user_registers_;
 
     uint32 switch_to_userspace_;
+    TYPE type_;
 
     Loader* loader_;
 

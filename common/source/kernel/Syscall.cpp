@@ -707,7 +707,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
 
-  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
+  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1, current_process->getPid());
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));

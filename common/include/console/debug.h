@@ -47,7 +47,7 @@ const size_t PTHREAD            = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t MAIN               = Ansi_Red     | OUTPUT_ENABLED;
 const size_t THREAD             = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t USERPROCESS        = Ansi_Cyan    | OUTPUT_ENABLED;
-const size_t USERTHREAD         = Ansi_Magenta;
+const size_t USERTHREAD         = Ansi_Magenta | OUTPUT_ENABLED;
 const size_t PROCESS_REG        = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t PIPE               = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t BACKTRACE          = Ansi_Cyan    | OUTPUT_ENABLED;
@@ -60,7 +60,7 @@ const size_t PAGEFAULT          = Ansi_Green;
 const size_t CPU_ERROR          = Ansi_Red   | OUTPUT_ENABLED;
 const size_t KMM                = Ansi_Yellow;
 const size_t SWAPPING_THREAD    = Ansi_Green | OUTPUT_ENABLED;
-const size_t OOMKILLER          = Ansi_Red   | OUTPUT_ENABLED;
+const size_t OOM_KILLER          = Ansi_Red   | OUTPUT_ENABLED;
 
 //group driver
 const size_t DRIVER             = Ansi_Yellow;
