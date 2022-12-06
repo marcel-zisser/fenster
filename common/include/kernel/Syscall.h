@@ -48,6 +48,7 @@ class Syscall
   static size_t getpid();
 
   static void* sbrk(size_t increment);
+  static int brk(void* new_brk);
 
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf

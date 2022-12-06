@@ -123,7 +123,14 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = link((const char* )arg1, (const char*)arg2);
       break;
     case sc_sbrk:
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
       return_value = (size_t)sbrk(arg1);
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      break;
+    case sc_brk:
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+      return_value = brk((void*)arg1);
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -892,26 +899,45 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 }
 
 void* Syscall::sbrk(size_t increment){
-  size_t new_page_amount = 0;
-  size_t old_page_amount = 0;
-  size_t remainder = 0;
-
   int64_t signed_increment = (int64_t) increment;
-  debug(HEAP, "Called with signed value %li\n", signed_increment);
+  debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
 
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
-  ScopeLock lock(currentLoader->arch_memory_.getArchMemoryLock());
+  pointer prev_addr = currentLoader->brk_addr_;
 
-  pointer prev_brk = currentLoader->brk_addr_;
 
-  if (currentLoader->brk_addr_ + (increment * sizeof(char)) < HEAP_START){
+
+  if (brk((void*)(prev_addr + signed_increment)) == -1){
     return (void*)-1;
   }
 
-  if (currentLoader->brk_addr_ + (increment * sizeof(char)) >= HEAP_END){
-    return (void*)-1;
+  return (void*)prev_addr;
+
+}
+
+
+int Syscall::brk(void* new_brk){
+  size_t new_page_amount = 0;
+  size_t old_page_amount = 0;
+  size_t remainder = 0;
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+
+  int64_t signed_increment = (pointer)new_brk - currentLoader->brk_addr_;
+  debug(HEAP, "BRK Called new_brk: %p current_brk: %p increment: %li\n", new_brk, currentLoader->brk_addr_, signed_increment);
+
+  pointer prev_brk = currentLoader->brk_addr_;
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < HEAP_START){
+    return -1;
+  }
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) >= HEAP_END){
+    return -1;
   }
 
   currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
@@ -967,6 +993,7 @@ void* Syscall::sbrk(size_t increment){
   debug(HEAP, "Pages to map: %li\n", diff);
   //currentLoader->arch_memory_.m
 
-  debug(HEAP, "SBRK END\n");
-  return (void*)prev_brk;
+  debug(HEAP, "BRK SUCCESSFULL\n");
+  return 0;
+
 }

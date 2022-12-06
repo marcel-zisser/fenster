@@ -17,10 +17,10 @@ void invalidIncrTest();
 void invalidDecrTest();
 
 int main(){
-  basicIncrTest();
+  //basicIncrTest();
   //invalidIncrTest();
   //invalidDecrTest();
-  //basicDecrTest();
+  basicDecrTest();
 }
 
 void basicIncrTest(){
@@ -83,6 +83,8 @@ void basicDecrTest(){
   *test1 = 1;
   printf("Written Value: %d\n", *test1);
 
+  ASSERT_TRUE(sbrk(-4096) != (void*)-1, "SBRK FAILED");
+
   //THIS SHOULD FAIL
-  printf("%d", *test4);
+  printf("%d", *test1);
 }
