@@ -23,8 +23,8 @@ int main(){
   //basicIncrTest();
   //invalidIncrTest();
   //invalidDecrTest();
-  //basicDecrTest();
-  outOfPPTest();
+  basicDecrTest();
+  //outOfPPTest();
 }
 
 void basicIncrTest(){

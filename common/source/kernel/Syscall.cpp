@@ -928,7 +928,7 @@ int Syscall::brk(void* new_brk){
 
 
   int64_t signed_increment = (pointer)new_brk - currentLoader->brk_addr_;
-  debug(HEAP, "BRK Called new_brk: %p current_brk: %p increment: %li\n", new_brk, currentLoader->brk_addr_, signed_increment);
+  debug(HEAP, "BRK Called new_brk: %p current_brk: %ld increment: %li\n", new_brk, currentLoader->brk_addr_, signed_increment);
 
   pointer prev_brk = currentLoader->brk_addr_;
 
@@ -942,7 +942,7 @@ int Syscall::brk(void* new_brk){
 
   currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
 
-  debug(HEAP, "New brk: %p\n", currentLoader->brk_addr_);
+  debug(HEAP, "New brk: %ld\n", currentLoader->brk_addr_);
 
   // check if unmapping/mapping/nothing has to be done
 
@@ -967,8 +967,8 @@ int Syscall::brk(void* new_brk){
 
     if (remainder > 0)
       start_vpn++;
-
     //TODO: Delete this if swapping works
+    /*
     if (PageManager::instance()->getNumFreePages() < (size_t)diff){
       currentLoader->brk_addr_ = prev_brk;
       return -1;
@@ -979,7 +979,7 @@ int Syscall::brk(void* new_brk){
       size_t new_heap_page = PageManager::instance()->allocPPN();
       bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1);
       assert(vpn_mapped && "Virtual page for heap was already mapped - this should never happen");
-    }
+    }*/
 
   } else {
     size_t start_vpn = ((prev_brk) / PAGE_SIZE);
@@ -991,7 +991,10 @@ int Syscall::brk(void* new_brk){
     for (int64 i = 0; diff - i < 0 ; i--){
       start_vpn--;
       debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
-      currentLoader->arch_memory_.unmapPage(start_vpn);
+      if (currentLoader->arch_memory_.isPageMapped(start_vpn)){
+        debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
+        currentLoader->arch_memory_.unmapPage(start_vpn);
+      }
     }
   }
 
