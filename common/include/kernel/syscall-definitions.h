@@ -38,6 +38,9 @@
 #define sc_usleep 2002
 #define sc_clock 2003
 
+#define sc_brk 3000
+#define sc_sbrk 3001
+
 #ifndef _BITS_TYPES_STRUCT_SCHED_PARAM
 #define _BITS_TYPES_STRUCT_SCHED_PARAM 1
 

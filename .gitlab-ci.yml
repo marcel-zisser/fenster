@@ -1,0 +1,101 @@
+stages:
+  - build
+  - test
+
+build:
+  stage: build
+  image: bene2929/swebtester
+  script:
+    - mkdir  -p build && cd build
+    - cmake ..
+    - make -j
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+
+test-pthread:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-pthread
+
+test-stack:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-stack
+
+test-fork:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-fork
+
+test-brk:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-brk
+
+test-sbrk:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-sbrk
+
+
+# add more tests with prefix:
+# test-your-prefix:
+#   cache:
+#     key: build-cache-$CI_COMMIT_SHORT_SHA
+#     paths:
+#       - build
+#   stage: test
+#   image: bene2929/swebtester
+#   script:
+#     - mkdir -p build && cd build
+#     - cmake ..
+#     - make -j
+#     - cd ..
+#     - python3 utils/start_all_tests.py --prefix test-your-prefix

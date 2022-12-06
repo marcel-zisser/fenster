@@ -122,6 +122,16 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_link:
       return_value = link((const char* )arg1, (const char*)arg2);
       break;
+    case sc_sbrk:
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+      return_value = (size_t)sbrk(arg1);
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      break;
+    case sc_brk:
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+      return_value = brk((void*)arg1);
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -888,3 +898,108 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   return true;
 }
 
+void* Syscall::sbrk(size_t increment){
+  int64_t signed_increment = (int64_t) increment;
+  debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+  pointer prev_addr = currentLoader->brk_addr_;
+
+
+
+  if (brk((void*)(prev_addr + signed_increment)) == -1){
+    return (void*)-1;
+  }
+
+  return (void*)prev_addr;
+
+}
+
+
+int Syscall::brk(void* new_brk){
+  size_t new_page_amount = 0;
+  size_t old_page_amount = 0;
+  size_t remainder = 0;
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+
+  int64_t signed_increment = (pointer)new_brk - currentLoader->brk_addr_;
+  debug(HEAP, "BRK Called new_brk: %p current_brk: %p increment: %li\n", new_brk, currentLoader->brk_addr_, signed_increment);
+
+  pointer prev_brk = currentLoader->brk_addr_;
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < HEAP_START){
+    return -1;
+  }
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) >= HEAP_END){
+    return -1;
+  }
+
+  currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
+
+  debug(HEAP, "New brk: %p\n", currentLoader->brk_addr_);
+
+  // check if unmapping/mapping/nothing has to be done
+
+  new_page_amount = (currentLoader->brk_addr_ - HEAP_START) / PAGE_SIZE;
+  remainder = (currentLoader->brk_addr_ - HEAP_START) % PAGE_SIZE;
+
+  if (remainder > 0)
+    new_page_amount++;
+
+  old_page_amount = (prev_brk - HEAP_START) / PAGE_SIZE;
+  remainder = (prev_brk - HEAP_START) % PAGE_SIZE;
+
+  if (remainder > 0)
+    old_page_amount++;
+
+
+  int64 diff = new_page_amount - old_page_amount;
+  if (diff >= 0){
+
+    size_t start_vpn = ((prev_brk) / PAGE_SIZE);
+    remainder = (prev_brk) % PAGE_SIZE;
+
+    if (remainder > 0)
+      start_vpn++;
+
+    //TODO: Delete this if swapping works
+    if (PageManager::instance()->getNumFreePages() < (size_t)diff){
+      currentLoader->brk_addr_ = prev_brk;
+      return -1;
+    }
+
+    for (int64 i = 0; i < diff; i++){
+      debug(HEAP, "MAPPING VPN: %lu\n", start_vpn);
+      size_t new_heap_page = PageManager::instance()->allocPPN();
+      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1);
+      assert(vpn_mapped && "Virtual page for heap was already mapped - this should never happen");
+    }
+
+  } else {
+    size_t start_vpn = ((prev_brk) / PAGE_SIZE);
+    remainder = (prev_brk) % PAGE_SIZE;
+
+    if (remainder > 0)
+      start_vpn++;
+
+    for (int64 i = 0; diff - i < 0 ; i--){
+      start_vpn--;
+      debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
+      currentLoader->arch_memory_.unmapPage(start_vpn);
+    }
+  }
+
+
+  debug(HEAP, "Pages to map: %li\n", diff);
+  //currentLoader->arch_memory_.m
+
+  debug(HEAP, "BRK SUCCESSFULL\n");
+  return 0;
+
+}

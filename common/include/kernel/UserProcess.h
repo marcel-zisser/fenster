@@ -7,6 +7,7 @@
 #include "ulist.h"
 #include "TimeLord.h"
 #include "Pipe.h"
+#include "RandomGenerator.h"
 
 class UserThread;
 class DescriptorDecryptor;
@@ -86,6 +87,7 @@ class UserProcess
     ustl::list<Condition*>& getWaitCondList();
     void wakeUpWaitingThreadsOnProcessExit();
     ustl::list<UserProcess*> getProcessesToWaitOn();
+
 
 private:
     size_t pid_;

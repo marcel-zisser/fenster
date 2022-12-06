@@ -56,7 +56,8 @@ const size_t EXECV              = Ansi_Magenta | OUTPUT_ENABLED;
 
 //group memory management
 const size_t PM                 = Ansi_Green | OUTPUT_ENABLED;
-const size_t PAGEFAULT          = Ansi_Green;
+const size_t PAGEFAULT          = Ansi_Green | OUTPUT_ENABLED;
+const size_t HEAP               = Ansi_Green | OUTPUT_ENABLED;
 const size_t CPU_ERROR          = Ansi_Red   | OUTPUT_ENABLED;
 const size_t KMM                = Ansi_Yellow;
 const size_t SWAPPING_THREAD    = Ansi_Green | OUTPUT_ENABLED;
