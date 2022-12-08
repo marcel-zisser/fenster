@@ -26,3 +26,13 @@
  * End of the non-canonical space, start of kernel space
  */
 #define KERNEL_START 0xffff800000000000ULL
+
+/**
+ * Shared Memory end address
+ */
+#define SHARED_END 0x0000280000000000
+
+/**
+ * Shared Memory start address
+ */
+#define SHARED_START 0x0000200000000000

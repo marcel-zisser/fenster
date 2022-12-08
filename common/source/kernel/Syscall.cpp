@@ -14,6 +14,7 @@
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
 #include "Dentry.h"
+#include "SharedMemoryManager.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -121,6 +122,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_link:
       return_value = link((const char* )arg1, (const char*)arg2);
+      break;
+    case sc_mmap:
+      return_value = mmap(arg1, arg2, arg3, arg4, arg5);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -888,3 +892,54 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   return true;
 }
 
+size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+  debug(SHARED_MEM, "Prot: %d\n", prot);
+
+  if(flags & SharedMemoryManager::MAP_ANONYMOUS){
+    pointer prev_addr = currentLoader->shared_mem_addr_;
+
+    if(currentLoader->shared_mem_addr_ + length * sizeof(char) >= SHARED_END){
+      return -1;
+    }
+    size_t needed_space = 0;
+
+    // trim length to multiple of pagesize
+    if(length % PAGE_SIZE != 0){
+      needed_space = length + PAGE_SIZE - length % PAGE_SIZE;
+    } else {
+      needed_space = length;
+    }
+    assert(needed_space % PAGE_SIZE == 0);
+    currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
+
+    size_t needed_pages = needed_space / PAGE_SIZE;
+    Loader* current_loader = currentThread->loader_;
+
+    pointer virt_page = prev_addr / PAGE_SIZE;
+    
+    if(prot ==  SharedMemoryManager::PROT_NONE){
+      // TODO: onDemandPaging is going to break this!
+      debug(SHARED_MEM, "Mapped non accessible memory region\n");
+      return prev_addr;
+    }
+    for(size_t i = 0; i < needed_pages; i++){
+      size_t ppn = PageManager::instance()->allocPPN();
+      current_loader->arch_memory_.getArchMemoryLock().acquire();
+      bool vpn = current_loader->arch_memory_.mapPage(virt_page++, ppn, 1);
+      assert(vpn && "Virtual page for shared memory was already mapped - this should never happen");
+
+      ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, prev_addr / PAGE_SIZE);
+      mapping.pt[mapping.pti].writeable = prot & SharedMemoryManager::PROT_WRITE ? 1 : 0;
+      mapping.pt[mapping.pti].execution_disabled = prot & SharedMemoryManager::PROT_EXEC ? 0 : 1;
+      // TODO: add PROT_READ
+      mapping.pt[mapping.pti].shared = 1;
+
+      current_loader->arch_memory_.getArchMemoryLock().release();
+    }
+    debug(SHARED_MEM, "Mapped %d pages to physical\n", needed_pages);
+    return prev_addr;
+  }
+  return -1;
+}

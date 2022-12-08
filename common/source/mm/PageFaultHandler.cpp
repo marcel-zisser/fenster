@@ -20,7 +20,6 @@ inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(s
   assert((user == switch_to_us) && "Thread is in user mode even though is should not be.");
   assert(!(address < USER_BREAK && currentThread->loader_ == 0) && "Thread accesses the user space, but has no loader.");
   assert(!(user && currentThread->user_registers_ == 0) && "Thread is in user mode, but has no valid registers.");
-  assert(currentThread->loader_->arch_memory_.getArchMemoryLock().isHeldBy(currentThread));
 
   ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, address / PAGE_SIZE);
 
@@ -41,6 +40,8 @@ inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(s
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
   } else if (!(mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)){
     return COPY_ON_WRITE;
+  } else if(mapping.pt != nullptr && mapping.pt[mapping.pti].shared && !mapping.pt[mapping.pti].writeable){
+    return SHARED_NOT_WRITEABLE;
   }
   else
   {
@@ -67,19 +68,32 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   ArchThreads::printThreadRegisters(currentThread, false);
 
-  currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
   switch(checkPageFaultIsValid(address, user,present, writing, switch_to_us)){
     case VALID:
+      currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
       currentThread->loader_->loadPage(address);
+      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       break;
 
     case COPY_ON_WRITE:
+      currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
       currentThread->loader_->arch_memory_.handleCOW(address);
+      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       break;
 
+    case SHARED_NOT_WRITEABLE:
+      debug(PAGEFAULT, "You can't write on this page, probably PROT_WRITE is not set\n");
+      // the page-fault seems to be faulty, print out the thread stack traces
+      ArchThreads::printThreadRegisters(currentThread, true);
+      currentThread->printBacktrace(true);
+      if (currentThread->loader_) {
+        Syscall::exit(9999);
+      }
+      else
+        currentThread->kill();
+      break;
     case INVALID:
     default:
-      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       // the page-fault seems to be faulty, print out the thread stack traces
       ArchThreads::printThreadRegisters(currentThread, true);
       currentThread->printBacktrace(true);
@@ -90,7 +104,6 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
         currentThread->kill();
       break;
   }
-  currentThread->loader_->arch_memory_.getArchMemoryLock().release();
 
   debug(PAGEFAULT, "Page fault handling finished for Address: %18zx.\n", address);
 }

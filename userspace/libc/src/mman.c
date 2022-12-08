@@ -1,4 +1,7 @@
 #include "sys/mman.h"
+#include "syscall.h"
+#include "../../../common/include/kernel/syscall-definitions.h"
+
 
 /**
  * function stub
@@ -7,7 +10,17 @@
 void* mmap(void* start, size_t length, int prot, int flags, int fd,
            off_t offset)
 {
-  return 0;
+  // length must be greater than 0, offset has to be multiple of page size, flags are not set properly
+  if(length == 0 || offset % 4096 != 0 || flags % MAP_PRIVATE != 0){
+    return (void*)-1;
+  }
+
+  if(flags & MAP_ANONYMOUS && fd != -1){ 
+    return (void*)-1;
+  }
+
+  
+  return (void*)__syscall(sc_mmap, length, prot, flags, fd, offset);
 }
 
 /**
@@ -16,6 +29,9 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
  */
 int munmap(void* start, size_t length)
 {
+  if(*(int*)start % 4096 != 0){
+    return -1;
+  }
   return -1;
 }
 
