@@ -39,6 +39,7 @@
 #define sc_clock 2003
 
 #define sc_mmap 4001
+#define sc_munmap 4002
 
 #ifndef _BITS_TYPES_STRUCT_SCHED_PARAM
 #define _BITS_TYPES_STRUCT_SCHED_PARAM 1

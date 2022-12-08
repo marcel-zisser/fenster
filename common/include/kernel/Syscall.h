@@ -48,6 +48,7 @@ class Syscall
   static size_t getpid();
 
   static size_t mmap(size_t length, int prot, int flags, int fd, size_t offset);
+  static size_t munmap(pointer address, size_t length);
 
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf

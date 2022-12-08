@@ -37,7 +37,7 @@ int munmap(void* start, size_t length)
   if(*(int*)start % 4096 != 0){
     return -1;
   }
-  return -1;
+  return __syscall(sc_munmap, (size_t)start, length, 0, 0, 0);
 }
 
 /**

@@ -2,20 +2,20 @@
 #include <sys/mman.h>
 #include "assert.h"
 #include "./tests/test-suite.h"
-#define LEN 50
+#define LEN 4097
 
 void simple_mmap();
 void accessPROT_NONE_Mappings();
 void writeWithoutPROT_WRITE();
 
 int main(){
-//    simple_mmap();
+   simple_mmap();
     // accessPROT_NONE_Mappings();
-    writeWithoutPROT_WRITE();
+    // writeWithoutPROT_WRITE();
 }
 
 void simple_mmap(){
-    int* map = (int*)mmap(0, LEN, PROT_WRITE | PROT_READ, MAP_ANONYMOUS, -1, 0);
+    int* map = (int*)mmap(0, LEN, PROT_WRITE | PROT_READ, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     assert(map != (void*)-1);
     
     for (size_t i = 0; i < LEN / sizeof(int); i++)
@@ -50,9 +50,11 @@ void accessPROT_NONE_Mappings(){
 void writeWithoutPROT_WRITE(){
     int* map = (int*)mmap(0, LEN, PROT_WRITE, MAP_ANONYMOUS, -1, 0);
     map[0] = 5;
+    printf("This should be printed\n");
     ASSERT_TRUE(map[0] == 5, "Value not correct, this should have worked!");
 
     int* map1 = (int*)mmap(0, LEN, PROT_READ, MAP_ANONYMOUS, -1, 0);
     map1[0] = 5;
+    printf("This should NOT be printed\n");
     ASSERT_UNREACHABLE("You shouldn't be allowed to write on this page!");
 }

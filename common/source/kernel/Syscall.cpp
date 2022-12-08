@@ -126,6 +126,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_mmap:
       return_value = mmap(arg1, arg2, arg3, arg4, arg5);
       break;
+    case sc_munmap:
+      return_value = munmap((pointer)arg1, arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -895,7 +898,6 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
-  debug(SHARED_MEM, "Prot: %d\n", prot);
 
   if(flags & SharedMemoryManager::MAP_ANONYMOUS){
     pointer prev_addr = currentLoader->shared_mem_addr_;
@@ -942,4 +944,24 @@ size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags 
     return prev_addr;
   }
   return -1;
+}
+
+size_t Syscall::munmap(pointer addr, size_t length){
+  size_t pages_to_unmap = length / PAGE_SIZE;
+  size_t remainder = length % PAGE_SIZE;
+  
+  pages_to_unmap += remainder != 0 ? 1 : 0;
+  debug(SHARED_MEM, "Unmapping %d pages\n", pages_to_unmap);
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+  for(size_t i = 0; i < pages_to_unmap; i++){
+    size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
+    currentLoader->arch_memory_.getArchMemoryLock().acquire();
+    currentLoader->arch_memory_.unmapPage(vpn);
+    currentLoader->arch_memory_.getArchMemoryLock().release();
+    debug(SHARED_MEM, "Unmapped %d\n", vpn);
+  }
+
+  return 0;
 }
