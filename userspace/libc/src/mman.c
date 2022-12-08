@@ -10,8 +10,13 @@
 void* mmap(void* start, size_t length, int prot, int flags, int fd,
            off_t offset)
 {
-  // length must be greater than 0, offset has to be multiple of page size, flags are not set properly
-  if(length == 0 || offset % 4096 != 0 || flags % MAP_PRIVATE != 0){
+  // length must be greater than 0, offset has to be multiple of page size
+  if(length == 0 || offset % 4096 != 0){
+    return (void*)-1;
+  }
+
+  // one of those flags have to be set
+  if(!(flags & MAP_SHARED || flags & MAP_PRIVATE)){
     return (void*)-1;
   }
 
