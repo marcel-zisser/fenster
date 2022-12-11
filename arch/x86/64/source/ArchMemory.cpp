@@ -123,7 +123,7 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   }
 
   UserProcess *current_process = ((UserThread *) currentThread)->getUserProcess();
-  SwappingThread::instance()->removePhysicalMemoryMapping(m.page_ppn, current_process->getPid());
+  SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, current_process->getPid());
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
 
@@ -203,7 +203,7 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
   {
     if(pid != -1ULL)
     {
-      SwappingThread::instance()->insertPhysicalMemoryMapping(physical_page, pid, m.pml4i, m.pdpti, m.pdi, m.pti);
+      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, page_map_level_4_, m.pml4i, m.pdpti, m.pdi, m.pti);
     }
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
@@ -506,6 +506,37 @@ bool ArchMemory::handleCOW(size_t address) {
 
   PageManager::instance()->getPageManagerLock().release();
   arch_memory_lock_.release();
+  return true;
+
+}
+
+bool ArchMemory::handleSwapped(size_t address) {
+
+  uint64 ppn = PageManager::instance()->allocPPN();
+
+  arch_memory_lock_.acquire();
+  ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
+
+  if (mapping.pt == nullptr || mapping.pt[mapping.pti].swapped == 0)
+  {
+    PageManager::instance()->freePPN(ppn);
+    arch_memory_lock_.release();
+    return false;
+  }
+
+  Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
+  SwappingThread::instance()->getSwappingLock().acquire();
+  SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
+  SwappingThread::instance()->getSwappingActive().signal();
+  swapping_done.waitAndRelease();
+
+
+  mapping.pt[mapping.pti].page_ppn = ppn;
+  mapping.pt[mapping.pti].swapped = 0;
+  mapping.pt[mapping.pti].present = 1;
+
+  arch_memory_lock_.release();
+
   return true;
 
 }

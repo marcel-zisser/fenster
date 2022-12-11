@@ -3,7 +3,9 @@
 //
 
 #include "RandomPRA.h"
+#include "RandomGenerator.h"
+#include "PageManager.h"
 
 size_t RandomPRA::findPageToEvict() {
-  return 666;
+  return RandomGenerator::getInstance()->get64BitRandomNumber() % PageManager::instance()->getTotalNumPages();
 }

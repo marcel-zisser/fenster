@@ -129,6 +129,7 @@ public:
   static ustl::list<uint64> preallocatePages(size_t page_count);
 
   bool handleCOW(size_t address);
+  bool handleSwapped(size_t address);
 
 private:
     Mutex arch_memory_lock_;

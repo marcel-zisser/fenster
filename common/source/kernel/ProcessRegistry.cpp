@@ -366,3 +366,7 @@ Pipe *ProcessRegistry::getPipeFromList(size_t local_fd) {
 
   return nullptr;
 }
+
+ustl::map<size_t, UserProcess *> &ProcessRegistry::getProcessMap() {
+  return process_map_;
+}

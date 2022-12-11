@@ -11,6 +11,9 @@
 #include "KernelMemoryManager.h"
 #include "assert.h"
 #include "Bitmap.h"
+#include "OOMKiller.h"
+#include "UserThread.h"
+#include "UserProcess.h"
 
 PageManager pm;
 
@@ -199,6 +202,7 @@ bool PageManager::reservePages(uint32 ppn, uint32 num)
 
 uint32 PageManager::allocPPN(uint32 page_size)
 {
+  // assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint32 p;
   uint32 found = 0;
 
@@ -221,10 +225,19 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
     if (found == 0)
     {
-      SwappingThread::instance()->getSwappingLock().acquire();
-      SwappingThread::instance()->requestPageSwap(-1, -1);
-      SwappingThread::instance()->getSwappingActive().signal();
-      SwappingThread::instance()->getSwappingDone().waitAndRelease();
+      if(SwappingThread::instance()->getCurrentPra() == nullptr)
+      {
+        OOMKiller::instance()->getOomKillerLock().acquire();
+        OOMKiller::instance()->addKeepAliveProcess(((UserThread*)currentThread)->getUserProcess()->getPid());
+        OOMKiller::instance()->getOomKillerStart().signal();
+        OOMKiller::instance()->getOomKillerDone().waitAndRelease();
+      } else {
+        Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "PageManager::swapping_done");
+        SwappingThread::instance()->getSwappingLock().acquire();
+        SwappingThread::instance()->requestSwapOut(swapping_done);
+        SwappingThread::instance()->getSwappingActive().signal();
+        swapping_done.waitAndRelease();
+      }
     }
 
   } while (found == 0);

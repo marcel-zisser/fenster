@@ -12,6 +12,7 @@
 #include "UserThread.h"
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
+#include "SwappingThread.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(),
@@ -125,6 +126,7 @@ UserProcess::~UserProcess() {
 
   delete loader_;
   loader_ = nullptr;
+  SwappingThread::instance()->removeFromInvertedPageTable(pid_);
   debug(USERPROCESS, "Deleted loader\n");
 
   if (fd_ != -1)

@@ -54,6 +54,8 @@ class ProcessRegistry : public Thread
     bool isInDeadProcessMap(size_t pid);
     bool isInProcessMap(size_t pid);
     UserProcess* getProcessFromProcessMap(size_t pid);
+    ustl::map<size_t, UserProcess *> &getProcessMap();
+
     int getProcessRetVal(size_t pid);
 
     void deleteFromProcessMap(size_t pid);

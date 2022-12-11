@@ -673,6 +673,8 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(1);
 
+  page_for_args = PageManager::instance()->allocPPN();
+
   current_process->getThreadMapLock().acquire();
   for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
     joiner->signal();
@@ -685,7 +687,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
-  page_for_args = PageManager::instance()->allocPPN();
   pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
   //leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
@@ -977,7 +978,7 @@ int Syscall::brk(void* new_brk){
     for (int64 i = 0; i < diff; i++){
       debug(HEAP, "MAPPING VPN: %lu\n", start_vpn);
       size_t new_heap_page = PageManager::instance()->allocPPN();
-      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1);
+      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1, currentProcess->getPid());
       assert(vpn_mapped && "Virtual page for heap was already mapped - this should never happen");
     }
 

@@ -215,6 +215,8 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
+  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_pages_list_.clear();
@@ -227,7 +229,6 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
 
-  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
   bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1, this->getUserProcess()->getPid());
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");

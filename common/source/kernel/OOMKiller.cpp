@@ -5,6 +5,8 @@
 #include "OOMKiller.h"
 #include "debug.h"
 #include "Scheduler.h"
+#include "RandomGenerator.h"
+#include "ProcessRegistry.h"
 
 OOMKiller *OOMKiller::instance_ = nullptr;
 
@@ -39,7 +41,43 @@ void OOMKiller::Run()
   while (1)
   {
     oom_killer_start_.wait();
-    //Kill a random process --> Need Source of randomness
+    ProcessRegistry::instance()->getProcessMapLock().acquire();
+    size_t random_process_index;
+    size_t i;
+    bool killed_process;
+
+    do {
+      random_process_index = RandomGenerator::getInstance()->get64BitRandomNumber() % ProcessRegistry::instance()->processCount();
+      i = 0;
+      killed_process = true;
+
+      for(auto process_entry : ProcessRegistry::instance()->getProcessMap())
+      {
+        debug(OOM_KILLER, "Exiting random process at index %ld\n", random_process_index);
+        if(i++ != random_process_index)
+        {
+          continue;
+        }
+
+        for(auto pid : keep_alive_list_)
+        {
+          if (pid == process_entry.second->getPid())
+          {
+            killed_process = false;
+            break;
+          }
+        }
+
+        if(killed_process)
+        {
+          process_entry.second->setExiting(1);
+          break;
+        }
+
+      }
+    } while(!killed_process);
+
+    ProcessRegistry::instance()->getProcessMapLock().release();
     oom_killer_done_.broadcast();
 
     Scheduler::instance()->yield();
@@ -56,4 +94,12 @@ Condition &OOMKiller::getOomKillerStart() {
 
 Condition &OOMKiller::getOomKillerDone() {
   return oom_killer_done_;
+}
+
+void OOMKiller::addKeepAliveProcess(size_t pid) {
+  keep_alive_list_.push_back(pid);
+}
+
+ustl::list<size_t> &OOMKiller::getKeepAliveList() {
+  return keep_alive_list_;
 }
