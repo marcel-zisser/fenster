@@ -61,6 +61,8 @@ class UserProcess
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     size_t getNextLowestUnusedFd();
 
+    Mutex &getSharedVpnsLock();
+
 
     // Setters
     void setFd(int32 fd);
@@ -87,7 +89,18 @@ class UserProcess
     void wakeUpWaitingThreadsOnProcessExit();
     ustl::list<UserProcess*> getProcessesToWaitOn();
 
+    typedef struct{
+      size_t readable;
+      size_t writeable;
+      size_t executable;
+    } shared_vpn;
+
+    ustl::map<size_t, shared_vpn> &getSharedVpns();
+    void insertSharedVpn(size_t vpn, shared_vpn prot);
+    bool isSharedVPN(size_t vpn) const;
+
 private:
+
     size_t pid_;
 
     int32 fd_;
@@ -111,6 +124,7 @@ private:
 
     Mutex thread_map_lock_;
     Mutex dead_thread_map_lock_;
+    Mutex shared_vpns_lock_;
 
     UserProcess(size_t pid, ustl::string minixfs_filename, FileSystemInfo* fs_info);
     UserProcess(UserProcess &child_process);
@@ -119,6 +133,8 @@ private:
     ustl::list<Condition*> waiting_cond_list_;
 
     TimeLord time_;
+
+    ustl::map<size_t, shared_vpn> shared_vpns_;
 };
 
 

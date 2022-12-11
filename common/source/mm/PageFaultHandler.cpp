@@ -8,6 +8,7 @@
 #include "Syscall.h"
 #include "ArchThreads.h"
 #include "UserThread.h"
+#include "UserProcess.h"
 
 extern "C" void arch_contextSwitch();
 
@@ -40,8 +41,16 @@ inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(s
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
   } else if (!(mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)){
     return COPY_ON_WRITE;
-  } else if(mapping.pt != nullptr && mapping.pt[mapping.pti].shared && !mapping.pt[mapping.pti].writeable){
-    return SHARED_NOT_WRITEABLE;
+  } else if(mapping.pt != nullptr && !mapping.pt[mapping.pti].writeable &&
+           ((UserThread*)currentThread)->getUserProcess()->getSharedVpns().count(address / PAGE_SIZE)){
+    UserProcess::shared_vpn prot = (((UserThread*)currentThread)->getUserProcess()->getSharedVpns()[address / PAGE_SIZE]);
+    if(prot.executable == 0 && prot.readable == 0 && prot.writeable == 0){
+      return SHARED_PROT_NONE;
+    } else if(!prot.writeable){
+      return SHARED_NOT_WRITEABLE;
+    } else {
+      return VALID;
+    }
   }
   else
   {
@@ -83,14 +92,15 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
     case SHARED_NOT_WRITEABLE:
       debug(PAGEFAULT, "You can't write on this page, probably PROT_WRITE is not set\n");
-      // the page-fault seems to be faulty, print out the thread stack traces
-      ArchThreads::printThreadRegisters(currentThread, true);
-      currentThread->printBacktrace(true);
       if (currentThread->loader_) {
-        Syscall::exit(9999);
+        Syscall::exit(1000);
       }
-      else
-        currentThread->kill();
+      break;
+    case SHARED_PROT_NONE:
+      debug(PAGEFAULT, "You got a pagefault on a PROT_NONE page, this should not allowed!\n");
+      if (currentThread->loader_) {
+        Syscall::exit(1001);
+      }
       break;
     case INVALID:
     default:

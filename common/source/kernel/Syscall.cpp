@@ -917,29 +917,38 @@ size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags 
     currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
 
     size_t needed_pages = needed_space / PAGE_SIZE;
-    Loader* current_loader = currentThread->loader_;
+    // Loader* current_loader = currentThread->loader_;
 
     pointer virt_page = prev_addr / PAGE_SIZE;
     
-    if(prot ==  SharedMemoryManager::PROT_NONE){
-      // TODO: onDemandPaging is going to break this!
-      debug(SHARED_MEM, "Mapped non accessible memory region\n");
-      return prev_addr;
-    }
+    // if(prot ==  SharedMemoryManager::PROT_NONE){
+    //   // TODO: onDemandPaging is going to break this!
+    //   debug(SHARED_MEM, "Mapped non accessible memory region\n");
+    //   return prev_addr;
+    // }
+    currentProcess->getSharedVpnsLock().acquire();
     for(size_t i = 0; i < needed_pages; i++){
-      size_t ppn = PageManager::instance()->allocPPN();
-      current_loader->arch_memory_.getArchMemoryLock().acquire();
-      bool vpn = current_loader->arch_memory_.mapPage(virt_page++, ppn, 1);
-      assert(vpn && "Virtual page for shared memory was already mapped - this should never happen");
+      currentProcess->insertSharedVpn(virt_page, {
+        prot & SharedMemoryManager::PROT_READ ? 1ULL : 0,
+        prot & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
+        prot & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
+      });
+      virt_page++;
+      // size_t ppn = PageManager::instance()->allocPPN();
+      // current_loader->arch_memory_.getArchMemoryLock().acquire();
+      // bool vpn = current_loader->arch_memory_.mapPage(virt_page++, ppn, 1);
+      // assert(vpn && "Virtual page for shared memory was already mapped - this should never happen");
+      // virt_page++;
+      // ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, prev_addr / PAGE_SIZE);
+      // mapping.pt[mapping.pti].writeable = prot & SharedMemoryManager::PROT_WRITE ? 1 : 0;
+      // mapping.pt[mapping.pti].execution_disabled = prot & SharedMemoryManager::PROT_EXEC ? 0 : 1;
+      // // TODO: add PROT_READ
+      // mapping.pt[mapping.pti].shared = 1;
 
-      ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, prev_addr / PAGE_SIZE);
-      mapping.pt[mapping.pti].writeable = prot & SharedMemoryManager::PROT_WRITE ? 1 : 0;
-      mapping.pt[mapping.pti].execution_disabled = prot & SharedMemoryManager::PROT_EXEC ? 0 : 1;
-      // TODO: add PROT_READ
-      mapping.pt[mapping.pti].shared = 1;
-
-      current_loader->arch_memory_.getArchMemoryLock().release();
+      // current_loader->arch_memory_.getArchMemoryLock().release();
     }
+    currentProcess->getSharedVpnsLock().release();
+
     debug(SHARED_MEM, "Mapped %d pages to physical\n", needed_pages);
     return prev_addr;
   }
@@ -957,10 +966,19 @@ size_t Syscall::munmap(pointer addr, size_t length){
 
   for(size_t i = 0; i < pages_to_unmap; i++){
     size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-    currentLoader->arch_memory_.getArchMemoryLock().acquire();
-    currentLoader->arch_memory_.unmapPage(vpn);
-    currentLoader->arch_memory_.getArchMemoryLock().release();
-    debug(SHARED_MEM, "Unmapped %d\n", vpn);
+    currentProcess->getSharedVpnsLock().acquire();
+    if(currentLoader->arch_memory_.isPageMapped(vpn)){
+      currentLoader->arch_memory_.getArchMemoryLock().acquire();
+      currentLoader->arch_memory_.unmapPage(vpn);
+      currentProcess->getSharedVpns().erase(vpn);
+      // debug(SHARED_MEM, "%d\n", currentProcess->getSharedVpns()[vpn].is_mapped);
+
+      currentLoader->arch_memory_.getArchMemoryLock().release();
+    } else {
+      debug(SHARED_MEM, "Not unmapped %d\n", vpn);
+    }
+    currentProcess->getSharedVpnsLock().release();
+
   }
 
   return 0;

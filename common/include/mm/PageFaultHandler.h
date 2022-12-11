@@ -5,7 +5,7 @@
 class PageFaultHandler
 {
 private:
-  enum PageFaultType{VALID, COPY_ON_WRITE, SHARED_NOT_WRITEABLE, INVALID};
+  enum PageFaultType{VALID, COPY_ON_WRITE, SHARED_NOT_WRITEABLE, SHARED_PROT_NONE, INVALID};
   
   /**
    * The border address at which it is assumed that

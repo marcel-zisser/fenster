@@ -19,7 +19,8 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         loader_(), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        shared_vpns_lock_("UserProcess::shared_vpns_lock_") {
 
   fd_ = VfsSyscall::open(filename, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::createLoader(fd_); // consequentially, this comes after (won't boot otherwise)
@@ -43,7 +44,8 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
+        shared_vpns_lock_(parent_process.shared_vpns_lock_.getName())
 {
   fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
@@ -474,6 +476,15 @@ bool UserProcess::isGuadVPN(size_t vpn) const
   return false;
 }
 
+bool UserProcess::isSharedVPN(size_t vpn) const {
+  assert(shared_vpns_lock_.isHeldBy(currentThread));
+
+  if(shared_vpns_.count(vpn)){
+    return true;
+  }
+  return false;
+}
+
 void UserProcess::setExiting(size_t exiting)
 {
   ArchThreads::atomic_set(is_exiting_, exiting);
@@ -508,4 +519,16 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
   return processes_child_is_waiting_on;
 }
 
+Mutex &UserProcess::getSharedVpnsLock(){
+  return shared_vpns_lock_;
+}
 
+
+ustl::map<size_t, UserProcess::shared_vpn>& UserProcess::getSharedVpns(){
+  return shared_vpns_;
+}
+
+void UserProcess::insertSharedVpn(size_t vpn, shared_vpn prot){
+  assert(shared_vpns_lock_.isHeldBy(currentThread));
+  shared_vpns_.push_back({vpn, prot});
+}
