@@ -5,6 +5,7 @@
 
 int main(){
     int* map = (int*)mmap(0, 4096, PROT_NONE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+    printf("This test should crash after this line -> memory already unmapped");
     map[0] = 5;
     ASSERT_UNREACHABLE("You shouldn't be able to access this memory region");  
 }
