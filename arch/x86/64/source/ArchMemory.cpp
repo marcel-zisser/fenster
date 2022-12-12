@@ -110,20 +110,43 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 {
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
   ArchMemoryMapping m = resolveMapping(virtual_page);
-  assert(m.page_ppn != 0 && m.page_size == PAGE_SIZE && m.pt[m.pti].present);
+  assert(m.page_ppn != 0 ||  m.pt[m.pti].swapped);
+  assert(m.page_size == PAGE_SIZE ||  m.pt[m.pti].swapped);
+  assert(m.pt[m.pti].present || m.pt[m.pti].swapped);
   m.pt[m.pti].present = 0;
 
-  PageManager::instance()->getPageManagerLock().acquire();
-  size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
+  if(m.pt[m.pti].swapped == 0) {
+    PageManager::instance()->getPageManagerLock().acquire();
+    size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
 
-  if (number_of_references > 1){
-    PageManager::instance()->decreasePageRefCount(m.page_ppn);
-  }else {
-    PageManager::instance()->freePPN(m.page_ppn);
+    SwappingThread::instance()->getIPTLock().acquire();
+    SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
+    SwappingThread::instance()->getIPTLock().acquire();
+
+    if (number_of_references > 1) {
+      PageManager::instance()->decreasePageRefCount(m.page_ppn);
+    } else {
+      PageManager::instance()->freePPN(m.page_ppn);
+    }
+
+  } else {
+    SwappingThread::instance()->getSwapRefLock().acquire();
+    size_t number_of_references = SwappingThread::instance()->getSwapRefCounts()[m.page_ppn];
+
+    SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+    SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
+    SwappingThread::instance()->getSwapDeviceMapLock().release();
+
+    if (number_of_references > 1) {
+      SwappingThread::instance()->decreaseSwapRefCount(m.page_ppn);
+    } else {
+      SwappingThread::instance()->freeSPN(m.page_ppn);
+    }
+
+
+    SwappingThread::instance()->getSwapRefLock().release();
+    return true;
   }
-
-  UserProcess *current_process = ((UserThread *) currentThread)->getUserProcess();
-  SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, current_process->getPid());
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
 
@@ -203,7 +226,7 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
   {
     if(pid != -1ULL)
     {
-      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, page_map_level_4_, m.pml4i, m.pdpti, m.pdi, m.pti);
+      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
     }
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }

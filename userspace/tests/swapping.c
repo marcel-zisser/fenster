@@ -17,7 +17,7 @@ void spamPages()
 {
   char array[999*4096];
 
-  for(int i = 0; i < (998*4096); i += 2000)
+  for(int i = 0; i < (998*4096); i += 100)
   {
     array[i] = 'a';
   }

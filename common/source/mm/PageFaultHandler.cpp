@@ -64,7 +64,9 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   if (checkPageFaultIsValid(address, user, present, writing, switch_to_us))
   {
-    if (!currentThread->loader_->arch_memory_.handleCOW(address)) {
+    if (!currentThread->loader_->arch_memory_.handleSwapped(address) &&
+        !currentThread->loader_->arch_memory_.handleCOW(address))
+    {
       currentThread->loader_->loadPage(address);
     }
   }

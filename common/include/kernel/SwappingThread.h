@@ -25,15 +25,15 @@ typedef struct {
 class SwapMemoryMapping
 {
   public:
-    SwapMemoryMapping(size_t pid, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+    SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
     bool operator==(const SwapMemoryMapping &rhs) const;
 
-    uint64 page_map_level_4;
+    ArchMemory* arch_mem_;
 
-    uint16 pml4i;
-    uint16 pdpti;
-    uint16 pdi;
-    uint16 pti;
+    uint16 pml4i_;
+    uint16 pdpti_;
+    uint16 pdi_;
+    uint16 pti_;
 };
 
 class SwappingThread : public Thread
@@ -43,16 +43,27 @@ class SwappingThread : public Thread
 
       void requestSwapOut(Condition &swapping_done);
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done);
-      void insertIntoInvertedPageTable(size_t ppn, uint64 page_map_level_4, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
-      void removeFromInvertedPageTable(size_t ppn, size_t page_map_level_4);
-      void removeFromInvertedPageTable(size_t page_map_level_4);
+      void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+      void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
+      void removeFromInvertedPageTable(ArchMemory *arch_mem);
+      void insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping);
+      void removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem);
 
-      PageTableEntry resolveInverseMapping(SwapMemoryMapping mapping);
+      PageTableEntry* resolveInverseMapping(SwapMemoryMapping mapping);
+
+      size_t allocSPN(size_t page_size = PAGE_SIZE);
+      void freeSPN(uint32 swap_page_number, uint32 page_size = PAGE_SIZE);
+
+      size_t incrementSwapRefCount(size_t index);
+      size_t decreaseSwapRefCount(size_t index);
 
       //Getters
       Bitmap *getSwapUsageTable();
+      ustl::list<uint16> &getSwapRefCounts();
       Mutex &getIPTLock();
+      Mutex &getSwapDeviceMapLock();
       Mutex &getSwappingLock();
+      Mutex &getSwapRefLock();
       Condition &getSwappingActive();
       PageReplacementAlgorithm *getCurrentPra() const;
 
@@ -63,8 +74,6 @@ class SwappingThread : public Thread
       virtual void Run();
 
       bool reserveSwapPages(uint32 spn, uint32 num);
-      size_t allocSPN(size_t page_size = PAGE_SIZE);
-      void freeSPN(uint32 swap_page_number, uint32 page_size = PAGE_SIZE);
 
       static SwappingThread *instance_;
 
@@ -73,12 +82,16 @@ class SwappingThread : public Thread
       ustl::list<SwapRequest> swap_request_list_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> swap_device_map_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> inverted_page_table;
+
       Bitmap* swap_usage_table_;
+      ustl::list<uint16> swap_ref_counts_;
       size_t lowest_unreserved_swap_page_;
       PageReplacementAlgorithm* current_pra_;
 
-      SpinLock lock_;
+      SpinLock swap_bitmap_lock_;
       Mutex ipt_lock_;
+      Mutex swap_device_map_lock_;
       Mutex swapping_lock_;
+      Mutex swap_ref_count_lock_;
       Condition swapping_start_;
 };

@@ -28,7 +28,7 @@ KernelMemoryManager* KernelMemoryManager::instance()
 }
 
 KernelMemoryManager::KernelMemoryManager(size_t min_heap_pages, size_t max_heap_pages) :
-        tracing_(false), lock_("KMM::lock_"), segments_used_(0), segments_free_(0), approx_memory_free_(0)
+        tracing_(false), lock_("KMM::swap_bitmap_lock_"), segments_used_(0), segments_free_(0), approx_memory_free_(0)
 {
   assert(instance_ == 0);
   instance_ = this;

@@ -14,9 +14,11 @@ SwappingThread *SwappingThread::instance_ = nullptr;
 
 SwappingThread::SwappingThread() :
         Thread(nullptr, "SwappingThread", Thread::KERNEL_THREAD),
-        lock_("SwappingThread::lock_"),
+        swap_bitmap_lock_("SwappingThread::swap_bitmap_lock_"),
         ipt_lock_("SwappingThread::ipt_lock_"),
+        swap_device_map_lock_("SwappingThread::swap_device_map_lock_"),
         swapping_lock_("SwappingThread::swapping_lock_"),
+        swap_ref_count_lock_("SwappingThread::swap_ref_count_lock_"),
         swapping_start_(&swapping_lock_, "SwappingThread::swapping_start_")
 {
   swapping_device_ = BDManager::getInstance()->getDeviceByNumber(3);
@@ -24,6 +26,12 @@ SwappingThread::SwappingThread() :
 
   number_of_swap_pages_ = swapping_device_->getNumBlocks();
   swap_usage_table_ = new Bitmap(number_of_swap_pages_);
+
+  for(size_t i = 0; i < number_of_swap_pages_; i++)
+  {
+    swap_ref_counts_.push_back(0);
+  }
+
   lowest_unreserved_swap_page_ = 0;
   current_pra_ = new RandomPRA();
 //  current_pra_ = nullptr;
@@ -51,15 +59,15 @@ void SwappingThread::Run()
   swapping_lock_.acquire();
   while (1)
   {
-//    char test[] = "hiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegrias";
-//    char buffer[512];
+//    swapping_device_->setBlockSize(512);
+//    char test[512] = "hiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegriasdihiserwasderegrias";
+//    char testbuffer[512];
 //    swapping_device_->writeData(0, 512, test);
-//    swapping_device_->readData(0, 512, buffer);
-//    debug(SWAPPING_THREAD, "Buffer %s\n", buffer);
+//    swapping_device_->readData(0, 512, testbuffer);
+//    debug(SWAPPING_THREAD, "Buffer %s\n", testbuffer);
+//    swapping_device_->setBlockSize(512);
 
     swapping_start_.wait();
-
-    debug(SWAPPING_THREAD, "Number of requests: %ld\n", swap_request_list_.size());
 
     for(auto request : swap_request_list_)
     {
@@ -67,45 +75,58 @@ void SwappingThread::Run()
 
       if (request.spn == -1ULL && request.ppn == -1ULL)
       {
-        debug(SWAPPING_THREAD, "Found request to evict page: %ld.\n", ppn_to_evict);
-        ustl::list<SwapMemoryMapping>& amm = inverted_page_table[ppn_to_evict];
+        ipt_lock_.acquire();
+        ustl::list<SwapMemoryMapping>& smm = inverted_page_table[ppn_to_evict];
         size_t spn = allocSPN();
 
-        for(auto mapping: amm)
+        for(auto mapping: smm)
         {
-          PageTableEntry pte = resolveInverseMapping(mapping);
-          pte.present = 0;
-          pte.swapped = 1;
-          char* page_content = (char*)ArchMemory::getIdentAddressOfPPN(pte.page_ppn);
-          pte.page_ppn = spn;
+          mapping.arch_mem_->getArchMemoryLock().acquire();
+          PageTableEntry* pte = resolveInverseMapping(mapping);
 
-          swapping_device_->writeData(spn*PAGE_SIZE, PAGE_SIZE, page_content);
+
+          pte[mapping.pti_].present = 0;
+
+          pte[mapping.pti_].page_ppn = spn;
+          pte[mapping.pti_].swapped = 1;
+          mapping.arch_mem_->getArchMemoryLock().release();
+
+          swap_device_map_lock_.acquire();
+          insertIntoSwapDeviceMap(spn, mapping);
+          swap_device_map_lock_.acquire();
         }
 
-      } else
-      {
-        debug(SWAPPING_THREAD, "Found request to swap in page: %ld.\n", request.spn);
+        debug(SWAPPING_THREAD, "Writing content of PPN %d to SPN %ld\n", ppn_to_evict, spn);
+        swapping_device_->writeData(
+                spn*PAGE_SIZE,
+                PAGE_SIZE,
+                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
+
+        ipt_lock_.acquire();
+        PageManager::instance()->freePPN(ppn_to_evict);
+
+      } else {
+        debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %ld\n", request.spn, request.ppn);
         size_t spn = request.spn;
         ustl::list<SwapMemoryMapping>& amm = swap_device_map_[spn];
 
         for(auto mapping : amm)
         {
-          PageTableEntry pte = resolveInverseMapping(mapping);
+          PageTableEntry* pte = resolveInverseMapping(mapping);
           char* page_content = (char*)ArchMemory::getIdentAddressOfPPN(request.ppn);
           swapping_device_->readData(spn*PAGE_SIZE, PAGE_SIZE, page_content);
-          freeSPN(pte.page_ppn);
-          pte.page_ppn = request.ppn;
-          pte.swapped = 0;
-          pte.present = 1;
+          freeSPN(pte[mapping.pti_].page_ppn);
+          pte[mapping.pti_].page_ppn = request.ppn;
+          pte[mapping.pti_].swapped = 0;
+          pte[mapping.pti_].present = 1;
         }
       }
       request.swapping_done_.signal();
-
     }
 
     swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
-
+    debug(SWAPPING_THREAD, "Swapping done!\n");
     Scheduler::instance()->yield();
   }
 }
@@ -120,27 +141,27 @@ void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition &swapping_d
   swap_request_list_.push_back({spn, ppn, swapping_done});
 }
 
-PageTableEntry SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)
+PageTableEntry* SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)
 {
-  auto pml4 = (PageMapLevel4Entry*) ArchMemory::getIdentAddressOfPPN(mapping.page_map_level_4);
+  auto pml4 = (PageMapLevel4Entry*) ArchMemory::getIdentAddressOfPPN(mapping.arch_mem_->page_map_level_4_);
 
-  if(pml4[mapping.pml4i].present) {
-    auto pdpt_ppn = pml4[mapping.pml4i].page_ppn;
+  if(pml4[mapping.pml4i_].present) {
+    auto pdpt_ppn = pml4[mapping.pml4i_].page_ppn;
     auto pdpt = (PageDirPointerTableEntry *) ArchMemory::getIdentAddressOfPPN(pdpt_ppn);
 
-    if (pdpt[mapping.pdpti].pd.present) {
-      auto pd_ppn = pdpt[mapping.pdpti].pd.page_ppn;
+    if (pdpt[mapping.pdpti_].pd.present) {
+      auto pd_ppn = pdpt[mapping.pdpti_].pd.page_ppn;
       auto pd = (PageDirEntry *) ArchMemory::getIdentAddressOfPPN(pd_ppn);
 
-      if (pd[mapping.pdi].pt.present) {
-        auto pt_ppn = pd[mapping.pdi].pt.page_ppn;
+      if (pd[mapping.pdi_].pt.present) {
+        auto pt_ppn = pd[mapping.pdi_].pt.page_ppn;
         auto pt = (PageTableEntry *) ArchMemory::getIdentAddressOfPPN(pt_ppn);
 
-        return pt[mapping.pti];
+        return pt;
       }
     }
   }
-  return PageTableEntry();
+  return nullptr;
 }
 
 Bitmap *SwappingThread::getSwapUsageTable() {
@@ -161,7 +182,7 @@ Condition &SwappingThread::getSwappingActive() {
 
 bool SwappingThread::reserveSwapPages(uint32 spn, uint32 num)
 {
-  assert(lock_.heldBy() == currentThread);
+  assert(swap_bitmap_lock_.heldBy() == currentThread);
   if (spn < number_of_swap_pages_ && !swap_usage_table_->getBit(spn))
   {
     if (num == 1 || reserveSwapPages(spn + 1, num - 1))
@@ -180,7 +201,7 @@ size_t SwappingThread::allocSPN(size_t page_size) {
   assert((page_size % PAGE_SIZE) == 0);
 
   do {
-    lock_.acquire();
+    swap_bitmap_lock_.acquire();
 
     for (p = lowest_unreserved_swap_page_; !found && (p < number_of_swap_pages_); ++p) {
       if ((p % (page_size / PAGE_SIZE)) != 0)
@@ -192,7 +213,7 @@ size_t SwappingThread::allocSPN(size_t page_size) {
     while ((lowest_unreserved_swap_page_ < number_of_swap_pages_) && swap_usage_table_->getBit(lowest_unreserved_swap_page_))
       ++lowest_unreserved_swap_page_;
 
-    lock_.release();
+    swap_bitmap_lock_.release();
 
     if (found == 0)
     {
@@ -203,7 +224,8 @@ size_t SwappingThread::allocSPN(size_t page_size) {
 
   } while (found == 0);
 
-  return 0;
+  debug(SWAPPING_THREAD, "Alloced SPN %ld\n", found);
+  return found;
 }
 
 void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
@@ -211,7 +233,7 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
 
   memset((void*)ArchMemory::getIdentAddressOfPPN(swap_page_number), 0xFF, page_size);
 
-  lock_.acquire();
+  swap_bitmap_lock_.acquire();
   if (swap_page_number < lowest_unreserved_swap_page_)
     lowest_unreserved_swap_page_ = swap_page_number;
   for (uint32 p = swap_page_number; p < (swap_page_number + page_size / PAGE_SIZE); ++p)
@@ -219,19 +241,20 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
     assert(swap_usage_table_->getBit(p) && "Double free SPN");
     swap_usage_table_->unsetBit(p);
   }
-  lock_.release();
+  swap_bitmap_lock_.release();
 }
 
-void SwappingThread::insertIntoInvertedPageTable(size_t ppn, uint64 page_map_level_4, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti) {
+void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti) {
   debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %ld.\n", ppn);
   if(inverted_page_table.count(ppn) == 0)
   {
     inverted_page_table[ppn] = ustl::list<SwapMemoryMapping>();
   }
-  inverted_page_table[ppn].push_back(SwapMemoryMapping(page_map_level_4, pml4i, pdpti, pdi, pti));
+  SwapMemoryMapping mapping(arch_mem, pml4i, pdpti, pdi, pti);
+  inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
 }
 
-void SwappingThread::removeFromInvertedPageTable(size_t ppn, size_t page_map_level_4) {
+void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
   debug(SWAPPING_THREAD, "Removing physical memory mapping for PPN %ld.\n", ppn);
   if(inverted_page_table.count(ppn) == 0)
   {
@@ -240,7 +263,7 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, size_t page_map_lev
   ustl::list<SwapMemoryMapping>& mapping_list = inverted_page_table[ppn];
   for(auto& mapping : mapping_list)
   {
-    if(mapping.page_map_level_4 == page_map_level_4)
+    if(mapping.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
     {
       mapping_list.remove(mapping);
       break;
@@ -253,14 +276,14 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, size_t page_map_lev
   }
 }
 
-void SwappingThread::removeFromInvertedPageTable(size_t page_map_level_4) {
-  debug(SWAPPING_THREAD, "Removing all physical memory mapping for PID %ld.\n", page_map_level_4);
+void SwappingThread::removeFromInvertedPageTable(ArchMemory *arch_mem) {
+  debug(SWAPPING_THREAD, "Removing all physical memory mapping for PID %ld.\n", arch_mem);
 
   for(auto& physical_mapping : inverted_page_table)
   {
     for(auto& list_entry : physical_mapping.second)
     {
-      if(list_entry.page_map_level_4 == page_map_level_4)
+      if(list_entry.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
       {
         physical_mapping.second.remove(list_entry);
       }
@@ -276,14 +299,79 @@ PageReplacementAlgorithm *SwappingThread::getCurrentPra() const {
   return current_pra_;
 }
 
-SwapMemoryMapping::SwapMemoryMapping(uint64 page_map_level_4, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
-      : page_map_level_4(page_map_level_4), pml4i(pml4i), pdpti(pdpti), pdi(pdi), pti(pti)
+ustl::list<uint16> &SwappingThread::getSwapRefCounts() {
+  return swap_ref_counts_;
+}
+
+Mutex &SwappingThread::getSwapRefLock() {
+  return swap_ref_count_lock_;
+}
+
+size_t SwappingThread::incrementSwapRefCount(size_t index) {
+
+  assert(swap_ref_count_lock_.isHeldBy(currentThread));
+  assert(swap_ref_counts_[index] > 0);
+
+  return ++swap_ref_counts_[index];
+
+}
+
+size_t SwappingThread::decreaseSwapRefCount(size_t index) {
+  assert(swap_ref_count_lock_.isHeldBy(currentThread));
+  assert(swap_ref_counts_[index] > 1);
+
+  return --swap_ref_counts_[index];
+}
+
+void SwappingThread::insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping) {
+  assert(swap_device_map_lock_.isHeldBy(currentThread));
+  debug(SWAPPING_THREAD, "Inserting swap map for SPN %ld.\n", spn);
+  if(swap_device_map_.count(spn) == 0)
+  {
+    swap_device_map_[spn] = ustl::list<SwapMemoryMapping>();
+  }
+
+  swap_device_map_[spn].push_back(mapping);
+}
+
+void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
+  assert(swap_device_map_lock_.isHeldBy(currentThread));
+
+  debug(SWAPPING_THREAD, "Removing SPN %ld from Swap Device Map.\n", spn);
+  if(swap_device_map_.count(spn) == 0)
+  {
+    assert(false && "Trying to remove mapping from unused swap page!");
+  }
+  ustl::list<SwapMemoryMapping>& mapping_list = swap_device_map_[spn];
+  for(auto& mapping : mapping_list)
+  {
+    if(mapping.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
+    {
+      mapping_list.remove(mapping);
+      break;
+    }
+  }
+
+  if(swap_device_map_.count(spn) == 0)
+  {
+    swap_device_map_.erase(spn);
+  }
+}
+
+Mutex &SwappingThread::getSwapDeviceMapLock() {
+  return swap_device_map_lock_;
+}
+
+
+SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
+      : arch_mem_(arch_mem), pml4i_(pml4i), pdpti_(pdpti), pdi_(pdi), pti_(pti)
 {}
 
 bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
-  return page_map_level_4 == rhs.page_map_level_4 &&
-         pml4i == rhs.pml4i &&
-         pdpti == rhs.pdpti &&
-         pdi == rhs.pdi &&
-         pti == rhs.pti;
+  return arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
+         pml4i_ == rhs.pml4i_ &&
+         pdpti_ == rhs.pdpti_ &&
+         pdi_ == rhs.pdi_ &&
+         pti_ == rhs.pti_;
 }
+
