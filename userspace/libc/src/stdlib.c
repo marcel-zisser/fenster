@@ -4,49 +4,66 @@
 
 void *malloc(size_t size)
 {
+
+  pthread_spin_init(&mem_lock, 0);
+  pthread_spin_lock(&mem_lock);
+
   if (isCorrupted()){
+    pthread_spin_unlock(&mem_lock);
     exit(-1);
   }
 
   int retInit = initStart(size);
   if (retInit != 0){
     if (retInit == -1){
+      pthread_spin_unlock(&mem_lock);
       return NULL;
     }
+    pthread_spin_unlock(&mem_lock);
     return start->addr;
   }
 
   node* available = isAlreadyAvailable(size);
   if ( available != NULL){
     if (splitFreeMemory(available, size) == 0){
+      pthread_spin_unlock(&mem_lock);
       return available->addr;
     }
   }
 
   if (createNewEntry(size) == -1){
+    pthread_spin_unlock(&mem_lock);
     return NULL;
   }
 
+  pthread_spin_unlock(&mem_lock);
   return end->addr;
 }
 
 void free(void *ptr)
 {
+  pthread_spin_init(&mem_lock, 0);
+  pthread_spin_lock(&mem_lock);
+
   if (isCorrupted()){
+    pthread_spin_unlock(&mem_lock);
     exit(-1);
   }
 
   int isValid = 0;
   if (ptr == NULL){
+    pthread_spin_unlock(&mem_lock);
     return;
   }
+
   node* help_end = end;
   node* help_ptr = NULL;
   while (help_end != NULL){
     if ((help_end->addr == ptr) && (help_end->is_free == 1)){
+      pthread_spin_unlock(&mem_lock);
       exit(-1);
     }
-    printf("Addr %p Ptr %p\n", help_end->addr, ptr);
+    //printf("Addr %p Ptr %p\n", help_end->addr, ptr);
     if ((help_end->addr == ptr) && (help_end->is_free == 0)){
       help_end->is_free = 1;
       isValid = 1;
@@ -68,10 +85,13 @@ void free(void *ptr)
   }
 
   if (isValid == 0){
-    printf("Valid: %d", isValid);
+    //printf("Valid: %d", isValid);
+    pthread_spin_unlock(&mem_lock);
     exit(-1);
   }
+
   mergeFreeMemory();
+  pthread_spin_unlock(&mem_lock);
 }
 
 int atexit(void (*function)(void))
@@ -136,7 +156,7 @@ int initStart(size_t size){
   if (start == NULL){
     //if (size >= (4096 * 5)){
     if (1){
-      printf("size: %lu\n", sizeof(node));
+      //printf("size: %lu\n", sizeof(node));
       start = (node*)sbrk(sizeof(node) + (sizeof(char)*size));
       if (start == (void *) -1){
         return -1;

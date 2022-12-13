@@ -4,6 +4,7 @@
 #pragma once
 #include "unistd.h"
 #include "stdlib.h"
+#include "pthread.h"
 
 
 typedef struct node_{
@@ -16,6 +17,7 @@ typedef struct node_{
 
 static node* start = NULL;
 static node* end = NULL;
+static pthread_spinlock_t mem_lock;
 
 node* isAlreadyAvailable(size_t size);
 int splitFreeMemory(node* available, size_t size);

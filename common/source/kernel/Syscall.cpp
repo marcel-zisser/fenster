@@ -985,11 +985,9 @@ int Syscall::brk(void* new_brk){
     }
   }
 
-
   debug(HEAP, "Pages to map: %li\n", diff);
   //currentLoader->arch_memory_.m
 
   debug(HEAP, "BRK SUCCESSFULL\n");
   return 0;
-
 }
