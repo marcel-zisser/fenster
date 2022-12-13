@@ -537,24 +537,15 @@ bool ArchMemory::handleSwapped(size_t address) {
     arch_memory_lock_.release();
     return false;
   }
+  arch_memory_lock_.release();
 
   uint64 ppn = PageManager::instance()->allocPPN();
-
-  arch_memory_lock_.release();
   Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
   SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
   SwappingThread::instance()->getSwappingActive().signal();
   debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
   swapping_done.waitAndRelease();
-  arch_memory_lock_.acquire();
-
-
-  mapping.pt[mapping.pti].page_ppn = ppn;
-  mapping.pt[mapping.pti].swapped = 0;
-  mapping.pt[mapping.pti].present = 1;
-
-  arch_memory_lock_.release();
 
   return true;
 

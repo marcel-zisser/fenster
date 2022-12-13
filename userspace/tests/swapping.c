@@ -21,6 +21,11 @@ void spamPages()
   {
     array[i] = 'a';
   }
+
+  for(int i = 0; i < (998*4096); i += 100)
+  {
+   printf("%c", array[i]);
+  }
   printf("Array address: %p", array);
   getchar();
 }

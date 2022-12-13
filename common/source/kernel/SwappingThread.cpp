@@ -107,19 +107,26 @@ void SwappingThread::Run()
 
       } else {
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
-        size_t spn = request.spn;
-        ustl::list<SwapMemoryMapping>& amm = swap_device_map_[spn];
+        ustl::list<SwapMemoryMapping>& amm = swap_device_map_[request.spn];
 
         for(auto mapping : amm)
         {
+          mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
-          char* page_content = (char*)ArchMemory::getIdentAddressOfPPN(request.ppn);
-          swapping_device_->readData(spn*PAGE_SIZE, PAGE_SIZE, page_content);
-          freeSPN(pte[mapping.pti_].page_ppn);
+
           pte[mapping.pti_].page_ppn = request.ppn;
           pte[mapping.pti_].swapped = 0;
           pte[mapping.pti_].present = 1;
+          mapping.arch_mem_->getArchMemoryLock().release();
+
+          getSwapDeviceMapLock().acquire();
+          removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
+          getSwapDeviceMapLock().release();
+
         }
+
+        char* page_content = (char*)ArchMemory::getIdentAddressOfPPN(request.ppn);
+        swapping_device_->readData(request.spn*PAGE_SIZE, PAGE_SIZE, page_content);
       }
       request.swapping_done_.signal();
     }
@@ -127,7 +134,6 @@ void SwappingThread::Run()
     swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
     debug(SWAPPING_THREAD, "Swapping done!\n");
-    Scheduler::instance()->yield();
   }
 }
 
