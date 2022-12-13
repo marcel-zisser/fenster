@@ -977,7 +977,6 @@ int Syscall::brk(void* new_brk){
 
     for (int64 i = 0; diff - i < 0 ; i--){
       start_vpn--;
-      debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
       if (currentLoader->arch_memory_.isPageMapped(start_vpn)){
         debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
         currentLoader->arch_memory_.unmapPage(start_vpn);
