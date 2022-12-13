@@ -529,9 +529,6 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
-
-  debug(SWAPPING_THREAD, "HANDLE SWAPPED\n");
-
   arch_memory_lock_.acquire();
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
@@ -548,7 +545,7 @@ bool ArchMemory::handleSwapped(size_t address) {
   SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
   SwappingThread::instance()->getSwappingActive().signal();
-  debug(SWAPPING_THREAD, "SWAPPE IN REQUESTED\n");
+  debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
   swapping_done.waitAndRelease();
   arch_memory_lock_.acquire();
 

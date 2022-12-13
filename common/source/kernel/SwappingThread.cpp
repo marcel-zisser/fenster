@@ -276,7 +276,6 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
 }
 
 void SwappingThread::removeFromInvertedPageTable(ArchMemory *arch_mem) {
-  debug(SWAPPING_THREAD, "Removing all physical memory mapping for PML4 %ld.\n", arch_mem->page_map_level_4_);
 
   for(auto& physical_mapping : inverted_page_table)
   {

@@ -124,7 +124,7 @@ UserProcess::~UserProcess() {
   assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
-  SwappingThread::instance()->removeFromInvertedPageTable(&loader_->arch_memory_);
+  debug(USERPROCESS, "Removing all physical memory mapping for PID %zu.\n", pid_);
   delete loader_;
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
