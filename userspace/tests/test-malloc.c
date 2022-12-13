@@ -8,10 +8,9 @@
 
 int main(){
   while(1){
-    char* test1 = malloc(4096);
-    char* test2 = malloc(4096);
+    char* test1 = malloc(0);
     printf("%p\n", test1);
-    free(test2);
+    free(test1);
     getchar();
   }
 

@@ -5,6 +5,10 @@
 void *malloc(size_t size)
 {
 
+  if (size == 0){
+    return 0;
+  }
+
   pthread_spin_init(&mem_lock, 0);
   pthread_spin_lock(&mem_lock);
 
