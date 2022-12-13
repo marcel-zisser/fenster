@@ -14,6 +14,6 @@ class RandomGenerator{
   private:
     RandomGenerator();
     static RandomGenerator* instance_;
-    size_t start_state;
+    static size_t start_state;
     Mutex rand_mutex_;
 };
