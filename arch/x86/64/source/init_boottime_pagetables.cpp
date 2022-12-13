@@ -26,9 +26,9 @@ extern "C" void initialisePaging()
 
   // Note: the only valid address ranges are currently:
   //         * 0000 0000 0 to * 7FFF FFFF F
-  //                       binary: 011 111 111 means pml4i_ <= 255
+  //                       binary: 011 111 111 means pml4i <= 255
   //         * 8000 0000 0 to * FFFF FFFF F
-  //                       binary: 100 000 000 means pml4i_ >= 256
+  //                       binary: 100 000 000 means pml4i >= 256
 
   // map the first and the last PM4L entry and one for the identity mapping
   pml4[0].page_ppn = (uint64)pdpt1 / PAGE_SIZE;
@@ -41,9 +41,9 @@ extern "C" void initialisePaging()
   pml4[511].writeable = 1;
   pml4[511].present = 1;
 
-  // ident mapping 0x0                <-> 0x0 --> pml4i_ = 0, pdpti_ = 0
-  // ident mapping 0x* F000 0000 0000 <-> 0x0 --> pml4i_ = 480, pdpti_ = 0
-  // ident mapping 0x* FFFF 8000 0000 <-> 0x0 --> pml4i_ = 511, pdpti_ = 510
+  // ident mapping 0x0                <-> 0x0 --> pml4i = 0, pdpti = 0
+  // ident mapping 0x* F000 0000 0000 <-> 0x0 --> pml4i = 480, pdpti = 0
+  // ident mapping 0x* FFFF 8000 0000 <-> 0x0 --> pml4i = 511, pdpti = 510
 
   pdpt1[0].pd.page_ppn = (uint64) pd1 / PAGE_SIZE;
   pdpt1[0].pd.writeable = 1;

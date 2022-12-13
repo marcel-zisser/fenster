@@ -138,7 +138,7 @@ void UserThread::setCancelType(CancelType cancelType) {
 }
 
 void UserThread::preDestructor(){
-  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %zu\n", this->getTID());
 
   loader_->arch_memory_.getArchMemoryLock().acquire();
   mutex_schedule_ = nullptr;
@@ -146,12 +146,13 @@ void UserThread::preDestructor(){
 
   for(auto vpn : virtual_pages_list_)
   {
-    debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
     loader_->arch_memory_.unmapPage(vpn);
   }
   loader_->arch_memory_.getArchMemoryLock().release();
 
   virtual_pages_list_.clear();
+  debug(USERTHREAD, "Unmapped all VPNs for UserThread %zu\n", getTID());
+
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
@@ -230,7 +231,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   }
 
 
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1, this->getUserProcess()->getPid());
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
   debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page_);
   // Set reserved and guard ranges after vpn has for sure been mapped

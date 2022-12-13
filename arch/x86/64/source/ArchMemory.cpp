@@ -79,6 +79,7 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
                   debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
 
                   PageManager::instance()->incrementPageRefCount(parent_pt[pt_counter].page_ppn);
+                  SwappingThread::instance()->insertIntoInvertedPageTable(parent_pt[pt_counter].page_ppn, this, pml4_counter, pdpt_counter, pd_counter, pt_counter);
                 }
               }
             }
@@ -110,7 +111,7 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 {
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
   ArchMemoryMapping m = resolveMapping(virtual_page);
-  assert(m.page_ppn != 0 ||  m.pt[m.pti].swapped);
+  assert(m.page_ppn != 0);
   assert(m.page_size == PAGE_SIZE ||  m.pt[m.pti].swapped);
   assert(m.pt[m.pti].present || m.pt[m.pti].swapped);
   m.pt[m.pti].present = 0;
@@ -121,7 +122,7 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 
     SwappingThread::instance()->getIPTLock().acquire();
     SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
-    SwappingThread::instance()->getIPTLock().acquire();
+    SwappingThread::instance()->getIPTLock().release();
 
     if (number_of_references > 1) {
       PageManager::instance()->decreasePageRefCount(m.page_ppn);
@@ -130,21 +131,11 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
     }
 
   } else {
-    SwappingThread::instance()->getSwapRefLock().acquire();
-    size_t number_of_references = SwappingThread::instance()->getSwapRefCounts()[m.page_ppn];
 
     SwappingThread::instance()->getSwapDeviceMapLock().acquire();
     SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
     SwappingThread::instance()->getSwapDeviceMapLock().release();
 
-    if (number_of_references > 1) {
-      SwappingThread::instance()->decreaseSwapRefCount(m.page_ppn);
-    } else {
-      SwappingThread::instance()->freeSPN(m.page_ppn);
-    }
-
-
-    SwappingThread::instance()->getSwapRefLock().release();
     return true;
   }
 
@@ -197,7 +188,7 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
   return true;
 }
 
-bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, size_t pid)
+bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
 {
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
@@ -224,10 +215,7 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
 
   if (m.page_ppn == 0)
   {
-    if(pid != -1ULL)
-    {
-      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
-    }
+    SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
 
@@ -272,18 +260,25 @@ ArchMemory::~ArchMemory()
               PageTableEntry* pt = (PageTableEntry*) getIdentAddressOfPPN(pd[pdi].pt.page_ppn);
               for (uint64 pti = 0; pti < PAGE_TABLE_ENTRIES; pti++)
               {
-                if (!pt[pti].present)
+                if (!pt[pti].present && !pt[pti].swapped)
                 {
                   continue;
                 }
                 pt[pti].present = 0;
 
-                size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
+                if (pt[pti].swapped == 0) {
+                  size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
 
-                if (number_of_references > 1)
-                  PageManager::instance()->decreasePageRefCount(pt[pti].page_ppn);
-                else
-                  PageManager::instance()->freePPN(pt[pti].page_ppn);
+                  if (number_of_references > 1)
+                    PageManager::instance()->decreasePageRefCount(pt[pti].page_ppn);
+                  else
+                    PageManager::instance()->freePPN(pt[pti].page_ppn);
+                } else {
+                  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+                  SwappingThread::instance()->removeFromSwapDeviceMap(pt[pti].page_ppn, this);
+                  SwappingThread::instance()->getSwapDeviceMapLock().release();
+                  pt[pti].swapped = 0;
+                }
 
               }
               pd[pdi].pt.present = 0;
@@ -367,7 +362,7 @@ const ArchMemoryMapping ArchMemory::resolveMapping(uint64 pml4, uint64 vpage)
         m.pt_ppn = m.pd[m.pdi].pt.page_ppn;
         assert(m.pt_ppn < PageManager::instance()->getTotalNumPages());
         m.pt = (PageTableEntry*) getIdentAddressOfPPN(m.pd[m.pdi].pt.page_ppn);
-        if (m.pt[m.pti].present)
+        if (m.pt[m.pti].present || m.pt[m.pti].swapped)
         {
           m.page = getIdentAddressOfPPN(m.pt[m.pti].page_ppn);
           m.page_ppn = m.pt[m.pti].page_ppn;
@@ -535,23 +530,27 @@ bool ArchMemory::handleCOW(size_t address) {
 
 bool ArchMemory::handleSwapped(size_t address) {
 
-  uint64 ppn = PageManager::instance()->allocPPN();
+  debug(SWAPPING_THREAD, "HANDLE SWAPPED\n");
 
   arch_memory_lock_.acquire();
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].swapped == 0)
   {
-    PageManager::instance()->freePPN(ppn);
     arch_memory_lock_.release();
     return false;
   }
 
+  uint64 ppn = PageManager::instance()->allocPPN();
+
+  arch_memory_lock_.release();
   Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
   SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
   SwappingThread::instance()->getSwappingActive().signal();
+  debug(SWAPPING_THREAD, "SWAPPE IN REQUESTED\n");
   swapping_done.waitAndRelease();
+  arch_memory_lock_.acquire();
 
 
   mapping.pt[mapping.pti].page_ppn = ppn;

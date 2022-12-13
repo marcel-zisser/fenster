@@ -118,7 +118,7 @@ void Loader::loadPage(pointer virtual_address)
     Syscall::exit(666);
   }
   currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
-  bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true, ((UserThread*)currentThread)->getUserProcess()->getPid());
+  bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
   if (!page_mapped)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");

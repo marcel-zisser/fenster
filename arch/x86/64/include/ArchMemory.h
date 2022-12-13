@@ -47,7 +47,7 @@ public:
  * Privilege Mechanism
  */
   __attribute__((warn_unused_result)) bool
-    mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, size_t pid);
+    mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access);
 
 /**
  * removes the mapping to a virtual_page by marking its PTE Entry as non valid

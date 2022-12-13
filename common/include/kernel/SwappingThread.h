@@ -66,6 +66,7 @@ class SwappingThread : public Thread
       Mutex &getSwapRefLock();
       Condition &getSwappingActive();
       PageReplacementAlgorithm *getCurrentPra() const;
+      ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getInvertedPageTable();
 
     private:
       SwappingThread();

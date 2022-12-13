@@ -197,8 +197,6 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   }
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
-
   size_t num_written = 0;
 
   if (fd_pair->getGlobalFd() == fd_stdout) {
@@ -220,9 +218,7 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   fd_pair->closeReference();
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
   return num_written;
-
 }
 
 size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
@@ -241,8 +237,6 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     return -1;
   }
   current_process->getLocalFdMapLock().release();
-
-  debug(SYSCALL, "read: global: %d, local: %zu\n", fd_pair->getGlobalFd(), fd_pair->getLocalFd());
 
   size_t num_read = 0;
 
@@ -718,7 +712,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
 
-  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1, current_process->getPid());
+  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
@@ -978,7 +972,7 @@ int Syscall::brk(void* new_brk){
     for (int64 i = 0; i < diff; i++){
       debug(HEAP, "MAPPING VPN: %lu\n", start_vpn);
       size_t new_heap_page = PageManager::instance()->allocPPN();
-      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1, currentProcess->getPid());
+      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1);
       assert(vpn_mapped && "Virtual page for heap was already mapped - this should never happen");
     }
 

@@ -27,7 +27,7 @@ PageManager* PageManager::instance()
 }
 
 PageManager::PageManager() :
-lock_("PageManager::swap_bitmap_lock_"),
+lock_("PageManager::lock_"),
 page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
 {
   assert(instance_ == 0);
@@ -242,6 +242,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
   } while (found == 0);
 
+  debug(SWAPPING_THREAD, "FOUND %lu\n", found);
   // assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
 
 

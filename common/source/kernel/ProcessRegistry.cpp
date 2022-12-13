@@ -327,8 +327,6 @@ size_t ProcessRegistry::writeToPipe(size_t local_fd, __attribute((unused)) char 
     return -1;
   }
 
-  debug(PROCESS_REG, "write: write local_fd: %zu, read local_fd: %zu\n", pipe->getWritePipeFd(), pipe->getReadPipeFd());
-
   return pipe->write(buffer, count);
 }
 
