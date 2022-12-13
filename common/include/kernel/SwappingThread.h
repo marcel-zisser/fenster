@@ -45,8 +45,9 @@ class SwappingThread : public Thread
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
-      void removeFromInvertedPageTable(ArchMemory *arch_mem);
+      size_t getRefCountFromIPT(size_t ppn);
       void insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping);
+      void insertIntoSwapDeviceMap(size_t spn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem);
 
       PageTableEntry* resolveInverseMapping(SwapMemoryMapping mapping);
@@ -67,6 +68,11 @@ class SwappingThread : public Thread
       Condition &getSwappingActive();
       PageReplacementAlgorithm *getCurrentPra() const;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getInvertedPageTable();
+
+    void printBitmap()
+    {
+      swap_usage_table_->bmprint();
+    }
 
     private:
       SwappingThread();

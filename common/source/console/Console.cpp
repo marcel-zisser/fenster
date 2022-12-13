@@ -50,6 +50,7 @@ void Console::handleKey(uint32 key)
     case KEY_F9:
       PageManager::instance()->printBitmap();
       kprintfd("Used kernel memory: %zu\n", KernelMemoryManager::instance()->getUsedKernelMemory(true));
+      SwappingThread::instance()->printBitmap();
       break;
 
     case KEY_F10:

@@ -134,6 +134,7 @@ void SwappingThread::Run()
     swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
     debug(SWAPPING_THREAD, "Swapping done!\n");
+    Scheduler::instance()->yield();
   }
 }
 
@@ -236,8 +237,6 @@ size_t SwappingThread::allocSPN(size_t page_size) {
 void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
   assert((page_size % PAGE_SIZE) == 0);
 
-  memset((void*)ArchMemory::getIdentAddressOfPPN(swap_page_number), 0xFF, page_size);
-
   swap_bitmap_lock_.acquire();
   if (swap_page_number < lowest_unreserved_swap_page_)
     lowest_unreserved_swap_page_ = swap_page_number;
@@ -250,6 +249,7 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
 }
 
 void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti) {
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while inserting!");
   debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %zu.\n", ppn);
   if(inverted_page_table.count(ppn) == 0)
   {
@@ -260,43 +260,38 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
 }
 
 void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
-  debug(SWAPPING_THREAD, "Removing physical memory mapping for PPN %zu.\n", ppn);
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
+
   if(inverted_page_table.count(ppn) == 0)
   {
     assert(false && "Trying to remove mapping from unmapped page!");
   }
+
   ustl::list<SwapMemoryMapping>& mapping_list = inverted_page_table[ppn];
-  for(auto& mapping : mapping_list)
+  for(auto& ipt_entry : mapping_list)
   {
-    if(mapping.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
+    if(ipt_entry.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
     {
-      mapping_list.remove(mapping);
+      debug(SWAPPING_THREAD, "Removing physical memory mapping for PPN %zu.\n", ppn);
+      mapping_list.remove(ipt_entry);
       break;
     }
   }
 
-  if(inverted_page_table.count(ppn) == 0)
+  if(inverted_page_table[ppn].empty())
   {
     inverted_page_table.erase(ppn);
+    PageManager::instance()->freePPN(ppn);
   }
 }
 
-void SwappingThread::removeFromInvertedPageTable(ArchMemory *arch_mem) {
-
-  for(auto& physical_mapping : inverted_page_table)
+size_t SwappingThread::getRefCountFromIPT(size_t ppn) {
+  if(inverted_page_table.count(ppn) != 0)
   {
-    for(auto& list_entry : physical_mapping.second)
-    {
-      if(list_entry.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
-      {
-        physical_mapping.second.remove(list_entry);
-      }
-    }
-    if(physical_mapping.second.empty())
-    {
-      inverted_page_table.erase(physical_mapping.first);
-    }
+    return inverted_page_table[ppn].size();
   }
+
+  return 0;
 }
 
 PageReplacementAlgorithm *SwappingThread::getCurrentPra() const {
@@ -338,6 +333,11 @@ void SwappingThread::insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mappi
   swap_device_map_[spn].push_back(mapping);
 }
 
+void SwappingThread::insertIntoSwapDeviceMap(size_t spn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi,
+                                             uint16 pti) {
+  insertIntoSwapDeviceMap(spn, {arch_mem, pml4i, pdpti, pdi, pti});
+}
+
 void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
   assert(swap_device_map_lock_.isHeldBy(currentThread));
 
@@ -356,7 +356,7 @@ void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
     }
   }
 
-  if(swap_device_map_.count(spn) == 0)
+  if(swap_device_map_[spn].empty())
   {
     swap_device_map_.erase(spn);
     freeSPN(spn);
@@ -370,7 +370,6 @@ Mutex &SwappingThread::getSwapDeviceMapLock() {
 ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getInvertedPageTable() {
   return inverted_page_table;
 }
-
 
 SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
       : arch_mem_(arch_mem), pml4i_(pml4i), pdpti_(pdpti), pdi_(pdi), pti_(pti)

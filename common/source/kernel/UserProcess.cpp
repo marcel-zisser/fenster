@@ -124,7 +124,6 @@ UserProcess::~UserProcess() {
   assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
-  debug(USERPROCESS, "Removing all physical memory mapping for PID %zu.\n", pid_);
   delete loader_;
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
@@ -378,7 +377,7 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
 {
   bool found_page;
   size_t rand = 0;
-  debug(USERPROCESS, "%lu %lu\n", num_guard_pages, num_stack_pages);
+
   do{
     found_page = true;
     size_t lfsr_val = RandomGenerator::getInstance()->get64BitRandomNumber();

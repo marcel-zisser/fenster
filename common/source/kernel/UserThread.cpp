@@ -53,7 +53,7 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
-    if (parent_thread.detached_ == true){
+    if (parent_thread.detached_){
       detached_ = true;
     }
     cancel_type_ += parent_thread.cancel_type_;
@@ -140,10 +140,10 @@ void UserThread::setCancelType(CancelType cancelType) {
 void UserThread::preDestructor(){
   debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %zu\n", this->getTID());
 
-  loader_->arch_memory_.getArchMemoryLock().acquire();
   mutex_schedule_ = nullptr;
   mutex_sleeper_pointer_ = nullptr;
 
+  loader_->arch_memory_.getArchMemoryLock().acquire();
   for(auto vpn : virtual_pages_list_)
   {
     loader_->arch_memory_.unmapPage(vpn);

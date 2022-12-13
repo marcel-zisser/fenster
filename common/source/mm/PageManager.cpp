@@ -27,8 +27,7 @@ PageManager* PageManager::instance()
 }
 
 PageManager::PageManager() :
-lock_("PageManager::lock_"),
-page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
+lock_("PageManager::lock_")
 {
   assert(instance_ == 0);
   instance_ = this;
@@ -145,9 +144,6 @@ page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
       page_usage_table_->setBit(i);
   }
 
-  for (size_t p = 0; p < number_of_pages_; p++)
-    page_ref_counts_.push_back(1);
-
   debug(PM, "Ctor: find lowest unreserved page\n");
   for (size_t p = 0; p < number_of_pages_; ++p)
   {
@@ -158,7 +154,6 @@ page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
     }
   }
 
-  debug(PM, "Size of refCount list: %zu\n", page_ref_counts_.size());
   debug(PM, "Ctor: Physical pages - free: %zu used: %zu total: %u\n", page_usage_table_->getNumFreeBits(),
         page_usage_table_->getNumBitsSet(), number_of_pages_);
   assert(lowest_unreserved_page_ < number_of_pages_);
@@ -242,7 +237,6 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
   } while (found == 0);
 
-  debug(SWAPPING_THREAD, "FOUND %lu\n", found);
   // assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
 
 
@@ -261,7 +255,6 @@ uint32 PageManager::allocPPN(uint32 page_size)
 void PageManager::freePPN(uint32 page_number, uint32 page_size)
 {
   assert((page_size % PAGE_SIZE) == 0);
-  assert(page_ref_counts_[page_number] >= 1);
 
   memset((void*)ArchMemory::getIdentAddressOfPPN(page_number), 0xFF, page_size);
 
@@ -274,21 +267,4 @@ void PageManager::freePPN(uint32 page_number, uint32 page_size)
     page_usage_table_->unsetBit(p);
   }
   lock_.release();
-}
-
-size_t PageManager::incrementPageRefCount(size_t index) {
-
-  assert(page_ref_counts_lock_.isHeldBy(currentThread));
-  assert(page_ref_counts_[index] > 0);
-
-  return ++page_ref_counts_[index];
-
-}
-
-size_t PageManager::decreasePageRefCount(size_t index) {
-
-  assert(page_ref_counts_lock_.isHeldBy(currentThread));
-  assert(page_ref_counts_[index] > 1);
-
-  return --page_ref_counts_[index];
 }
