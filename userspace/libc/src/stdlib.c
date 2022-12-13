@@ -99,9 +99,18 @@ int atexit(void (*function)(void))
   return -1;
 }
 
-void *calloc(size_t nmemb, size_t size)
-{
-  return 0;
+void *calloc(size_t nmemb, size_t size){
+  void* retval = malloc(nmemb * size);
+  char* temp = (char*) retval;
+
+  if (retval != NULL){
+    size_t i = 0;
+    for (i = 0; i < (nmemb * size); i++){
+      temp[i] = 0;
+    }
+  }
+
+  return retval;
 }
 
 void *realloc(void *ptr, size_t size)
@@ -254,3 +263,4 @@ void mergeFreeMemory(){
   }
 
 }
+

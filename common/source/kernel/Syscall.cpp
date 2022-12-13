@@ -942,7 +942,7 @@ int Syscall::brk(void* new_brk){
 
   currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
 
-  debug(HEAP, "New brk: %ld\n", currentLoader->brk_addr_);
+  debug(HEAP, "New brk: %p\n", currentLoader->brk_addr_);
 
   // check if unmapping/mapping/nothing has to be done
 
@@ -977,7 +977,6 @@ int Syscall::brk(void* new_brk){
 
     for (int64 i = 0; diff - i < 0 ; i--){
       start_vpn--;
-      debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
       if (currentLoader->arch_memory_.isPageMapped(start_vpn)){
         debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
         currentLoader->arch_memory_.unmapPage(start_vpn);
