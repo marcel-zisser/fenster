@@ -967,19 +967,6 @@ int Syscall::brk(void* new_brk){
 
     if (remainder > 0)
       start_vpn++;
-    //TODO: Delete this if swapping works
-    /*
-    if (PageManager::instance()->getNumFreePages() < (size_t)diff){
-      currentLoader->brk_addr_ = prev_brk;
-      return -1;
-    }
-
-    for (int64 i = 0; i < diff; i++){
-      debug(HEAP, "MAPPING VPN: %lu\n", start_vpn);
-      size_t new_heap_page = PageManager::instance()->allocPPN();
-      bool vpn_mapped = currentLoader->arch_memory_.mapPage(start_vpn++, new_heap_page, 1);
-      assert(vpn_mapped && "Virtual page for heap was already mapped - this should never happen");
-    }*/
 
   } else {
     size_t start_vpn = ((prev_brk) / PAGE_SIZE);
