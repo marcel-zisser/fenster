@@ -47,7 +47,7 @@ class Syscall
   static size_t clock();
   static size_t getpid();
 
-  static size_t mmap(size_t length, int prot, int flags, int fd, size_t offset);
+  static size_t mmap(void* start, size_t length, size_t prot_flags, int fd, size_t offset);
   static size_t munmap(pointer address, size_t length);
 
 private:

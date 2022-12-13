@@ -115,7 +115,7 @@ void Loader::loadPage(pointer virtual_address)
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().acquire();
 
-  if (!(virtual_address >= SHARED_START && virtual_address < SHARED_END && virtual_address < this->shared_mem_addr_)) {
+  if (!(virtual_address >= SHARED_START && virtual_address < SHARED_END)) {
     if (!found_page_content &&
         !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
       PageManager::instance()->freePPN(ppn);

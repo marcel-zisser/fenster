@@ -24,7 +24,9 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
     return (void*)-1;
   }
 
-  return (void*)__syscall(sc_mmap, length, prot, flags, fd, offset);
+  size_t flags_prot = prot | flags;
+
+  return (void*)__syscall(sc_mmap, (size_t)start, length, flags_prot, fd, offset);
 }
 
 /**

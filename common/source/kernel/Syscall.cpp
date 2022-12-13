@@ -124,7 +124,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = link((const char* )arg1, (const char*)arg2);
       break;
     case sc_mmap:
-      return_value = mmap(arg1, arg2, arg3, arg4, arg5);
+      return_value = mmap((void*)arg1, arg2, arg3, arg4, arg5);
       break;
     case sc_munmap:
       return_value = munmap((pointer)arg1, arg2);
@@ -895,18 +895,34 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   return true;
 }
 
-size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){
+size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __attribute__((unused)), size_t offset __attribute__((unused))){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
-  if(flags & SharedMemoryManager::MAP_ANONYMOUS){
-    pointer prev_addr = currentLoader->shared_mem_addr_;
+  if(prot_flags & SharedMemoryManager::MAP_ANONYMOUS){
+    pointer prev_addr = 0;
+    bool increase_break = false;
 
-    if(currentLoader->shared_mem_addr_ + length * sizeof(char) >= SHARED_END){
+    currentProcess->getSharedVpnsLock().acquire();
+    while(currentProcess->isSharedVPN((size_t)start / PAGE_SIZE)){ // TODO: maybe change this to random?
+      start = (void*)((size_t)start + 4096);
+    }
+
+    if((size_t)start >= SHARED_START && (size_t)start+length < SHARED_END){
+      prev_addr = (size_t)start & ~(0xFFF);
+    } else {
+      prev_addr = currentLoader->shared_mem_addr_;
+      increase_break = true;
+    }
+
+    if(prev_addr + length * sizeof(char) >= SHARED_END){
+      currentProcess->getSharedVpnsLock().release();
       return -1;
     }
-    size_t needed_space = 0;
 
+    pointer virt_page = prev_addr / PAGE_SIZE;
+
+    size_t needed_space = 0;
     // trim length to multiple of pagesize
     if(length % PAGE_SIZE != 0){
       needed_space = length + PAGE_SIZE - length % PAGE_SIZE;
@@ -914,24 +930,24 @@ size_t Syscall::mmap(size_t length, int prot __attribute__((unused)), int flags 
       needed_space = length;
     }
     assert(needed_space % PAGE_SIZE == 0);
-    currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
+    if(increase_break){
+      currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
+    }
 
     size_t needed_pages = needed_space / PAGE_SIZE;
     // Loader* current_loader = currentThread->loader_;
 
-    pointer virt_page = prev_addr / PAGE_SIZE;
     
     // if(prot ==  SharedMemoryManager::PROT_NONE){
     //   // TODO: onDemandPaging is going to break this!
     //   debug(SHARED_MEM, "Mapped non accessible memory region\n");
     //   return prev_addr;
     // }
-    currentProcess->getSharedVpnsLock().acquire();
     for(size_t i = 0; i < needed_pages; i++){
       currentProcess->insertSharedVpn(virt_page, {
-        prot & SharedMemoryManager::PROT_READ ? 1ULL : 0,
-        prot & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
-        prot & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
+        prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0,
+        prot_flags & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
+        prot_flags & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
       });
       virt_page++;
       // size_t ppn = PageManager::instance()->allocPPN();
