@@ -93,6 +93,7 @@ class UserProcess
       size_t readable;
       size_t writeable;
       size_t executable;
+      size_t shared;
     } shared_vpn;
 
     ustl::map<size_t, shared_vpn> &getSharedVpns();

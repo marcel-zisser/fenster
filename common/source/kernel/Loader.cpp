@@ -132,7 +132,9 @@ void Loader::loadPage(pointer virtual_address)
     ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
     currentThread->loader_->arch_memory_.getArchMemoryLock().release();
     Syscall::exit(666);
-  } 
+  } else if(((UserThread*)currentThread)->getUserProcess()->getSharedVpns()[virt_page_start_addr / PAGE_SIZE].shared == 1){
+    debug(SHARED_MEM, "this address should be mapped to another page %p\n", virt_page_start_addr);
+  }
   ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
 
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
@@ -150,7 +152,9 @@ void Loader::loadPage(pointer virtual_address)
       ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, virt_page_start_addr / PAGE_SIZE);
       mapping.pt[mapping.pti].writeable = prot.writeable;
       mapping.pt[mapping.pti].execution_disabled = prot.executable;
+      mapping.pt[mapping.pti].shared = prot.shared;
       // TODO: readable...
+      debug(SHARED_MEM, "mapped shared page to %d\n", ppn);
     }
     ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
   }

@@ -920,7 +920,7 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
       return -1;
     }
 
-    pointer virt_page = prev_addr / PAGE_SIZE;
+    size_t virt_page = prev_addr / PAGE_SIZE;
 
     size_t needed_space = 0;
     // trim length to multiple of pagesize
@@ -944,10 +944,12 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
     //   return prev_addr;
     // }
     for(size_t i = 0; i < needed_pages; i++){
+      debug(SHARED_MEM, "adding %ld\n", virt_page);
       currentProcess->insertSharedVpn(virt_page, {
         prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0,
         prot_flags & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
         prot_flags & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
+        prot_flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
       });
       virt_page++;
       // size_t ppn = PageManager::instance()->allocPPN();
@@ -965,7 +967,6 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
     }
     currentProcess->getSharedVpnsLock().release();
 
-    debug(SHARED_MEM, "Mapped %d pages to physical\n", needed_pages);
     return prev_addr;
   }
   return -1;

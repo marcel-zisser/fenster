@@ -45,7 +45,8 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
         dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
-        shared_vpns_lock_(parent_process.shared_vpns_lock_.getName())
+        shared_vpns_lock_(parent_process.shared_vpns_lock_.getName()),
+        shared_vpns_(parent_process.shared_vpns_)
 {
   fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
@@ -477,7 +478,7 @@ bool UserProcess::isGuadVPN(size_t vpn) const
 }
 
 bool UserProcess::isSharedVPN(size_t vpn) const {
-  assert(shared_vpns_lock_.isHeldBy(currentThread));
+  // assert(shared_vpns_lock_.isHeldBy(currentThread));
 
   if(shared_vpns_.count(vpn)){
     return true;

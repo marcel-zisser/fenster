@@ -6,6 +6,8 @@
 #include "kstring.h"
 #include "ArchThreads.h"
 #include "Thread.h"
+#include "UserThread.h"
+#include "UserProcess.h"
 
 PageMapLevel4Entry kernel_page_map_level_4[PAGE_MAP_LEVEL_4_ENTRIES] __attribute__((aligned(0x1000)));
 PageDirPointerTableEntry kernel_page_directory_pointer_table[2 * PAGE_DIR_POINTER_TABLE_ENTRIES] __attribute__((aligned(0x1000)));
@@ -66,12 +68,14 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
               {
                 if (parent_pt[pt_counter].present == 1)
                 {
-                  parent_pt[pt_counter].cow = 1;
-                  child_pt[pt_counter].cow = 1;
+                  if(parent_pt[pt_counter].shared == 0){
+                    debug(SHARED_MEM, "not Shared page %d\n", parent_pt[pt_counter].page_ppn);
+                    parent_pt[pt_counter].cow = 1;
+                    child_pt[pt_counter].cow = 1;
 
-                  parent_pt[pt_counter].writeable = 0; // switch to non-writable to trigger a page fault
-                  child_pt[pt_counter].writeable = 0;  // switch to non-writable to trigger a page fault
-
+                    parent_pt[pt_counter].writeable = 0; // switch to non-writable to trigger a page fault
+                    child_pt[pt_counter].writeable = 0;  // switch to non-writable to trigger a page fault
+                  } 
                   // increment reference page count
                   debug(A_MEMORY, "Size of the refPage list: %zu\n", PageManager::instance()->getPageRefCounts().size());
 
@@ -466,6 +470,12 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerLock().acquire();
 
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
+
+  if(((UserThread*)currentThread)->getUserProcess()->isSharedVPN(address / PAGE_SIZE)){
+    debug(SHARED_MEM, "is shared %d %p\n", address / PAGE_SIZE, address);
+  } else {
+    debug(SHARED_MEM, "is not shared %d %p\n", address / PAGE_SIZE, address);
+  }
 
   uint64 ppn;
 
