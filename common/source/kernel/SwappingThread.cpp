@@ -51,7 +51,7 @@ void SwappingThread::kill()
 
 void SwappingThread::Run()
 {
-  swapping_lock_.acquire();
+  getSwappingLock().acquire();
   while (true)
   {
     debug(SWAPPING_THREAD, "Swapping Thread going to sleep\n");
