@@ -9,6 +9,7 @@
 #include "PageManager.h"
 #include "Loader.h"
 #include "OOMKiller.h"
+#include "ArchThreads.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
 
@@ -53,11 +54,13 @@ void SwappingThread::Run()
   swapping_lock_.acquire();
   while (true)
   {
-    debug(SWAPPING_THREAD, "SWAPPING THREAD GOING TO SLEEP\n");
+    debug(SWAPPING_THREAD, "Swapping Thread going to sleep\n");
     swapping_start_.wait();
-    debug(SWAPPING_THREAD, "SWAPPING THREAD WAKING UP\n");
+    debug(SWAPPING_THREAD, "Swapping Thread woke up\n");
     for(auto request : swap_request_list_)
     {
+      getIPTLock().acquire();
+      getSwapDeviceMapLock().acquire();
       size_t ppn_to_evict = current_pra_->findPageToEvict();
 
       if (request.spn == -1ULL && request.ppn == -1ULL){
@@ -69,9 +72,6 @@ void SwappingThread::Run()
                 (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
-
-        getIPTLock().acquire();
-        getSwapDeviceMapLock().acquire();
 
         ustl::list<SwapMemoryMapping>& smm = inverted_page_table[ppn_to_evict];
         for(auto mapping: smm)
@@ -86,9 +86,6 @@ void SwappingThread::Run()
           mapping.arch_mem_->getArchMemoryLock().release();
         }
 
-        getSwapDeviceMapLock().release();
-        getIPTLock().release();
-
       } else {
         uint32 read = swapping_device_->readData(
                 request.spn*PAGE_SIZE,
@@ -97,9 +94,6 @@ void SwappingThread::Run()
         assert(read != -1U);
 
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
-
-        getIPTLock().acquire();
-        getSwapDeviceMapLock().acquire();
 
         ustl::list<SwapMemoryMapping>& amm = swap_device_map_[request.spn];
         for(auto mapping : amm) {
@@ -113,10 +107,9 @@ void SwappingThread::Run()
           insertIntoInvertedPageTable(request.ppn, mapping);
           mapping.arch_mem_->getArchMemoryLock().release();
         }
-
-        getSwapDeviceMapLock().release();
-        getIPTLock().release();
       }
+      getSwapDeviceMapLock().release();
+      getIPTLock().release();
 
       request.swapping_done_.signal();
     }
@@ -170,6 +163,10 @@ Mutex &SwappingThread::getIPTLock() {
 
 Mutex &SwappingThread::getSwappingLock() {
   return swapping_lock_;
+}
+
+Mutex &SwappingThread::getSwapDeviceMapLock() {
+  return swap_device_map_lock_;
 }
 
 Condition &SwappingThread::getSwappingActive() {
@@ -330,10 +327,6 @@ void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
     swap_device_map_.erase(spn);
     freeSPN(spn);
   }
-}
-
-Mutex &SwappingThread::getSwapDeviceMapLock() {
-  return swap_device_map_lock_;
 }
 
 ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getInvertedPageTable() {

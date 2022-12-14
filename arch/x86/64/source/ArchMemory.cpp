@@ -359,6 +359,7 @@ ArchMemory::~ArchMemory()
 
 pointer ArchMemory::checkAddressValid(uint64 vaddress_to_check)
 {
+  assert(arch_memory_lock_.isHeldBy(currentThread));
   ArchMemoryMapping m = resolveMapping(page_map_level_4_, vaddress_to_check / PAGE_SIZE);
   if (m.page != 0)
   {
@@ -573,7 +574,6 @@ bool ArchMemory::handleCOW(size_t address) {
     PageManager::instance()->freePPN(ppn);
     ppn = mapping.page_ppn; // keep the previous page
   }
-  SwappingThread::instance()->getIPTLock().release();
 
   assert(number_of_references > 0 &&
          "reference count for a page should not be below one - for now");
@@ -583,6 +583,7 @@ bool ArchMemory::handleCOW(size_t address) {
   mapping.pt[mapping.pti].writeable = 1;
 
   arch_memory_lock_.release();
+  SwappingThread::instance()->getIPTLock().release();
   return true;
 
 }
@@ -606,9 +607,9 @@ bool ArchMemory::handleSwapped(size_t address) {
     Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
 
     SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
-    SwappingThread::instance()->getSwappingActive().signal();
-    debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
     arch_memory_lock_.release();
+    SwappingThread::instance()->getSwappingActive().signal();
+    debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
     swapping_done.waitAndRelease();
   }
 
