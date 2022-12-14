@@ -17,12 +17,12 @@ void spamPages()
 {
   char array[999*4096];
 
-  for(int i = 0; i < (998*4096); i += 100)
+  for(int i = 0; i < (998*4095); i += 2000)
   {
     array[i] = 'a';
   }
 
-  for(int i = 0; i < (998*4096); i += 100)
+  for(int i = 0; i < (998*4095); i += 2000)
   {
    printf("%c", array[i]);
   }
@@ -32,15 +32,15 @@ void spamPages()
 
 void swappingTest()
 {
-  pthread_t threads;
+  pthread_t thread;
   pthread_attr_t attr;
 
   pthread_attr_init(&attr);
   pthread_attr_setstacksize(&attr, 1000*4096);
 
 
-  pthread_create(&threads, &attr, PTHREAD_FUNCTION_CAST(&spamPages), NULL);
+  pthread_create(&thread, &attr, PTHREAD_FUNCTION_CAST(&spamPages), NULL);
 
-  pthread_join(threads, NULL);
+  pthread_join(thread, NULL);
 
 }

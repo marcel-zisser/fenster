@@ -124,11 +124,12 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
     SwappingThread::instance()->getIPTLock().acquire();
     SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
     SwappingThread::instance()->getIPTLock().release();
+
   } else {
     SwappingThread::instance()->getSwapDeviceMapLock().acquire();
     SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
     SwappingThread::instance()->getSwapDeviceMapLock().release();
-
+    m.pt[m.pti].swapped = 0;
     return true;
   }
 
@@ -486,8 +487,8 @@ bool ArchMemory::handleCOW(size_t address) {
   size_t number_of_references = SwappingThread::instance()->getRefCountFromIPT(mapping.pt[mapping.pti].page_ppn);
 
   if (number_of_references > 1) {
-    SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
     SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
+    SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
     SwappingThread::instance()->getIPTLock().release();
 
     auto new_entry = getIdentAddressOfPPN(ppn);
@@ -532,5 +533,4 @@ bool ArchMemory::handleSwapped(size_t address) {
   swapping_done.waitAndRelease();
 
   return true;
-
 }

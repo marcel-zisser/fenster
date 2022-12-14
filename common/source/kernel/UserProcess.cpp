@@ -75,7 +75,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
     }
 
     thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
-    user_process->createUserThread(0, 0, 0, default_attributes);
+    user_process->createUserThread(nullptr, nullptr, nullptr, default_attributes);
     return user_process;
 }
 
@@ -159,7 +159,7 @@ UserProcess::~UserProcess() {
 void UserProcess::processExit(size_t exit_code) {
 
   assert(((UserThread*)currentThread)->getUserProcess() == this);
-  debug(USERPROCESS, "Thread %zu is exiting\n", currentThread->getTID());
+  debug(USERPROCESS, "Thread %zu is exiting process %zu\n", currentThread->getTID(), pid_);
 
   ProcessRegistry::instance()->getProcessMapLock().acquire();
   debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
@@ -387,7 +387,7 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     thread_map_lock_.acquire();
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
-      if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
+      if (loader_->arch_memory_.isPageMapped(rand - i) || isReservedVPN(rand - i) || isGuadVPN(rand - i))
       {
         debug(USERPROCESS, "MAPPED \n");
         found_page = false;

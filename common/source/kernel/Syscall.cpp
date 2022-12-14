@@ -165,7 +165,7 @@ size_t Syscall::link(const char* oldpath, const char* newpath) {
 void Syscall::exit(size_t exit_code)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
+  debug(SYSCALL, "Syscall::EXIT: called for process %zd, exit_code: %zd\n", current_process->getPid(), exit_code);
 
   current_process->processExit(exit_code);
 

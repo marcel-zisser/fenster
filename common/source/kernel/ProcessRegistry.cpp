@@ -118,10 +118,12 @@ void ProcessRegistry::createProcess(const char* path)
     debug(PROCESS_REG, "failed to create userprocess %s\n", path);
     return;
   }
+
+  size_t pid = process->getPid();
   processStart();
 
   process_map_lock_.acquire();
-  process_map_[process->getPid()] = process;
+  process_map_[pid] = process;
   process_map_lock_.release();
 
   Scheduler::instance()->addNewThread(process->getFirstUserThread());
@@ -259,6 +261,7 @@ int ProcessRegistry::getProcessRetVal(size_t pid) {
 
 void ProcessRegistry::deleteFromProcessMap(size_t pid) {
   assert(process_map_lock_.isHeldBy(currentThread));
+
   if (process_map_.count(pid)) {
     debug(USERPROCESS, "Deleting process %lu from the process map\n", pid);
     process_map_.erase(pid);

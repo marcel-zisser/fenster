@@ -39,7 +39,7 @@ const size_t KPRINTF            = Ansi_Yellow;
 
 //group kernel
 const size_t LOCK               = Ansi_Yellow  | OUTPUT_ENABLED;
-const size_t LOADER             = Ansi_White   | OUTPUT_ENABLED;;
+const size_t LOADER             = Ansi_White   | OUTPUT_ENABLED;
 const size_t SCHEDULER          = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t CLOCK              = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t SYSCALL            = Ansi_Blue    | OUTPUT_ENABLED;
@@ -55,13 +55,13 @@ const size_t USERTRACE          = Ansi_Red     | OUTPUT_ENABLED;
 const size_t EXECV              = Ansi_Magenta | OUTPUT_ENABLED;
 
 //group memory management
-const size_t PM                 = Ansi_Green | OUTPUT_ENABLED;
-const size_t PAGEFAULT          = Ansi_Green | OUTPUT_ENABLED;
-const size_t HEAP               = Ansi_Green | OUTPUT_ENABLED;
-const size_t CPU_ERROR          = Ansi_Red   | OUTPUT_ENABLED;
+const size_t PM                 = Ansi_Green   | OUTPUT_ENABLED;
+const size_t PAGEFAULT          = Ansi_Green   | OUTPUT_ENABLED;
+const size_t HEAP               = Ansi_Green   | OUTPUT_ENABLED;
+const size_t CPU_ERROR          = Ansi_Red     | OUTPUT_ENABLED;
 const size_t KMM                = Ansi_Yellow;
-const size_t SWAPPING_THREAD    = Ansi_Green | OUTPUT_ENABLED;
-const size_t OOM_KILLER          = Ansi_Red   | OUTPUT_ENABLED;
+const size_t SWAPPING_THREAD    = Ansi_Green   | OUTPUT_ENABLED;
+const size_t OOM_KILLER          = Ansi_Red    | OUTPUT_ENABLED;
 
 //group driver
 const size_t DRIVER             = Ansi_Yellow;

@@ -12,7 +12,7 @@ void grow_too_small_stack_test();
 int main() {
 
   // NOTE: PLEASE UNCOMMENT ONE FUNCTION AT THE TIME AND TEST FOR FUNCTIONALITY
-  // grow_standard_stack_test();
+  grow_standard_stack_test();
   grow_too_small_stack_test();
 
   return 0;

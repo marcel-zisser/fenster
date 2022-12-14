@@ -38,6 +38,8 @@ void OOMKiller::kill()
 void OOMKiller::Run()
 {
   oom_killer_lock_.acquire();
+  debug(OOM_KILLER, "OOMKiller starting to kill a process!\n");
+
   while (1)
   {
     oom_killer_start_.wait();
