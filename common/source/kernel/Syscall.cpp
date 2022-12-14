@@ -937,7 +937,7 @@ int Syscall::brk(void* new_brk){
 
   currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
 
-  debug(HEAP, "New brk: %ld\n", currentLoader->brk_addr_);
+  debug(HEAP, "New brk: %p\n", currentLoader->brk_addr_);
 
   // check if unmapping/mapping/nothing has to be done
 

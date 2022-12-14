@@ -5,6 +5,10 @@
 void *malloc(size_t size)
 {
 
+  if (size == 0){
+    return 0;
+  }
+
   pthread_spin_init(&mem_lock, 0);
   pthread_spin_lock(&mem_lock);
 
@@ -99,14 +103,150 @@ int atexit(void (*function)(void))
   return -1;
 }
 
-void *calloc(size_t nmemb, size_t size)
-{
-  return 0;
+void *calloc(size_t nmemb, size_t size){
+  void* retval = malloc(nmemb * size);
+  char* temp = (char*) retval;
+
+  if (retval != NULL){
+    size_t i = 0;
+    for (i = 0; i < (nmemb * size); i++){
+      temp[i] = 0;
+    }
+  }
+
+  return retval;
 }
 
 void *realloc(void *ptr, size_t size)
 {
-  return 0;
+  if (ptr == 0){
+    return malloc(size);
+  }
+
+  pthread_spin_init(&mem_lock, 0);
+  pthread_spin_lock(&mem_lock);
+
+  size_t isValid = 0;
+  node* help_end = end;
+  node* help_ptr = NULL;
+
+  //searching for the address in the linked list
+  while (help_end != NULL) {
+    if ((help_end->addr == ptr) && (help_end->is_free == 1)) {
+      pthread_spin_unlock(&mem_lock);
+      exit(-1);
+    }
+    //printf("Addr %p Ptr %p\n", help_end->addr, ptr);
+    if ((help_end->addr == ptr) && (help_end->is_free == 0)) {
+      help_ptr = help_end;
+      isValid = 1;
+      break;
+    }
+    help_end = help_end->prev;
+  }
+
+  if (isValid == 0){
+    pthread_spin_unlock(&mem_lock);
+    exit(-1);
+  }
+
+  if (ptr != 0 && size == 0){
+    pthread_spin_unlock(&mem_lock);
+    free(ptr);
+    return 0;
+  }
+
+  //same size as current size
+  if (help_ptr->size == size){
+    pthread_spin_unlock(&mem_lock);
+    return ptr;
+  }
+
+  //CHECKS FOR size < help_ptr->size
+
+  if(size < help_ptr->size && (help_ptr->size - size) < sizeof(node)){ //NOT enough size left for new node
+    pthread_spin_unlock(&mem_lock);
+    char* new_ptr = malloc(size);
+    if (new_ptr == NULL){
+      return new_ptr;
+    }
+    pthread_spin_lock(&mem_lock);
+
+    for(size_t i = 0; i < size; i++){
+      new_ptr[i] = ((char*)ptr)[i];
+    }
+
+    pthread_spin_unlock(&mem_lock);
+    free(ptr);
+    return new_ptr;
+  }
+
+  if(size < help_ptr->size && (help_ptr->size - size) >= sizeof(node)){ //enough size left for new node
+    node* old_next = help_ptr->next;
+    size_t offset = (help_ptr->size - size);
+
+    help_ptr->size = size;
+    help_ptr->next = (node*) (((char*)help_ptr->addr) + size);
+    help_ptr->next->size = offset - sizeof(node);
+    help_ptr->next->addr = help_ptr->next + 1;
+    help_ptr->next->prev = help_ptr;
+    help_ptr->next->is_free = 1;
+    help_ptr->next->next = old_next;
+
+    if(old_next != NULL){
+      old_next->prev = help_ptr->next;
+    } else {
+      end = help_ptr->next;
+    }
+
+    //printf("Current Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p\n", help_ptr, help_ptr->size, help_ptr->next, help_ptr->prev, help_ptr->addr);
+    //printf("Next Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p", help_ptr->next, help_ptr->next->size, help_ptr->next->next, help_ptr->next->prev, help_ptr->next->addr);
+    //printf("NextNext Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p\n", old_next, old_next->size, old_next->next, old_next->prev, old_next->addr);
+
+    pthread_spin_unlock(&mem_lock);
+    return ptr;
+  }
+
+
+  //CHECKS FOR size > help_ptr->size
+
+  if (help_ptr->next != NULL && help_ptr->next->is_free == 1 && help_ptr->next->size + help_ptr->size >= size){ //USE EXISTING SPACE
+    //alter the next node from where we take the size
+    node* next_next = help_ptr->next->next;
+    size_t offset = (size - help_ptr->size);
+    size_t new_size = help_ptr->next->size - offset;
+    help_ptr->next = (node*) (((char*)help_ptr->next) + offset);
+    help_ptr->next->is_free = 1;
+    help_ptr->next->size = new_size;
+    help_ptr->next->addr = help_ptr->next + 1;
+    help_ptr->next->prev = help_ptr;
+    help_ptr->next->next = next_next;
+    if (next_next != NULL){
+      next_next->prev = help_ptr->next;
+    }
+    help_ptr->size = size;
+    //printf("Current Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p\n", help_ptr, help_ptr->size, help_ptr->next, help_ptr->prev, help_ptr->addr);
+    //printf("Next Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p", help_ptr->next, help_ptr->next->size, help_ptr->next->next, help_ptr->next->prev, help_ptr->next->addr);
+    //printf("NextNext Node Data: ptr: %p size: %lu nextaddr: %p prevaddr: %p addr: %p\n", next_next, next_next->size, next_next->next, next_next->prev, next_next->addr);
+    pthread_spin_unlock(&mem_lock);
+    return ptr;
+  } else { //MALLOC->COPY->FREEOLD
+    pthread_spin_unlock(&mem_lock);
+    char* new_ptr = malloc(size);
+    if (new_ptr == NULL){
+      return new_ptr;
+    }
+    pthread_spin_lock(&mem_lock);
+
+    for(size_t i = 0; i < help_ptr->size; i++){
+      new_ptr[i] = ((char*)ptr)[i];
+    }
+
+    pthread_spin_unlock(&mem_lock);
+    free(ptr);
+    return new_ptr;
+  }
+
 }
 
 node* isAlreadyAvailable(size_t size){
@@ -254,3 +394,4 @@ void mergeFreeMemory(){
   }
 
 }
+
