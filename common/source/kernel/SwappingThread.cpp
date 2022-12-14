@@ -65,6 +65,13 @@ void SwappingThread::Run()
         ipt_lock_.acquire();
         ustl::list<SwapMemoryMapping>& smm = inverted_page_table[ppn_to_evict];
 
+        uint32 written = swapping_device_->writeData(
+                spn*PAGE_SIZE,
+                PAGE_SIZE,
+                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
+
+        assert(written != -1U);
+
         for(auto mapping: smm)
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
@@ -83,10 +90,6 @@ void SwappingThread::Run()
         }
 
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
-        swapping_device_->writeData(
-                spn*PAGE_SIZE,
-                PAGE_SIZE,
-                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
 
         ipt_lock_.release();
 
@@ -94,6 +97,12 @@ void SwappingThread::Run()
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
 
         getSwapDeviceMapLock().acquire();
+        uint32 read = swapping_device_->readData(
+                request.spn*PAGE_SIZE,
+                PAGE_SIZE,
+                (char*)ArchMemory::getIdentAddressOfPPN(request.ppn));
+        assert(read != -1U);
+
         ustl::list<SwapMemoryMapping>& amm = swap_device_map_[request.spn];
         for(auto mapping : amm)
         {
@@ -112,9 +121,7 @@ void SwappingThread::Run()
 
           mapping.arch_mem_->getArchMemoryLock().release();
         }
-        swapping_device_->readData(request.spn*PAGE_SIZE,
-                                   PAGE_SIZE,
-                                   (char*)ArchMemory::getIdentAddressOfPPN(request.ppn));
+
         getSwapDeviceMapLock().release();
       }
 
