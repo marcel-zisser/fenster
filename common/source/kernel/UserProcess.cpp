@@ -48,6 +48,17 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         shared_vpns_lock_(parent_process.shared_vpns_lock_.getName()),
         shared_vpns_(parent_process.shared_vpns_)
 {
+  parent_process.loader_->arch_memory_.getArchMemoryLock().acquire();
+  // map all shared virtual unmapped pages that they are copied to the forked process
+  for(auto x : shared_vpns_){ 
+    if(!parent_process.loader_->arch_memory_.isPageMapped(x.first)){
+      bool vpn = parent_process.loader_->arch_memory_.mapPage(x.first, PageManager::instance()->allocPPN(), 1);
+      assert(vpn != 0);
+      ArchMemoryMapping m =parent_process.loader_->arch_memory_.resolveMapping(x.first);
+      m.pt[m.pti].shared = x.second.shared;
+    }
+  }
+  parent_process.loader_->arch_memory_.getArchMemoryLock().release();
   fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
 

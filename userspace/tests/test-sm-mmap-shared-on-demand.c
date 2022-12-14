@@ -5,7 +5,7 @@
 #include "wait.h"
 #include "sched.h"
 
-#define LENGTH 500
+#define LENGTH 500*4096
 
 
 int main(){

@@ -112,30 +112,33 @@ void Loader::loadPage(pointer virtual_address)
     }
   }
   program_binary_lock_.release();
-  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
-  ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().acquire();
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  currentProcess->getThreadMapLock().acquire();
+  currentProcess->getSharedVpnsLock().acquire();
 
   if (!(virtual_address >= SHARED_START && virtual_address < SHARED_END)) {
     if (!found_page_content &&
         !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
       PageManager::instance()->freePPN(ppn);
       debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
-      ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
+      currentProcess->getSharedVpnsLock().release();
       ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
       currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       Syscall::exit(666);
     } 
-  } else if(!found_page_content && !((UserThread*)currentThread)->getUserProcess()->isSharedVPN(virt_page_start_addr / PAGE_SIZE)){
+  } else if(!found_page_content && !currentProcess->isSharedVPN(virt_page_start_addr / PAGE_SIZE)){
     PageManager::instance()->freePPN(ppn);
     debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
-    ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
+    currentProcess->getSharedVpnsLock().release();
     ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
     currentThread->loader_->arch_memory_.getArchMemoryLock().release();
     Syscall::exit(666);
-  } else if(((UserThread*)currentThread)->getUserProcess()->getSharedVpns()[virt_page_start_addr / PAGE_SIZE].shared == 1){
+  } else if(currentProcess->getSharedVpns()[virt_page_start_addr / PAGE_SIZE].shared == 1 && 
+            !currentProcess->getLoader()->arch_memory_.isPageMapped(virt_page_start_addr / PAGE_SIZE)){
+    // TODO: on demand mapping MAP_SHARED...
     debug(SHARED_MEM, "this address should be mapped to another page %p\n", virt_page_start_addr);
   }
-  ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
+  currentProcess->getSharedVpnsLock().release();
 
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
   if (!page_mapped)
@@ -143,12 +146,12 @@ void Loader::loadPage(pointer virtual_address)
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
     PageManager::instance()->freePPN(ppn);
   } else {
-    ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().acquire();
-    if (((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
+    currentProcess->getSharedVpnsLock().acquire();
+    if (currentProcess->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
     {
       ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
-    } else if(((UserThread*)currentThread)->getUserProcess()->isSharedVPN(virt_page_start_addr / PAGE_SIZE)){
-      UserProcess::shared_vpn prot = ((UserThread*)currentThread)->getUserProcess()->getSharedVpns()[virt_page_start_addr / PAGE_SIZE];
+    } else if(currentProcess->isSharedVPN(virt_page_start_addr / PAGE_SIZE)){
+      UserProcess::shared_vpn prot = currentProcess->getSharedVpns()[virt_page_start_addr / PAGE_SIZE];
       ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentThread->loader_->arch_memory_.page_map_level_4_, virt_page_start_addr / PAGE_SIZE);
       mapping.pt[mapping.pti].writeable = prot.writeable;
       mapping.pt[mapping.pti].execution_disabled = prot.executable;
@@ -156,9 +159,9 @@ void Loader::loadPage(pointer virtual_address)
       // TODO: readable...
       debug(SHARED_MEM, "mapped shared page to %d\n", ppn);
     }
-    ((UserThread*)currentThread)->getUserProcess()->getSharedVpnsLock().release();
+    currentProcess->getSharedVpnsLock().release();
   }
-  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
+  currentProcess->getThreadMapLock().release();
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
 }
 
