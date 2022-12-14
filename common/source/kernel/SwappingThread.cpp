@@ -53,8 +53,9 @@ void SwappingThread::Run()
   swapping_lock_.acquire();
   while (true)
   {
+    debug(SWAPPING_THREAD, "SWAPPING THREAD GOING TO SLEEP\n");
     swapping_start_.wait();
-
+    debug(SWAPPING_THREAD, "SWAPPING THREAD WAKING UP\n");
     for(auto request : swap_request_list_)
     {
       size_t ppn_to_evict = current_pra_->findPageToEvict();

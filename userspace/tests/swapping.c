@@ -13,34 +13,51 @@ int main()
   swappingTest();
 }
 
-void spamPages()
+void spamPages2()
 {
-  char array[999*4096];
+  char array[1000*4096];
 
-  for(int i = 0; i < (998*4095); i += 2000)
+  for(int i = 0; i < (1000*4096); i++)
   {
     array[i] = 'a';
   }
 
-  for(int i = 0; i < (998*4095); i += 2000)
+  for(int i = 0; i < (1000*4096); i += 409600/4)
   {
-   printf("%c", array[i]);
+   printf("%c\n", array[i]);
   }
   printf("Array address: %p", array);
-  getchar();
+}
+
+void spamPages()
+{
+  char array[1000*4096];
+
+  for(int i = 0; i < (1000*4096); i++)
+  {
+    array[i] = 'a';
+  }
+
+  for(int i = 0; i < (1000*4096); i += (1000*4096)/4)
+  {
+    printf("%p %c\n", &array[i], array[i]);
+  }
+  printf("Array address: %p", array);
 }
 
 void swappingTest()
 {
-  pthread_t thread;
+  pthread_t thread1;
+  pthread_t thread2;
   pthread_attr_t attr;
 
   pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, 1000*4096);
+  pthread_attr_setstacksize(&attr, 1001*4096);
 
 
-  pthread_create(&thread, &attr, PTHREAD_FUNCTION_CAST(&spamPages), NULL);
+  pthread_create(&thread1, &attr, PTHREAD_FUNCTION_CAST(&spamPages), NULL);
 
-  pthread_join(thread, NULL);
+  pthread_join(thread1, NULL);
+
 
 }
