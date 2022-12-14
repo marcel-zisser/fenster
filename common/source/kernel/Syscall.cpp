@@ -712,7 +712,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   virtual_page = current_process->getRandomVPN(1, 0);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
-  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   new_loader->arch_memory_.getArchMemoryLock().release();
 
   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
