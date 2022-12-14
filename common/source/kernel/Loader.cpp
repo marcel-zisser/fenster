@@ -110,12 +110,13 @@ void Loader::loadPage(pointer virtual_address)
   }
   program_binary_lock_.release();
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
-  if(!found_page_content && !((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
-  {
-    PageManager::instance()->freePPN(ppn);
-    debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
-    ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
-    Syscall::exit(666);
+  if (!(virtual_address >= HEAP_START && virtual_address < HEAP_END && virtual_address < this->brk_addr_)) {
+    if (!found_page_content &&
+        !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
+      PageManager::instance()->freePPN(ppn);
+      debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
+      ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
+      Syscall::exit(666);}
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);

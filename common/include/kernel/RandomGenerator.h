@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Mutex.h"
+#include "debug.h"
 
 class RandomGenerator{
   public:
@@ -13,5 +14,6 @@ class RandomGenerator{
   private:
     RandomGenerator();
     static RandomGenerator* instance_;
+    static size_t start_state;
     Mutex rand_mutex_;
 };
