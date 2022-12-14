@@ -26,9 +26,8 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
-  parent_arch_memory.arch_memory_lock_.acquire();
-
   page_map_level_4_ = PageManager::instance()->allocPPN();
+  parent_arch_memory.arch_memory_lock_.acquire();
 
   auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
   auto *child_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(page_map_level_4_);
@@ -113,6 +112,9 @@ bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
 
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+  assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
   ArchMemoryMapping m = resolveMapping(virtual_page);
   assert(m.page_ppn != 0);
@@ -121,16 +123,9 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   m.pt[m.pti].present = 0;
 
   if(m.pt[m.pti].swapped == 0) {
-    SwappingThread::instance()->getIPTLock().acquire();
     SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
-    SwappingThread::instance()->getIPTLock().release();
-
   } else {
-    SwappingThread::instance()->getSwapDeviceMapLock().acquire();
     SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
-    SwappingThread::instance()->getSwapDeviceMapLock().release();
-    m.pt[m.pti].swapped = 0;
-    return true;
   }
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
@@ -178,36 +173,52 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 
 bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
 {
-  assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+//  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+//  assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
+
+  uint32 pdpt_ppn = PageManager::instance()->allocPPN();
+  uint32 pd_ppn = PageManager::instance()->allocPPN();
+  uint32 pt_ppn = PageManager::instance()->allocPPN();
+
+  SwappingThread::instance()->getIPTLock().acquire();
+  arch_memory_lock_.acquire();
   ArchMemoryMapping m = resolveMapping(page_map_level_4_, virtual_page);
   assert((m.page_size == 0) || (m.page_size == PAGE_SIZE));
 
   if (m.pdpt_ppn == 0)
   {
-    m.pdpt_ppn = PageManager::instance()->allocPPN();
+    m.pdpt_ppn = pdpt_ppn;
     insert<PageMapLevel4Entry>((pointer) m.pml4, m.pml4i, m.pdpt_ppn, 1, 0, 1, 1);
+  } else {
+    PageManager::instance()->freePPN(pdpt_ppn);
   }
 
   if (m.pd_ppn == 0)
   {
-    m.pd_ppn = PageManager::instance()->allocPPN();
+    m.pd_ppn = pd_ppn;
     insert<PageDirPointerTablePageDirEntry>(getIdentAddressOfPPN(m.pdpt_ppn), m.pdpti, m.pd_ppn, 1, 0, 1, 1);
+  } else {
+    PageManager::instance()->freePPN(pd_ppn);
   }
 
   if (m.pt_ppn == 0)
   {
-    m.pt_ppn = PageManager::instance()->allocPPN();
+    m.pt_ppn = pt_ppn;
     insert<PageDirPageTableEntry>(getIdentAddressOfPPN(m.pd_ppn), m.pdi, m.pt_ppn, 1, 0, 1, 1);
+  } else {
+    PageManager::instance()->freePPN(pt_ppn);
   }
 
   if (m.page_ppn == 0)
   {
-    SwappingThread::instance()->getIPTLock().acquire();
     SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
+    arch_memory_lock_.release();
     SwappingThread::instance()->getIPTLock().release();
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
+  arch_memory_lock_.release();
+  SwappingThread::instance()->getIPTLock().release();
 
   return false;
 }
@@ -227,6 +238,7 @@ bool ArchMemory::isPageMapped(uint64 virtual_page)
 
 ArchMemory::~ArchMemory()
 {
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   assert(currentThread->kernel_registers_->cr3 != page_map_level_4_ * PAGE_SIZE && "thread deletes its own arch memory");
 
   PageMapLevel4Entry* pml4 = (PageMapLevel4Entry*) getIdentAddressOfPPN(page_map_level_4_);
@@ -256,14 +268,10 @@ ArchMemory::~ArchMemory()
                 pt[pti].present = 0;
 
                 if (pt[pti].swapped == 0) {
-                  SwappingThread::instance()->getIPTLock().acquire();
                   SwappingThread::instance()->removeFromInvertedPageTable(pt[pti].page_ppn, this);
-                  SwappingThread::instance()->getIPTLock().release();
                 } else {
                   pt[pti].swapped = 0;
-                  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
                   SwappingThread::instance()->removeFromSwapDeviceMap(pt[pti].page_ppn, this);
-                  SwappingThread::instance()->getSwapDeviceMapLock().release();
                 }
 
               }
@@ -489,17 +497,16 @@ bool ArchMemory::handleCOW(size_t address) {
   if (number_of_references > 1) {
     SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
     SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
-    SwappingThread::instance()->getIPTLock().release();
 
     auto new_entry = getIdentAddressOfPPN(ppn);
     auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
     memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);
   }
   else if (number_of_references == 1) {
-    SwappingThread::instance()->getIPTLock().release();
     PageManager::instance()->freePPN(ppn);
     ppn = mapping.page_ppn; // keep the previous page
   }
+  SwappingThread::instance()->getIPTLock().release();
 
   assert(number_of_references > 0 &&
          "reference count for a page should not be below one - for now");
@@ -514,22 +521,25 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
+
+  uint64 ppn = PageManager::instance()->allocPPN();
+
   arch_memory_lock_.acquire();
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].swapped == 0)
   {
+    PageManager::instance()->freePPN(ppn);
     arch_memory_lock_.release();
     return false;
   }
   arch_memory_lock_.release();
-
-  uint64 ppn = PageManager::instance()->allocPPN();
   Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
   SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
   SwappingThread::instance()->getSwappingActive().signal();
   debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
+
   swapping_done.waitAndRelease();
 
   return true;

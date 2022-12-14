@@ -149,7 +149,7 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
   if((size_t)pathname >= USER_BREAK)
     return;
 
-  ScopeLock lock(VfsSyscall::getVfsLock());
+  //ScopeLock lock(VfsSyscall::getVfsLock());
   VfsSyscall::readdir(pathname, buffer, size);
 }
 
@@ -706,19 +706,19 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   ((UserThread *) currentThread)->createUserRegistersAndStack();
 
   //Map the ppn to a vpn (for the arguments)
+  SwappingThread::instance()->getIPTLock().acquire();
   new_loader->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_page = current_process->getRandomVPN(1, 0);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  new_loader->arch_memory_.getArchMemoryLock().release();
 
   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
   debug(EXECV, "Page start %p\n", top_of_virtual_page);
-
-  new_loader->arch_memory_.getArchMemoryLock().release();
 
   //Putting VirtualPage for the arguments into the mapped page list to get unmapped if thread gets destroyed
   if (virtual_page != 0){

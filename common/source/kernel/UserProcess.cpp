@@ -124,9 +124,13 @@ UserProcess::~UserProcess() {
   assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
   debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
 
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   delete loader_;
   loader_ = nullptr;
   debug(USERPROCESS, "Deleted loader\n");
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
 
   if (fd_ != -1)
     VfsSyscall::close(fd_);
