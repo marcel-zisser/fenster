@@ -337,8 +337,8 @@ ArchMemory::~ArchMemory()
                 if (pt[pti].swapped == 0) {
                   SwappingThread::instance()->removeFromInvertedPageTable(pt[pti].page_ppn, this);
                 } else {
-                  pt[pti].swapped = 0;
                   SwappingThread::instance()->removeFromSwapDeviceMap(pt[pti].page_ppn, this);
+                  pt[pti].swapped = 0;
                 }
               }
               pd[pdi].pt.present = 0;
@@ -359,7 +359,6 @@ ArchMemory::~ArchMemory()
 
 pointer ArchMemory::checkAddressValid(uint64 vaddress_to_check)
 {
-  assert(arch_memory_lock_.isHeldBy(currentThread));
   ArchMemoryMapping m = resolveMapping(page_map_level_4_, vaddress_to_check / PAGE_SIZE);
   if (m.page != 0)
   {
