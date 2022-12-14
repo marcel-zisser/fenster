@@ -158,5 +158,7 @@ private:
   ArchMemory(ArchMemory const &src);
   ArchMemory &operator=(ArchMemory const &src);
 
+  size_t findNumberOfRequiredPPNs(ArchMemory &a_mem);
+
 };
 

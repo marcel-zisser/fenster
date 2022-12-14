@@ -27,9 +27,39 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
   page_map_level_4_ = PageManager::instance()->allocPPN();
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  parent_arch_memory.arch_memory_lock_.acquire();
+  ustl::list<uint32> reservedPPNs;
+  size_t number_of_required_ppns = 0;
+  size_t number_of_required_ppns_check = 0;
+
+  do{
+    parent_arch_memory.arch_memory_lock_.acquire();
+    number_of_required_ppns = findNumberOfRequiredPPNs(parent_arch_memory);
+    parent_arch_memory.arch_memory_lock_.release();
+
+    for(size_t i = 0; i < number_of_required_ppns; i++)
+    {
+      reservedPPNs.push_back(PageManager::instance()->allocPPN());
+    }
+
+    SwappingThread::instance()->getIPTLock().acquire();
+    SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+    parent_arch_memory.arch_memory_lock_.acquire();
+
+    number_of_required_ppns_check = findNumberOfRequiredPPNs(parent_arch_memory);
+
+    if (number_of_required_ppns != number_of_required_ppns_check)
+    {
+      for(auto ppn : reservedPPNs)
+        PageManager::instance()->freePPN(ppn);
+
+      reservedPPNs.clear();
+
+      parent_arch_memory.arch_memory_lock_.release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
+      SwappingThread::instance()->getIPTLock().release();
+    }
+  } while(number_of_required_ppns != number_of_required_ppns_check);
+
 
   auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
   auto *child_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(page_map_level_4_);
@@ -39,7 +69,8 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
   {
     if (parent_pml4[pml4_counter].present == 1)
     {
-      child_pml4[pml4_counter].page_ppn = PageManager::instance()->allocPPN();
+      child_pml4[pml4_counter].page_ppn = uint64(reservedPPNs.front());
+      reservedPPNs.pop_front();
 
       auto *parent_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(parent_pml4[pml4_counter].page_ppn);
       auto *child_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(child_pml4[pml4_counter].page_ppn);
@@ -49,7 +80,8 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       {
         if (parent_pdpt[pdpt_counter].pd.present == 1)
         {
-          child_pdpt[pdpt_counter].pd.page_ppn = PageManager::instance()->allocPPN();
+          child_pdpt[pdpt_counter].pd.page_ppn = uint64(reservedPPNs.front());
+          reservedPPNs.pop_front();
 
           auto *parent_pd = (PageDirEntry *) getIdentAddressOfPPN(parent_pdpt[pdpt_counter].pd.page_ppn);
           auto *child_pd = (PageDirEntry *) getIdentAddressOfPPN(child_pdpt[pdpt_counter].pd.page_ppn);
@@ -59,7 +91,8 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
           {
             if (parent_pd[pd_counter].pt.present == 1)
             {
-              child_pd[pd_counter].pt.page_ppn = PageManager::instance()->allocPPN();
+              child_pd[pd_counter].pt.page_ppn = uint64(reservedPPNs.front());
+              reservedPPNs.pop_front();
 
               auto *parent_pt = (PageTableEntry *) getIdentAddressOfPPN(parent_pd[pd_counter].pt.page_ppn);
               auto *child_pt = (PageTableEntry *) getIdentAddressOfPPN(child_pd[pd_counter].pt.page_ppn);
@@ -91,10 +124,44 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
       }
     }
   }
+
   parent_arch_memory.arch_memory_lock_.release();
   SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getIPTLock().release();
 }
+
+size_t ArchMemory::findNumberOfRequiredPPNs(ArchMemory &a_mem) {
+  size_t retVal = 0;
+
+  auto *a_mem_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(a_mem.page_map_level_4_);
+  for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES / 2; pml4_counter++)
+  {
+    if (a_mem_pml4[pml4_counter].present == 1)
+    {
+      retVal++;
+
+      auto *a_mem_pdpt = (PageDirPointerTableEntry *) getIdentAddressOfPPN(a_mem_pml4[pml4_counter].page_ppn);
+      for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++)
+      {
+        if (a_mem_pdpt[pdpt_counter].pd.present == 1)
+        {
+          retVal++;
+
+          auto *parent_pd = (PageDirEntry *) getIdentAddressOfPPN(a_mem_pdpt[pdpt_counter].pd.page_ppn);
+          for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)
+          {
+            if (parent_pd[pd_counter].pt.present == 1)
+            {
+              retVal++;
+            }
+          }
+        }
+      }
+    }
+  }
+  return retVal;
+}
+
 
 template<typename T>
 bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
