@@ -18,6 +18,7 @@ PageTableEntry kernel_page_table[8 * PAGE_TABLE_ENTRIES] __attribute__((aligned(
 
 ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 {
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   page_map_level_4_ = PageManager::instance()->allocPPN();
   PageMapLevel4Entry* new_pml4 = (PageMapLevel4Entry*) getIdentAddressOfPPN(page_map_level_4_);
   memcpy((void*) new_pml4, (void*) kernel_page_map_level_4, PAGE_SIZE);
@@ -25,7 +26,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 }
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
-
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   page_map_level_4_ = PageManager::instance()->allocPPN();
   ustl::list<uint32> reservedPPNs;
   size_t number_of_required_ppns = 0;
@@ -240,6 +241,7 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
 {
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
 
   uint32 pdpt_ppn = PageManager::instance()->allocPPN();
   uint32 pd_ppn = PageManager::instance()->allocPPN();
@@ -546,6 +548,7 @@ size_t ArchMemory::getMappedPagesCount() {
 }
 
 bool ArchMemory::handleCOW(size_t address) {
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint64 ppn = PageManager::instance()->allocPPN();
 
   arch_memory_lock_.acquire();
@@ -588,7 +591,7 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
-
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint64 ppn = PageManager::instance()->allocPPN();
   SwappingThread::instance()->getSwappingLock().acquire();
   arch_memory_lock_.acquire();
@@ -602,7 +605,6 @@ bool ArchMemory::handleSwapped(size_t address) {
     return false;
   }
 
-  {
     Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
 
     SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
@@ -610,7 +612,6 @@ bool ArchMemory::handleSwapped(size_t address) {
     SwappingThread::instance()->getSwappingActive().signal();
     debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
     swapping_done.waitAndRelease();
-  }
 
   return true;
 }
