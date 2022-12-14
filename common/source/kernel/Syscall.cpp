@@ -127,9 +127,11 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_brk:
       SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
       return_value = brk((void*)arg1);
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
       SwappingThread::instance()->getIPTLock().release();
       break;
     default:
@@ -895,6 +897,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 
 void* Syscall::sbrk(size_t increment){
   SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
   int64_t signed_increment = (int64_t) increment;
   debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
@@ -911,6 +914,7 @@ void* Syscall::sbrk(size_t increment){
   }
 
   ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getIPTLock().release();
   return (void*)prev_addr;
 }

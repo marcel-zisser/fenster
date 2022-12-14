@@ -27,6 +27,8 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
 
   page_map_level_4_ = PageManager::instance()->allocPPN();
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   parent_arch_memory.arch_memory_lock_.acquire();
 
   auto *parent_pml4 = (PageMapLevel4Entry *) getIdentAddressOfPPN(parent_arch_memory.page_map_level_4_);
@@ -75,15 +77,11 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
 
                   if (parent_pt[pt_counter].present == 1)
                   {
-                    SwappingThread::instance()->getIPTLock().acquire();
                     SwappingThread::instance()->insertIntoInvertedPageTable(parent_pt[pt_counter].page_ppn, this, pml4_counter, pdpt_counter, pd_counter, pt_counter);
-                    SwappingThread::instance()->getIPTLock().release();
                   }
                   else if(parent_pt[pt_counter].swapped == 1)
                   {
-                    SwappingThread::instance()->getSwapDeviceMapLock().acquire();
                     SwappingThread::instance()->insertIntoSwapDeviceMap(parent_pt[pt_counter].page_ppn, this, pml4_counter, pdpt_counter, pd_counter, pt_counter);
-                    SwappingThread::instance()->getSwapDeviceMapLock().release();
                   }
                 }
               }
@@ -94,6 +92,8 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
     }
   }
   parent_arch_memory.arch_memory_lock_.release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
 }
 
 template<typename T>
