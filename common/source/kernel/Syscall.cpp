@@ -708,7 +708,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   ((UserThread *) currentThread)->createUserRegistersAndStack();
 
   //Map the ppn to a vpn (for the arguments)
-  SwappingThread::instance()->getIPTLock().acquire();
   new_loader->arch_memory_.getArchMemoryLock().acquire();
 
   virtual_page = current_process->getRandomVPN(1, 0);
@@ -749,8 +748,12 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   delete old_user_registers;
   old_user_registers = 0;
 
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   delete old_loader;
   old_loader = 0;
+  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
 
   debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);

@@ -63,6 +63,46 @@ UserProcess::UserProcess(UserProcess &parent_process) :
   }
 }
 
+UserProcess::~UserProcess() {
+  assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
+  debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
+
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  delete loader_;
+  loader_ = nullptr;
+  debug(USERPROCESS, "Deleted loader\n");
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
+  if (fd_ != -1)
+    VfsSyscall::close(fd_);
+
+  if (exec_fd_ != -1)
+    VfsSyscall::close(exec_fd_);
+
+  delete fs_info_;
+  fs_info_ = nullptr;
+  debug(USERPROCESS, "Deleted file system info\n");
+
+  for (auto fd_pair : local_fd_map_){
+    fd_pair.second->closeDescriptor();
+    delete fd_pair.second;
+  }
+
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  for (auto & waiting_process_cond : waiting_cond_list_) {
+    waiting_process_cond->signal();
+  }
+
+  debug(USERPROCESS, "Deleted the local fd map\n");
+  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
+  ProcessRegistry::instance()->getProcessMapLock().release();
+
+  if (is_initialized_)
+    ProcessRegistry::instance()->processExit();
+}
+
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
@@ -118,46 +158,6 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
 
   debug(USERPROCESS, "[%ld] Thread added: %ld, Active threads: %zu\n", getPid(), child_thread->getTID(), active_threads);
   return child_thread;
-}
-
-UserProcess::~UserProcess() {
-  assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
-  debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
-
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  delete loader_;
-  loader_ = nullptr;
-  debug(USERPROCESS, "Deleted loader\n");
-  SwappingThread::instance()->getSwapDeviceMapLock().release();
-  SwappingThread::instance()->getIPTLock().release();
-
-  if (fd_ != -1)
-    VfsSyscall::close(fd_);
-
-  if (exec_fd_ != -1)
-    VfsSyscall::close(exec_fd_);
-
-  delete fs_info_;
-  fs_info_ = nullptr;
-  debug(USERPROCESS, "Deleted file system info\n");
-
-  for (auto fd_pair : local_fd_map_){
-    fd_pair.second->closeDescriptor();
-    delete fd_pair.second;
-  }
-
-  ProcessRegistry::instance()->getProcessMapLock().acquire();
-  for (auto & waiting_process_cond : waiting_cond_list_) {
-    waiting_process_cond->signal();
-  }
-
-  debug(USERPROCESS, "Deleted the local fd map\n");
-  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
-  ProcessRegistry::instance()->getProcessMapLock().release();
-
-  if (is_initialized_)
-    ProcessRegistry::instance()->processExit();
 }
 
 void UserProcess::processExit(size_t exit_code) {
