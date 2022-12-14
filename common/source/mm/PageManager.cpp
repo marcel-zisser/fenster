@@ -197,7 +197,7 @@ bool PageManager::reservePages(uint32 ppn, uint32 num)
 
 uint32 PageManager::allocPPN(uint32 page_size)
 {
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  //assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint32 p;
   uint32 found = 0;
 
