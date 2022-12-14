@@ -123,14 +123,14 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = link((const char* )arg1, (const char*)arg2);
       break;
     case sc_sbrk:
-      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
       return_value = (size_t)sbrk(arg1);
-      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
       break;
     case sc_brk:
+      SwappingThread::instance()->getIPTLock().acquire();
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
       return_value = brk((void*)arg1);
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getIPTLock().release();
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -894,6 +894,8 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 }
 
 void* Syscall::sbrk(size_t increment){
+  SwappingThread::instance()->getIPTLock().acquire();
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
   int64_t signed_increment = (int64_t) increment;
   debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
 
@@ -902,14 +904,15 @@ void* Syscall::sbrk(size_t increment){
 
   pointer prev_addr = currentLoader->brk_addr_;
 
-
-
   if (brk((void*)(prev_addr + signed_increment)) == -1){
+    ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+    SwappingThread::instance()->getIPTLock().release();
     return (void*)-1;
   }
 
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getIPTLock().release();
   return (void*)prev_addr;
-
 }
 
 

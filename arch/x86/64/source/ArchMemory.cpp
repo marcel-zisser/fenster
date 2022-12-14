@@ -112,9 +112,8 @@ bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
 
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
-  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
-  assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
-
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when unmapping a page!");
+  assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "Swap Device Map should be locked by calling thread when unmapping a page!");
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
   ArchMemoryMapping m = resolveMapping(virtual_page);
   assert(m.page_ppn != 0);
@@ -173,8 +172,8 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 
 bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
 {
-//  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
-//  assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when mapping a page!");
+  assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
 
   uint32 pdpt_ppn = PageManager::instance()->allocPPN();
@@ -534,13 +533,15 @@ bool ArchMemory::handleSwapped(size_t address) {
     return false;
   }
   arch_memory_lock_.release();
-  Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
-  SwappingThread::instance()->getSwappingLock().acquire();
-  SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
-  SwappingThread::instance()->getSwappingActive().signal();
-  debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
+  {
+    Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
+    SwappingThread::instance()->getSwappingLock().acquire();
+    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
+    SwappingThread::instance()->getSwappingActive().signal();
+    debug(SWAPPING_THREAD, "SWAP IN REQUESTED\n");
 
-  swapping_done.waitAndRelease();
+    swapping_done.waitAndRelease();
+  }
 
   return true;
 }
