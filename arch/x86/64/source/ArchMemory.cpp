@@ -172,8 +172,6 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 
 bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access)
 {
-  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when mapping a page!");
-  assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when mapping a page!");
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
 
   uint32 pdpt_ppn = PageManager::instance()->allocPPN();
