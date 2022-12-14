@@ -167,6 +167,9 @@ void *realloc(void *ptr, size_t size)
   if(size < help_ptr->size && (help_ptr->size - size) < sizeof(node)){ //NOT enough size left for new node
     pthread_spin_unlock(&mem_lock);
     char* new_ptr = malloc(size);
+    if (new_ptr == NULL){
+      return new_ptr;
+    }
     pthread_spin_lock(&mem_lock);
 
     for(size_t i = 0; i < size; i++){
@@ -230,6 +233,9 @@ void *realloc(void *ptr, size_t size)
   } else { //MALLOC->COPY->FREEOLD
     pthread_spin_unlock(&mem_lock);
     char* new_ptr = malloc(size);
+    if (new_ptr == NULL){
+      return new_ptr;
+    }
     pthread_spin_lock(&mem_lock);
 
     for(size_t i = 0; i < help_ptr->size; i++){
