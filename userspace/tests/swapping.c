@@ -12,8 +12,8 @@ void swappingTestMultithread();
 
 int main()
 {
-  // swappingTest();
-  // swappingTestRecursive();
+//   swappingTest();
+//  swappingTestRecursive();
   swappingTestMultithread();
 }
 

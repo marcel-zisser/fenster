@@ -117,20 +117,21 @@ void Loader::loadPage(pointer virtual_address)
     ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
     Syscall::exit(666);
   }
-  currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
+  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
   if (!page_mapped)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
     PageManager::instance()->freePPN(ppn);
   } else {
+    ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
     if (((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
     {
       ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
     }
+    ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
   }
-  currentThread->loader_->arch_memory_.getArchMemoryLock().release();
-  ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
+
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
 }
 

@@ -143,12 +143,16 @@ void UserThread::preDestructor(){
   mutex_schedule_ = nullptr;
   mutex_sleeper_pointer_ = nullptr;
 
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   loader_->arch_memory_.getArchMemoryLock().acquire();
   for(auto vpn : virtual_pages_list_)
   {
     loader_->arch_memory_.unmapPage(vpn);
   }
   loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
 
   virtual_pages_list_.clear();
   debug(USERTHREAD, "Unmapped all VPNs for UserThread %zu\n", getTID());
@@ -218,18 +222,18 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
 
   size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
-  loader_->arch_memory_.getArchMemoryLock().acquire();
-
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
+  loader_->arch_memory_.getArchMemoryLock().acquire();
 
   if (stack_addr && (pointer)stack_addr < USER_BREAK) {
     virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
-
+  loader_->arch_memory_.getArchMemoryLock().release();
 
   bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
@@ -250,8 +254,6 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
                                    (void*)stack_pointer, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
-  loader_->arch_memory_.getArchMemoryLock().release();
 }
 
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
