@@ -499,6 +499,8 @@ bool ArchMemory::handleCOW(size_t address) {
     SwappingThread::instance()->getIPTLock().release();
     PageManager::instance()->freePPN(ppn);
     ppn = mapping.page_ppn; // keep the previous page
+  } else {
+    SwappingThread::instance()->getIPTLock().release();
   }
 
   assert(number_of_references > 0 &&

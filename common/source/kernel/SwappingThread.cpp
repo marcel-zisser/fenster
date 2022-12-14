@@ -62,7 +62,9 @@ void SwappingThread::Run()
       if (request.spn == -1ULL && request.ppn == -1ULL)
       {
         size_t spn = allocSPN();
-        ipt_lock_.acquire();
+
+        getIPTLock().acquire();
+        getSwapDeviceMapLock().acquire();
         ustl::list<SwapMemoryMapping>& smm = inverted_page_table[ppn_to_evict];
 
         uint32 written = swapping_device_->writeData(
@@ -79,23 +81,21 @@ void SwappingThread::Run()
           pte[mapping.pti_].present = 0;
           pte[mapping.pti_].page_ppn = spn;
           pte[mapping.pti_].swapped = 1;
+          mapping.arch_mem_->getArchMemoryLock().release();
 
           removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
 
-          getSwapDeviceMapLock().acquire();
-          insertIntoSwapDeviceMap(spn, mapping);
-          getSwapDeviceMapLock().release();
 
-          mapping.arch_mem_->getArchMemoryLock().release();
+          insertIntoSwapDeviceMap(spn, mapping);
         }
 
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
-
-        ipt_lock_.release();
-
+        getSwapDeviceMapLock().release();
+        getIPTLock().release();
       } else {
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
 
+        getIPTLock().acquire();
         getSwapDeviceMapLock().acquire();
         uint32 read = swapping_device_->readData(
                 request.spn*PAGE_SIZE,
@@ -112,17 +112,16 @@ void SwappingThread::Run()
           pte[mapping.pti_].page_ppn = request.ppn;
           pte[mapping.pti_].swapped = 0;
           pte[mapping.pti_].present = 1;
+          mapping.arch_mem_->getArchMemoryLock().release();
 
           removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
 
-          getIPTLock().acquire();
+
           insertIntoInvertedPageTable(request.ppn, mapping);
-          getIPTLock().release();
 
-          mapping.arch_mem_->getArchMemoryLock().release();
         }
-
         getSwapDeviceMapLock().release();
+        getIPTLock().release();
       }
 
       request.swapping_done_.signal();
