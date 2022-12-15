@@ -126,6 +126,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = (size_t)sbrk(arg1);
       break;
     case sc_brk:
+      SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->getIPTLock().acquire();
       SwappingThread::instance()->getSwapDeviceMapLock().acquire();
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
@@ -133,6 +134,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
       SwappingThread::instance()->getSwapDeviceMapLock().release();
       SwappingThread::instance()->getIPTLock().release();
+      SwappingThread::instance()->getSwappingLock().release();
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -747,12 +749,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   delete old_user_registers;
   old_user_registers = 0;
 
+  SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->getIPTLock().acquire();
   SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   delete old_loader;
   old_loader = 0;
-  SwappingThread::instance()->getIPTLock().release();
   SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwappingLock().release();
 
   debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);
@@ -898,6 +902,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 }
 
 void* Syscall::sbrk(size_t increment){
+  SwappingThread::instance()->getSwappingLock().acquire();
   SwappingThread::instance()->getIPTLock().acquire();
   SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
@@ -912,12 +917,14 @@ void* Syscall::sbrk(size_t increment){
   if (brk((void*)(prev_addr + signed_increment)) == -1){
     ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
     SwappingThread::instance()->getIPTLock().release();
+    SwappingThread::instance()->getSwappingLock().release();
     return (void*)-1;
   }
 
   ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
   SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwappingLock().release();
   return (void*)prev_addr;
 }
 
