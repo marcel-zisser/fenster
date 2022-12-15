@@ -4,7 +4,7 @@
 #include "tests/test-suite.h"
 
 int main(){
-  int fd1 = shm_open("/abc", O_RDWR, 0);
+  int fd1 = shm_open("/abc", O_RDWR | O_CREAT, 0);
   printf("1: %d\n", fd1);
   ASSERT_TRUE(fd1 != -1, "shm_open wasnt correct");
   int fd2 = shm_open("/abc", O_RDWR, 0);

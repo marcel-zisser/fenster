@@ -1013,18 +1013,29 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
 
   debug(SHARED_MEM, "%s\n", path_.c_str());
   SharedMemoryManager::instance()->getShmMapLock().acquire();
-  currentProcess->getLocalFdMapLock().acquire();
-  if(SharedMemoryManager::instance()->isAvailable(path_)){
-    shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
-    debug(SHARED_MEM, "sess");
+  if(oflag & O_CREAT){
+    if(SharedMemoryManager::instance()->isAvailable(path_)){
+      if(oflag & O_EXCL){
+        SharedMemoryManager::instance()->getShmMapLock().release(); 
+        return -1;
+      }
+      shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
+    } else {
+      shm_object = new SharedMemoryObject(path);
+      SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
+    }
   } else {
-    shm_object = new SharedMemoryObject(path);
-    SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
+    if(!SharedMemoryManager::instance()->isAvailable(path_)){
+      SharedMemoryManager::instance()->getShmMapLock().release(); 
+      return -1;
+    }
+    shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
   }
+  currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
+  currentProcess->getLocalFdMapLock().release();
   fd = decryptor->getLocalFd();
   debug(SHARED_MEM, "return shm with fd %d and obj %p\n", fd, shm_object);
-  currentProcess->getLocalFdMapLock().release();
   SharedMemoryManager::instance()->getShmMapLock().release();
   return fd;
 }

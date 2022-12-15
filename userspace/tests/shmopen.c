@@ -12,7 +12,7 @@ int main(){
 }
 
 void openTwice(){
-  int fd1 = shm_open("/abc", O_RDWR, 0);
+  int fd1 = shm_open("/abc", O_CREAT | O_RDWR, 0);
   printf("1: %d\n", fd1);
   ASSERT_TRUE(fd1 != -1, "shm_open wasnt correct");
   int fd2 = shm_open("/abc", O_RDWR, 0);
@@ -29,10 +29,10 @@ void checkArgs(){
   fd = shm_open("/abc", 0, 0);
   ASSERT_TRUE(fd == -1, "shm_open failed, O_RDONLY or O_RDWR is missing");
 
-  fd = shm_open("/abc", O_RDWR, 0);
+  fd = shm_open("/abc", O_RDWR | O_CREAT, 0);
   ASSERT_TRUE(fd != -1, "shm_open failed, this shouldn't fail");
 
-  fd = shm_open("/abc", O_RDONLY, 0);
+  fd = shm_open("/abc", O_RDONLY | O_CREAT, 0);
   ASSERT_TRUE(fd != -1, "shm_open failed, this shouldn't fail");
 
   fd = shm_open("/abc", O_RDONLY | O_CREAT, 0);
@@ -60,4 +60,7 @@ void checkArgs(){
 
   ok = shm_unlink(str_null);
   ASSERT_TRUE(ok == -1, "shm_open failed, str is NULL");
+
+  fd = shm_open("/cfrtzvguhoijp", O_RDONLY, 0);
+  ASSERT_TRUE(fd == -1, "shm_open failed, O_CREAT wasn't defined and object doesnt exist");
 }
