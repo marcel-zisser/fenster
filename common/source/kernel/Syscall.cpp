@@ -232,13 +232,13 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-//  current_process->getLocalFdMapLock().acquire();
+  current_process->getLocalFdMapLock().acquire();
   DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
   if (!fd_pair) {
-//    current_process->getLocalFdMapLock().release();
+    current_process->getLocalFdMapLock().release();
     return -1;
   }
-//  current_process->getLocalFdMapLock().release();
+  current_process->getLocalFdMapLock().release();
 
   size_t num_read = 0;
 
