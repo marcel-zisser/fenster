@@ -5,16 +5,35 @@
 
 void checkArgs();
 void openTwice();
+void openMmap();
 
 int main(){
   // checkArgs();
-  openTwice();
+  // openTwice();
+  openMmap();
+}
+
+void openMmap(){
+  int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
+
+  int* map = (int*)mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  ASSERT_TRUE(map != (int*)-1, "mmap returned an error");
+  map[0] = 5;
+  ASSERT_TRUE(map[0] == 5, "map wasn't written right");
+  printf("Done\n");
+  printf("Going to free memory now");
+
+  int ok = munmap(map, 4096);
+  ASSERT_TRUE(ok != -1, "munmap returned an error");
+  ok = shm_unlink("/sess");
+  ASSERT_TRUE(ok != -1, "shm_unlink returned an error");
+  printf("no memory should be allocated anymore");
 }
 
 void openTwice(){
   int fd1 = shm_open("/abc", O_CREAT | O_RDWR, 0);
   printf("1: %d\n", fd1);
-  ASSERT_TRUE(fd1 != -1, "shm_open wasnt correct");
+  ASSERT_TRUE(fd1 != -1, "shm_open returned an error");
   int fd2 = shm_open("/abc", O_RDWR, 0);
   printf("2: %d\n", fd2);
   ASSERT_TRUE(fd2 != -1, "shm_open wasnt correct");

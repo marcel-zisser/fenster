@@ -9,6 +9,15 @@ class SharedMemoryObject{
   SharedMemoryObject(const char* path);
   ArchMemory arch_memory_;
 
+  Mutex &getArchMemoryLock();
+
+  void increaseReferenceCount();
+  size_t getReferenceCount();
+  void decreaseReferenceCount();
+
   private:
   ustl::string path_;
+  Mutex arch_memory_lock_;
+
+  size_t references_;
 };
