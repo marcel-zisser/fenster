@@ -80,6 +80,32 @@ UserThread::~UserThread()
   // Some Contents moved to Pre-Destructor
 }
 
+void UserThread::preDestructor(){
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %zu\n", this->getTID());
+
+  mutex_schedule_ = nullptr;
+  mutex_sleeper_pointer_ = nullptr;
+
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  loader_->arch_memory_.getArchMemoryLock().acquire();
+  for(auto vpn : virtual_pages_list_)
+  {
+    loader_->arch_memory_.unmapPage(vpn);
+  }
+  loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
+  virtual_pages_list_.clear();
+  debug(USERTHREAD, "Unmapped all VPNs for UserThread %zu\n", getTID());
+
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
+  this->kill();
+}
+
 void UserThread::Run()
 {
     debug(USERTHREAD, "Run: Fail-safe kernel panic - you probably have forgotten to set switch_to_userspace_ = 1\n");
@@ -136,33 +162,6 @@ CancelType UserThread::getCancelType() {
  */
 void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_.store((uint8)cancelType);
-}
-
-void UserThread::preDestructor(){
-  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %zu\n", this->getTID());
-
-  mutex_schedule_ = nullptr;
-  mutex_sleeper_pointer_ = nullptr;
-
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  loader_->arch_memory_.getArchMemoryLock().acquire();
-  for(auto vpn : virtual_pages_list_)
-  {
-    loader_->arch_memory_.unmapPage(vpn);
-  }
-  loader_->arch_memory_.getArchMemoryLock().release();
-  SwappingThread::instance()->getSwapDeviceMapLock().release();
-  SwappingThread::instance()->getIPTLock().release();
-
-  virtual_pages_list_.clear();
-  debug(USERTHREAD, "Unmapped all VPNs for UserThread %zu\n", getTID());
-
-  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
-  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
-
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in this stage of destruction!\n");
-  this->kill();
 }
 
 void UserThread::threadExit(size_t retval) {
