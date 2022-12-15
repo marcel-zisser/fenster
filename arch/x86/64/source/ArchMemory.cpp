@@ -631,14 +631,14 @@ bool ArchMemory::handleSwapped(size_t address) {
 
   while(mapping.pt[mapping.pti].swapped == 1 && mapping.pt[mapping.pti].present == 0) {
 
-    Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
+    UserThread* currentUserThread = ((UserThread *) currentThread);
 
-    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
+    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, &currentUserThread->swapping_done);
 
     SwappingThread::instance()->getSwappingActive().signal();
     debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
     arch_memory_lock_.release();
-    swapping_done.wait();
+    currentUserThread->swapping_done.wait();
     arch_memory_lock_.acquire();
     mapping = resolveMapping(address / PAGE_SIZE);
   }
