@@ -87,13 +87,6 @@ void SwappingThread::Run()
         }
 
       } else {
-        uint32 read = swapping_device_->readData(
-                request.spn*PAGE_SIZE,
-                PAGE_SIZE,
-                (char*)ArchMemory::getIdentAddressOfPPN(request.ppn));
-        assert(read != -1U);
-
-        debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
 
         ustl::list<SwapMemoryMapping>& amm = swap_device_map_[request.spn];
         for(auto mapping : amm) {
@@ -107,6 +100,14 @@ void SwappingThread::Run()
           insertIntoInvertedPageTable(request.ppn, mapping);
           mapping.arch_mem_->getArchMemoryLock().release();
         }
+
+        uint32 read = swapping_device_->readData(
+                request.spn*PAGE_SIZE,
+                PAGE_SIZE,
+                (char*)ArchMemory::getIdentAddressOfPPN(request.ppn));
+        assert(read != -1U);
+
+        debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
       }
       getSwapDeviceMapLock().release();
       getIPTLock().release();
