@@ -4,6 +4,7 @@
 
 #include "types.h"
 #include "Condition.h"
+#include "SharedMemoryObject.h"
 
 #ifndef SWEB_LOCALFD_H
 #define SWEB_LOCALFD_H
@@ -13,21 +14,25 @@ class UserProcess;
 class DescriptorDecryptor {
 public:
   DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process);
+  DescriptorDecryptor(SharedMemoryObject* shm_object, size_t local_fd, UserProcess* process);
   DescriptorDecryptor(DescriptorDecryptor& parent_mapping,  UserProcess* child_process);
 
   size_t openReference();
   size_t closeReference();
   size_t closeDescriptor();
 
-    size_t getReferenceCount() const;
+  size_t getReferenceCount() const;
   int32 getGlobalFd() const;
   size_t getLocalFd() const;
+  SharedMemoryObject* getShmObject() const;
+
 
   void waitOnNoReferences();
 
 private:
   int32 global_fd_;
   size_t local_fd_;
+  SharedMemoryObject* shm_object_;
 
   size_t reference_count_;
   Condition has_no_references_;

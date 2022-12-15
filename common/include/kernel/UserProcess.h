@@ -7,6 +7,7 @@
 #include "ulist.h"
 #include "TimeLord.h"
 #include "Pipe.h"
+#include "SharedMemoryObject.h"
 
 class UserThread;
 class DescriptorDecryptor;
@@ -57,6 +58,7 @@ class UserProcess
     Mutex &getLocalFdMapLock();
     DescriptorDecryptor* deleteFromLocalFdMap(size_t local_fd);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd);
+    DescriptorDecryptor* insertIntoLocalFdMap(SharedMemoryObject *shm_object);
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd, size_t local_fd);
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     size_t getNextLowestUnusedFd();

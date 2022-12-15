@@ -63,7 +63,7 @@ int shm_open(const char* name, int oflag, mode_t mode)
     return -1;
   }
 
-  return 0;
+  return __syscall(sc_shm_open, (size_t)name, (size_t)oflag, (size_t)mode, 0, 0);
 }
 
 /**

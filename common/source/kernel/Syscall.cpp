@@ -15,6 +15,7 @@
 #include "DescriptorDecryptor.h"
 #include "Dentry.h"
 #include "SharedMemoryManager.h"
+#include "SharedMemoryObject.h"
 
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
@@ -128,6 +129,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       break;
     case sc_munmap:
       return_value = munmap((pointer)arg1, arg2);
+      break;
+    case sc_shm_open:
+      return_value = shm_open((const char*)arg1, (int)arg2, arg3);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -1000,3 +1004,28 @@ size_t Syscall::munmap(pointer addr, size_t length){
 
   return 0;
 }
+
+size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), size_t mode __attribute__((unused))){
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  ustl::string path_ = path;
+  size_t fd = -1;
+  SharedMemoryObject *shm_object = nullptr;
+
+  debug(SHARED_MEM, "%s\n", path_.c_str());
+  SharedMemoryManager::instance()->getShmMapLock().acquire();
+  currentProcess->getLocalFdMapLock().acquire();
+  if(SharedMemoryManager::instance()->isAvailable(path_)){
+    shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
+    debug(SHARED_MEM, "sess");
+  } else {
+    shm_object = new SharedMemoryObject(path);
+    SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
+  }
+  DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
+  fd = decryptor->getLocalFd();
+  debug(SHARED_MEM, "return shm with fd %d and obj %p\n", fd, shm_object);
+  currentProcess->getLocalFdMapLock().release();
+  SharedMemoryManager::instance()->getShmMapLock().release();
+  return fd;
+}
+

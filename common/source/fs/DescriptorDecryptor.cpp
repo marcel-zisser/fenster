@@ -9,6 +9,15 @@
 DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process) :
         global_fd_(global_fd),
         local_fd_(local_fd),
+        shm_object_(nullptr),
+        reference_count_(0),
+        has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
+}
+
+DescriptorDecryptor::DescriptorDecryptor(SharedMemoryObject *shm_object, size_t local_fd, UserProcess* process) :
+        global_fd_(-1),
+        local_fd_(local_fd),
+        shm_object_(shm_object),
         reference_count_(0),
         has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
 }
@@ -16,6 +25,7 @@ DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserP
 DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, UserProcess* child_process) :
   global_fd_(-1),
   local_fd_(parent_mapping.local_fd_),
+  shm_object_(parent_mapping.shm_object_),
   reference_count_(0),
   has_no_references_(&child_process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
 
@@ -90,6 +100,10 @@ int32 DescriptorDecryptor::getGlobalFd() const {
 
 size_t DescriptorDecryptor::getLocalFd() const {
   return local_fd_;
+}
+
+SharedMemoryObject *DescriptorDecryptor::getShmObject() const {
+  return shm_object_;
 }
 
 void DescriptorDecryptor::waitOnNoReferences() {

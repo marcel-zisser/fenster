@@ -1,8 +1,12 @@
 #pragma once
 
+#include "SharedMemoryObject.h"
+#include "ustl/umap.h"
+#include "Scheduler.h"
+
 
 class SharedMemoryManager{
-    public:
+public:
     static const size_t PROT_NONE =     0x00000000;  // 00..00
     static const size_t PROT_READ =     0x00000001;  // ..0001
     static const size_t PROT_WRITE =    0x00000002;  // ..0010
@@ -11,4 +15,21 @@ class SharedMemoryManager{
     static const size_t MAP_PRIVATE =   0x20000000;  // 0010..
     static const size_t MAP_SHARED =    0x40000000;  // 0100..
     static const size_t MAP_ANONYMOUS = 0x80000000;  // 1000..
+
+    static SharedMemoryManager* instance();
+
+    SharedMemoryManager();
+
+    void insertShmObject(ustl::string path, SharedMemoryObject*);
+
+    ustl::map<ustl::string, SharedMemoryObject*> &getShmMap();
+    Mutex &getShmMapLock();
+    bool isAvailable(ustl::string path);
+
+private:
+    static SharedMemoryManager* instance_;
+    ustl::map<ustl::string, SharedMemoryObject*> shm_map_;
+
+    Mutex shm_map_lock_;
+
 };

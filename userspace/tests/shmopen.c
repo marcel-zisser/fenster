@@ -4,9 +4,22 @@
 #include "tests/test-suite.h"
 
 void checkArgs();
+void openTwice();
 
 int main(){
-  checkArgs();
+  // checkArgs();
+  openTwice();
+}
+
+void openTwice(){
+  int fd1 = shm_open("/abc", O_RDWR, 0);
+  printf("1: %d\n", fd1);
+  ASSERT_TRUE(fd1 != -1, "shm_open wasnt correct");
+  int fd2 = shm_open("/abc", O_RDWR, 0);
+  printf("2: %d\n", fd2);
+  ASSERT_TRUE(fd2 != -1, "shm_open wasnt correct");
+  ASSERT_TRUE(fd1 != fd2, "Those filedescriptors shouldn't equal");
+  getchar();
 }
 
 void checkArgs(){
