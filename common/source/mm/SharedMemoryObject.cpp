@@ -2,8 +2,17 @@
 #include "ArchThreads.h"
 
 SharedMemoryObject::SharedMemoryObject(const char* path) : path_(path), arch_memory_lock_("shared_memory_object::archmemory_lock"),
-                                                           references_(1){
-  
+                                                           references_(0){
+}
+
+
+SharedMemoryObject::SharedMemoryObject(size_t pid) : path_(ustl::string()), pid_(pid), arch_memory_lock_("shared_memory_object::archmemory_lock"),
+                                                           references_(0){
+}
+
+SharedMemoryObject::~SharedMemoryObject(){
+  // assert(0);
+  debug(SHARED_MEM, "destructing shm_obj");
 }
 
 Mutex &SharedMemoryObject::getArchMemoryLock(){

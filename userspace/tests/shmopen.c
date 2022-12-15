@@ -3,14 +3,44 @@
 #include "fcntl.h"
 #include "tests/test-suite.h"
 
+#define RESERVE_BYTES (500*4096 + 1)
+#define WRITE_INTS 4096 * 5
+
 void checkArgs();
 void openTwice();
 void openMmap();
+void open_mmap_big();
 
 int main(){
   // checkArgs();
   // openTwice();
-  openMmap();
+  // openMmap();
+  open_mmap_big();
+}
+
+void open_mmap_big(){
+    int fd = shm_open("/abc", O_CREAT | O_RDWR, 0);
+    ASSERT_TRUE(fd != -1, "shm_open failed");
+    int* map = (int*)mmap(0, RESERVE_BYTES, PROT_WRITE | PROT_READ, MAP_PRIVATE, fd, 0);
+    assert(map != (void*)-1);
+    assert((size_t)map % 4096 == 0 && "Virtual address is not page aligned!");
+    
+    for (size_t i = 0; i < WRITE_INTS / sizeof(int); i++)
+    {
+        map[i] = i;
+    }
+    
+    for (size_t i = 0; i < WRITE_INTS / sizeof(int); i++)
+    {
+        assert(map[i] == i);
+    }
+
+    printf("Done\n");
+    shm_unlink("/abc");
+    getchar();
+    munmap(map, RESERVE_BYTES);
+    getchar();
+    // shm_unlink("/abc");
 }
 
 void openMmap(){

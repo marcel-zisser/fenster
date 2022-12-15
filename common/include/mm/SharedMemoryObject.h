@@ -7,6 +7,9 @@
 class SharedMemoryObject{
   public:
   SharedMemoryObject(const char* path);
+  SharedMemoryObject(size_t pid);
+  ~SharedMemoryObject();
+
   ArchMemory arch_memory_;
 
   Mutex &getArchMemoryLock();
@@ -17,6 +20,7 @@ class SharedMemoryObject{
 
   private:
   ustl::string path_;
+  size_t pid_;
   Mutex arch_memory_lock_;
 
   size_t references_;

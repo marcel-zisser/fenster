@@ -62,6 +62,7 @@ class UserProcess
     DescriptorDecryptor* insertIntoLocalFdMap(int32 global_fd, size_t local_fd);
     DescriptorDecryptor* getDescriptorDecryptor(size_t local_fd);
     size_t getNextLowestUnusedFd();
+    ustl::map<size_t, DescriptorDecryptor*> &getLocalFdMap();
     size_t unlinkShmObj(SharedMemoryObject* shm_obj);
 
     Mutex &getSharedVpnsLock();

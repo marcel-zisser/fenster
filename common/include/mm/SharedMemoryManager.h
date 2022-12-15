@@ -21,15 +21,21 @@ public:
     SharedMemoryManager();
 
     void insertShmObject(ustl::string path, SharedMemoryObject*);
+    void insertShmObject(size_t pid, SharedMemoryObject*);
 
     ustl::map<ustl::string, SharedMemoryObject*> &getShmMap();
+    ustl::map<size_t, SharedMemoryObject*> &getShmMapAnonymous();
     Mutex &getShmMapLock();
+    Mutex &getShmMapAnonymousLock();
     bool isAvailable(ustl::string path);
+    bool isAvailable(size_t pid);
 
 private:
     static SharedMemoryManager* instance_;
     ustl::map<ustl::string, SharedMemoryObject*> shm_map_;
+    ustl::map<size_t , SharedMemoryObject*> shm_map_anonymous_;
 
     Mutex shm_map_lock_;
+    Mutex shm_map_anonymous_lock_;
 
 };

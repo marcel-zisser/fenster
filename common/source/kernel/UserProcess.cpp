@@ -154,7 +154,6 @@ UserProcess::~UserProcess() {
   for (auto fd_pair : local_fd_map_){
     fd_pair.second->closeDescriptor();
     if(fd_pair.second->getShmObject() != nullptr){ // maybe condition variable?
-      fd_pair.second->getShmObject()->decreaseReferenceCount();
       if(fd_pair.second->getShmObject()->getReferenceCount() == 0){
         delete fd_pair.second->getShmObject();
       }
@@ -250,6 +249,12 @@ DescriptorDecryptor* UserProcess::deleteFromLocalFdMap(size_t local_fd) {
 
   return global_fd;
 }
+
+ustl::map<size_t, DescriptorDecryptor*> &UserProcess::getLocalFdMap(){
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling");
+  return local_fd_map_;
+}
+
 
 size_t UserProcess::unlinkShmObj(SharedMemoryObject* shm_obj){
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
