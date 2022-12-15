@@ -46,15 +46,15 @@ void swappingHeapTest()
 
 int spamPagesMultiThread()
 {
-  char* ptr = sbrk(800*4096);
+  char* ptr = sbrk(150*4096);
 
-  for(int i = 0; i < 800; i++)
+  for(int i = 0; i < 150; i++)
   {
     char c = 'a' + (i % 26);
     ptr[i*4096] = c;
   }
 
-  for(int i = 0; i < 800; i++)
+  for(int i = 0; i < 150; i++)
   {
     printf("%c", ptr[i*4096]);
   }
@@ -102,14 +102,13 @@ int spamPagesMultiThreadB()
 
 void swappingHeapTestMultithread()
 {
-  size_t thread_count = 2;
+  size_t thread_count = 10;
   pthread_t threads[thread_count];
 
-  /*for(size_t i = 0; i < thread_count; i++)
-    pthread_create(&threads[i], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThread), NULL);*/
+  for(size_t i = 0; i < thread_count; i++)
+    pthread_create(&threads[i], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThread), NULL);
 
-  pthread_create(&threads[0], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThreadA), NULL);
-  pthread_create(&threads[1], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThreadB), NULL);
+
 
   for(size_t i = 0; i < thread_count; i++)
     pthread_join(threads[i], NULL);

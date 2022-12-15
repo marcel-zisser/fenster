@@ -63,6 +63,13 @@ void SwappingThread::Run()
       getSwapDeviceMapLock().acquire();
       size_t ppn_to_evict = current_pra_->findPageToEvict();
 
+      if (ppn_to_evict == 0){
+        getSwapDeviceMapLock().release();
+        getIPTLock().release();
+        request.swapping_done_.signal();
+        continue;
+      }
+
       if (request.spn == -1ULL && request.ppn == -1ULL){
         // This is the swap out case
         size_t spn = allocSPN();
