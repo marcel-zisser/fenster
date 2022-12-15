@@ -9,6 +9,7 @@
 #include "UserThread.h"
 #include "UserProcess.h"
 #include "SwappingThread.h"
+#include "VfsSyscall.h"
 
 PageMapLevel4Entry kernel_page_map_level_4[PAGE_MAP_LEVEL_4_ENTRIES] __attribute__((aligned(0x1000)));
 PageDirPointerTableEntry kernel_page_directory_pointer_table[2 * PAGE_DIR_POINTER_TABLE_ENTRIES] __attribute__((aligned(0x1000)));
@@ -591,10 +592,7 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
-  assert(!(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
-  assert(!(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
-  assert(!(SwappingThread::instance()->getSwappingLock().isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
-  assert(!(arch_memory_lock_.isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
+  assert(!(VfsSyscall::getVfsLock().isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
 
   uint64 ppn = PageManager::instance()->allocPPN();
