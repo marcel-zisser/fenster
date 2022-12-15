@@ -70,6 +70,20 @@ test-mmap:
     - cd ..
     - python3 utils/start_all_tests.py --prefix test-mmap
 
+test-shm:
+  cache:
+    key: build-cache-$CI_COMMIT_SHORT_SHA
+    paths:
+      - build
+  stage: test
+  image: bene2929/swebtester
+  script:
+    - mkdir -p build && cd build
+    - cmake ..
+    - make -j
+    - cd ..
+    - python3 utils/start_all_tests.py --prefix test-shm
+
 
 # add more tests with prefix:
 # test-your-prefix:

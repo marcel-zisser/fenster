@@ -1,5 +1,7 @@
 #include "sys/mman.h"
 #include "syscall.h"
+#include "fcntl.h"
+#include "string.h"
 #include "../../../common/include/kernel/syscall-definitions.h"
 
 
@@ -47,7 +49,21 @@ int munmap(void* start, size_t length)
  */
 int shm_open(const char* name, int oflag, mode_t mode)
 {
-  return -1;
+  if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
+    return -1;
+  }
+
+  int both_flag = oflag & O_RDONLY && oflag & O_RDWR;
+  int none_flag = !(!(oflag & O_RDONLY) && !(oflag & O_RDWR));
+  if(!(both_flag ^ none_flag)){ // both or none of them is invalid
+    return -1;
+  }
+
+  if(!(oflag & O_RDWR) && (oflag & O_TRUNC)){ // O_RDWR has to be defined when O_TRUNC is defined
+    return -1;
+  }
+
+  return 0;
 }
 
 /**
@@ -56,6 +72,9 @@ int shm_open(const char* name, int oflag, mode_t mode)
  */
 int shm_unlink(const char* name)
 {
+  if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
+    return -1;
+  }
   return -1;
 }
 
