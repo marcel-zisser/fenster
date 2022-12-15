@@ -19,7 +19,7 @@ class PageReplacementAlgorithm;
 typedef struct {
     size_t spn;
     size_t ppn;
-    Condition& swapping_done_;
+    Condition* swapping_done_;
 } SwapRequest;
 
 class SwapMemoryMapping
@@ -41,8 +41,8 @@ class SwappingThread : public Thread
   public:
       static SwappingThread *instance();
 
-      void requestSwapOut(Condition &swapping_done);
-      void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done);
+      void requestSwapOut(Condition* swapping_done);
+      void requestSwapIn(size_t spn, size_t ppn, Condition* swapping_done);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);

@@ -57,6 +57,7 @@ void SwappingThread::Run()
     debug(SWAPPING_THREAD, "Swapping Thread going to sleep\n");
     swapping_start_.wait();
     debug(SWAPPING_THREAD, "Swapping Thread woke up\n");
+    size_t requests_handled = 0;
     for(auto request : swap_request_list_)
     {
       getIPTLock().acquire();
@@ -111,24 +112,28 @@ void SwappingThread::Run()
       }
       getSwapDeviceMapLock().release();
       getIPTLock().release();
-
-      request.swapping_done_.signal();
+      requests_handled++;
+      request.swapping_done_->signal();
     }
-
+    assert(requests_handled == swap_request_list_.size());
     swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
     debug(SWAPPING_THREAD, "Swapping done!\n");
   }
 }
 
-void SwappingThread::requestSwapOut(Condition &swapping_done) {
+void SwappingThread::requestSwapOut(Condition* swapping_done) {
+  assert(SwappingThread::instance()->getSwappingLock().isHeldBy(currentThread));
   swap_request_list_.push_back({-1ULL, -1ULL, swapping_done});
+  debug(SWAPPING_THREAD, "GOT REQUEST (OUT) size: %zu\n", swap_request_list_.size());
   // OOMKiller::instance()->getKeepAliveList().push_back(pid);
 }
 
-void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done)
+void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition* swapping_done)
 {
+  assert(SwappingThread::instance()->getSwappingLock().isHeldBy(currentThread));
   swap_request_list_.push_back({spn, ppn, swapping_done});
+  debug(SWAPPING_THREAD, "GOT REQUEST (IN) size: %zu\n", swap_request_list_.size());
 }
 
 PageTableEntry* SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)

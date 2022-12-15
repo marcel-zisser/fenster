@@ -68,6 +68,7 @@ public:
     UserProcess* getProcessToWaitOn();
     void setProcessToWaitOn(UserProcess* process);
     Condition &getRetvalConditionWaitPid();
+    Condition swapping_done;
 
 private:
     UserProcess* user_process_;
@@ -98,5 +99,7 @@ private:
     // lock attributes
     size_t* mutex_sleeper_pointer_;
     size_t* mutex_schedule_;
+
+
 };
 

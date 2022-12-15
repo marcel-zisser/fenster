@@ -279,7 +279,7 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
 
   if (m.page_ppn == 0)
   {
-    SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
+
     arch_memory_lock_.release();
     SwappingThread::instance()->getIPTLock().release();
     return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
@@ -607,13 +607,16 @@ bool ArchMemory::handleSwapped(size_t address) {
     return false;
   }
 
-    Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
+    //Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
 
-    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
+    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, &((UserThread*)currentThread)->swapping_done);
+    //SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, &swapping_done);
     arch_memory_lock_.release();
     SwappingThread::instance()->getSwappingActive().signal();
     debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
-    swapping_done.waitAndRelease();
-
+    ((UserThread*)currentThread)->swapping_done.waitAndRelease();
+    //SwappingThread::instance()->getSwappingLock().release();
+    //swapping_done.waitAndRelease();
+    debug(SWAPPING_THREAD, "SWAP IN DONE FROM Thread %zu\n", currentThread->getTID());
   return true;
 }

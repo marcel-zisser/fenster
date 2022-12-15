@@ -227,11 +227,16 @@ uint32 PageManager::allocPPN(uint32 page_size)
         OOMKiller::instance()->getOomKillerStart().signal();
         OOMKiller::instance()->getOomKillerDone().waitAndRelease();
       } else {
-        Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "PageManager::swapping_done");
+        //Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "PageManager::swapping_done");
         SwappingThread::instance()->getSwappingLock().acquire();
-        SwappingThread::instance()->requestSwapOut(swapping_done);
+        SwappingThread::instance()->requestSwapOut(&((UserThread*)currentThread)->swapping_done);
+        //SwappingThread::instance()->requestSwapOut(&swapping_done);
+        debug(SWAPPING_THREAD, "SWAP OUT REQUESTED by %zu\n", currentThread->getTID());
         SwappingThread::instance()->getSwappingActive().signal();
-        swapping_done.waitAndRelease();
+        ((UserThread*)currentThread)->swapping_done.waitAndRelease();
+        //SwappingThread::instance()->getSwappingLock().release();
+        //swapping_done.waitAndRelease();
+        debug(SWAPPING_THREAD, "SWAP OUT FROM %zu done\n", currentThread->getTID());
       }
     }
 
