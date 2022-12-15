@@ -592,7 +592,6 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
-  assert(!(VfsSyscall::getVfsLock().isHeldBy(currentThread)) && "Never hold locks in allocPPN!\n");
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
 
   uint64 ppn = PageManager::instance()->allocPPN();

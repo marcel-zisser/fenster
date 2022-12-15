@@ -209,7 +209,7 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
   }
   else if (fd_pair->getGlobalFd() != -1) {
-    ScopeLock lock(VfsSyscall::getVfsLock());
+    // ScopeLock lock(VfsSyscall::getVfsLock());
     num_written = VfsSyscall::write(fd_pair->getGlobalFd(), (char*) buffer, size);
   }
   else {
@@ -232,13 +232,13 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
 
-  current_process->getLocalFdMapLock().acquire();
+//  current_process->getLocalFdMapLock().acquire();
   DescriptorDecryptor* fd_pair = current_process->getDescriptorDecryptor(local_fd);
   if (!fd_pair) {
-    current_process->getLocalFdMapLock().release();
+//    current_process->getLocalFdMapLock().release();
     return -1;
   }
-  current_process->getLocalFdMapLock().release();
+//  current_process->getLocalFdMapLock().release();
 
   size_t num_read = 0;
 
@@ -249,7 +249,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
   }
   else if (fd_pair->getGlobalFd() != -1) {
-    ScopeLock lock(VfsSyscall::getVfsLock());
+//    ScopeLock lock(VfsSyscall::getVfsLock());
     num_read = VfsSyscall::read(fd_pair->getGlobalFd(), (char*) buffer, count);
   }
   else {
@@ -297,9 +297,9 @@ size_t Syscall::open(size_t path, size_t flags)
     return -1U;
   }
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   int32 global_fd = VfsSyscall::open((char*) path, flags);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   ScopeLock lock(current_process->getLocalFdMapLock());
@@ -366,15 +366,15 @@ size_t Syscall::createprocess(size_t path, size_t sleep)
     return -1U;
   }
   debug(SYSCALL, "Syscall::createprocess: path:%s sleep:%zd\n", (char*) path, sleep);
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   ssize_t fd = VfsSyscall::open((const char*) path, O_RDONLY);
   if (fd == -1)
   {
-    VfsSyscall::getVfsLock().release();
+//    VfsSyscall::getVfsLock().release();
     return -1U;
   }
   VfsSyscall::close(fd);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
   // parameter check end
 
   size_t process_count = ProcessRegistry::instance()->processCount();
@@ -645,9 +645,9 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "ENTERED EXECV\n");
   ustl::string path_copy(path);
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   int32 new_fd = (VfsSyscall::open(path_copy.c_str(), O_RDONLY));
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   Loader* new_loader = nullptr;
 
@@ -739,10 +739,10 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   }
 
   //Clear Resources which are not needed anymore
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   if (old_fd >= 0)
     VfsSyscall::close(old_fd);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   delete old_user_registers;
   old_user_registers = 0;
@@ -785,9 +785,9 @@ size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto resulting_offset_location = VfsSyscall::lseek(fd_pair->getGlobalFd(), offset, whence);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -809,9 +809,9 @@ size_t Syscall::dup(size_t oldfd) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -842,9 +842,9 @@ size_t Syscall::dup2(size_t old, size_t newfd) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
