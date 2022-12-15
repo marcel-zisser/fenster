@@ -90,10 +90,10 @@ class UserProcess
     ustl::list<UserProcess*> getProcessesToWaitOn();
 
     typedef struct{
-      size_t readable;
-      size_t writeable;
-      size_t executable;
-      size_t shared;
+      size_t readable   : 1;
+      size_t writeable  : 1;
+      size_t executable : 1;
+      size_t shared     : 1;
     } shared_vpn;
 
     ustl::map<size_t, shared_vpn> &getSharedVpns();
