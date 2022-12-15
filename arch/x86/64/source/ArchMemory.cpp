@@ -607,7 +607,7 @@ bool ArchMemory::handleCOW(size_t address) {
 
   arch_memory_lock_.release();
   SwappingThread::instance()->getIPTLock().release();
-  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getSwappingLock().release();
   return true;
 
