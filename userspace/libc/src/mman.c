@@ -75,7 +75,7 @@ int shm_unlink(const char* name)
   if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
     return -1;
   }
-  return -1;
+  return __syscall(sc_shm_unlink, (size_t)name, 0, 0, 0, 0);
 }
 
 /**

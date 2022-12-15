@@ -133,6 +133,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_shm_open:
       return_value = shm_open((const char*)arg1, (int)arg2, arg3);
       break;
+    case sc_shm_unlink:
+      return_value = shm_unlink((const char*)arg1);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -1033,6 +1036,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   }
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
+  decryptor->openReference();
   currentProcess->getLocalFdMapLock().release();
   fd = decryptor->getLocalFd();
   debug(SHARED_MEM, "return shm with fd %d and obj %p\n", fd, shm_object);
@@ -1040,3 +1044,20 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   return fd;
 }
 
+size_t Syscall::shm_unlink(const char* path){
+  ustl::string path_ = path;
+  size_t retval = 0;
+  SharedMemoryManager::instance()->getShmMapLock().acquire();
+  if(SharedMemoryManager::instance()->isAvailable(path_)){
+    SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
+    UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+    currentProcess->getLocalFdMapLock().acquire();
+    size_t refs = currentProcess->unlinkShmObj(shm_obj);
+    debug(SHARED_MEM, "refs: %d\n", refs);
+    currentProcess->getLocalFdMapLock().release();
+  } else {
+    retval = -1;
+  }
+  SharedMemoryManager::instance()->getShmMapLock().release();
+  return retval;
+}

@@ -244,6 +244,18 @@ DescriptorDecryptor* UserProcess::deleteFromLocalFdMap(size_t local_fd) {
 
   return global_fd;
 }
+
+size_t UserProcess::unlinkShmObj(SharedMemoryObject* shm_obj){
+  assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
+
+  for(auto &it : local_fd_map_){
+    if(it.second->getShmObject() == shm_obj){
+      return it.second->closeReference();
+    }
+  }
+  return -1;
+}
+
 DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd) {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
