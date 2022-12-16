@@ -12,6 +12,7 @@
 void* mmap(void* start, size_t length, int prot, int flags, int fd,
            off_t offset)
 {
+  return (void*)-1;
   // length must be greater than 0, offset has to be multiple of page size
   if(length == 0 || offset % 4096 != 0){
     return (void*)-1;
@@ -37,6 +38,7 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
  */
 int munmap(void* start, size_t length)
 {
+  return -1;
   if((size_t)start % 4096 != 0){
     return -1;
   }
@@ -49,6 +51,7 @@ int munmap(void* start, size_t length)
  */
 int shm_open(const char* name, int oflag, mode_t mode)
 {
+  return -1;
   if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
     return -1;
   }
@@ -72,6 +75,7 @@ int shm_open(const char* name, int oflag, mode_t mode)
  */
 int shm_unlink(const char* name)
 {
+  return -1;
   if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
     return -1;
   }
