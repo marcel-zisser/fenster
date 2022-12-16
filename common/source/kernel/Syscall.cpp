@@ -957,10 +957,10 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
 
   //     return prev_addr;
   // } else {
-    if((prot_flags & 0xFFF) == 0){ // PROT_NONE
-      currentProcess->getSharedVpnsLock().release();
-      return prev_addr;
-    }
+    // if((prot_flags & 0xFFF) == 0){ // PROT_NONE
+    //   currentProcess->getSharedVpnsLock().release();
+    //   return prev_addr;
+    // }
     currentProcess->getLocalFdMapLock().acquire();
     SharedMemoryObject* shm_obj = nullptr;
     if(prot_flags & SharedMemoryManager::MAP_ANONYMOUS){

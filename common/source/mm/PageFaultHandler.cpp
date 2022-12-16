@@ -41,8 +41,7 @@ inline PageFaultHandler::PageFaultType PageFaultHandler::checkPageFaultIsValid(s
     debug(PAGEFAULT, "You got a pagefault even though the address is mapped.\n");
   } else if (!(mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)){
     return COPY_ON_WRITE;
-  } else if(mapping.pt != nullptr && !mapping.pt[mapping.pti].writeable &&
-           ((UserThread*)currentThread)->getUserProcess()->getSharedVpns().count(address / PAGE_SIZE)){
+  } else if(((UserThread*)currentThread)->getUserProcess()->getSharedVpns().count(address / PAGE_SIZE)){
     UserProcess::shared_vpn prot = (((UserThread*)currentThread)->getUserProcess()->getSharedVpns()[address / PAGE_SIZE]);
     if(prot.executable == 0 && prot.readable == 0 && prot.writeable == 0){
       return SHARED_PROT_NONE;
