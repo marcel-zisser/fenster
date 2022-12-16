@@ -598,8 +598,7 @@ bool ArchMemory::handleCOW(size_t address) {
     PageManager::instance()->freePPN(ppn);
   }
 
-  //assert(number_of_references > 0 &&
-         "reference count for a page should not be below one - for now");
+  //assert(number_of_references > 0 &&"reference count for a page should not be below one - for now");
 
   mapping.pt[mapping.pti].page_ppn = ppn;
   mapping.pt[mapping.pti].cow = 0;
