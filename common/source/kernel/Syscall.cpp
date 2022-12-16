@@ -977,8 +977,12 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
     {
       size_t ppn = PageManager::instance()->allocPPN();
       bool mapped = shm_obj->arch_memory_.mapPage(virt_page, ppn, 1);
-      debug(SHARED_MEM, "mapping shared page from %p to %ld\n", virt_page * PAGE_SIZE, ppn);
-      assert(mapped != 0);
+      if(mapped == 0){
+        PageManager::instance()->freePPN(ppn);
+        debug(SHARED_MEM, "page already mapped %p\n", virt_page * PAGE_SIZE);
+      } else {
+        debug(SHARED_MEM, "mapping shared page from %p to %ld\n", virt_page * PAGE_SIZE, ppn);
+      }
       UserProcess::shared_vpn prot = {
         prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0,
         prot_flags & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
@@ -987,7 +991,7 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
       };
       currentProcess->insertSharedVpn(virt_page, prot);      
       ArchMemoryMapping mapping = ArchMemory::resolveMapping(shm_obj->arch_memory_.page_map_level_4_, virt_page);
-
+      debug(SHARED_MEM, "%p -> %d\n", virt_page * PAGE_SIZE, mapping.page_ppn);
       mapping.pt[mapping.pti].writeable = prot.writeable;
       mapping.pt[mapping.pti].execution_disabled = prot.executable;
       mapping.pt[mapping.pti].shared = prot.shared;

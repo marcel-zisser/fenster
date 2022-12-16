@@ -145,7 +145,13 @@ void Loader::loadPage(pointer virtual_address)
     if (currentProcess->isReservedVPN(virt_page_start_addr / PAGE_SIZE))
     {
       ((UserThread*)currentThread)->getVirtualPagesList().push_back(virt_page_start_addr / PAGE_SIZE);
-    } 
+      debug(SHARED_MEM, "mapped in process archmem\n");
+    } else if(currentProcess->isSharedVPN(virt_page_start_addr / PAGE_SIZE)){
+      // assert(0); A shared memory page got mapped in process archmemory, this should not happen. A shared page should be accessed in a shm_obj arch memory
+      currentProcess->getThreadMapLock().release();
+      debug(LOADER, "Loader::loadPage: Dont map shared page in process archmem\n");
+      return;
+    }
   }
   currentProcess->getThreadMapLock().release();
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
