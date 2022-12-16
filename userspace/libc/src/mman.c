@@ -4,7 +4,6 @@
 #include "string.h"
 #include "../../../common/include/kernel/syscall-definitions.h"
 
-
 /**
  * function stub
  * posix compatible signature - do not change the signature!
