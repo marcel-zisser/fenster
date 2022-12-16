@@ -37,7 +37,7 @@ int main() {
   //  basic_create_retVal_test();
   //  create_with_invalid_pthread_attr();
   //  create_a_lot_of_threads();
-  //  created_threads_create_even_more_threads();
+    created_threads_create_even_more_threads();
   //  access_stack_of_parent();
   //  recursion_and_stack_access_test();
   //  create_with_thread_null();  //Only works stand-alone

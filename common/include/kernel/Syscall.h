@@ -52,6 +52,9 @@ class Syscall
   static size_t shm_open(const char* path, int oflag, size_t mode);
   static size_t shm_unlink(const char* path);
 
+  static void* sbrk(size_t increment);
+  static int brk(void* new_brk);
+
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
     static unsigned long getCurrentTime();

@@ -158,7 +158,6 @@ void Pipe::removeFd(size_t fd) {
 
 size_t Pipe::write(char* buffer, size_t count) {
   assert(ProcessRegistry::instance()->getPipeListLock().isHeldBy(currentThread));
-  debug(PIPE, "pipe: trying to write: %s\n", buffer);
 
   size_t writable_size = (PAGE_SIZE - getWriteOffset() >= count) ? count : (PAGE_SIZE - getWriteOffset());
   memcpy((void *) (ArchMemory::getIdentAddressOfPPN(getPPN()) + getWriteOffset()), buffer, writable_size);

@@ -38,6 +38,9 @@
 #define sc_usleep 2002
 #define sc_clock 2003
 
+#define sc_brk 3000
+#define sc_sbrk 3001
+
 #define sc_mmap 4001
 #define sc_munmap 4002
 #define sc_shm_open 4003

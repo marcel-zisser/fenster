@@ -46,7 +46,8 @@ public:
  * @param user_access PTE User/Supervisor Flag, governing the binary Paging
  * Privilege Mechanism
  */
-  __attribute__((warn_unused_result)) bool mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access);
+  __attribute__((warn_unused_result)) bool
+    mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access);
 
 /**
  * removes the mapping to a virtual_page by marking its PTE Entry as non valid
@@ -128,6 +129,7 @@ public:
   static ustl::list<uint64> preallocatePages(size_t page_count);
 
   bool handleCOW(size_t address);
+  bool handleSwapped(size_t address);
 
 private:
     Mutex arch_memory_lock_;
@@ -155,6 +157,8 @@ private:
 
   ArchMemory(ArchMemory const &src);
   ArchMemory &operator=(ArchMemory const &src);
+
+  size_t findNumberOfRequiredPPNs(ArchMemory &a_mem);
 
 };
 

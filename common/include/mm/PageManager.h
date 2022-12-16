@@ -54,12 +54,6 @@ class PageManager
       page_usage_table_->bmprint();
     }
 
-    inline ustl::list<size_t> &getPageRefCounts() { return page_ref_counts_; }
-    inline Mutex &getPageManagerLock() { return page_ref_counts_lock_; }
-
-    size_t incrementPageRefCount(size_t index);
-    size_t decreasePageRefCount(size_t index);
-
 
   private:
     /**
@@ -75,10 +69,8 @@ class PageManager
     Bitmap* page_usage_table_;
     uint32 number_of_pages_;
     uint32 lowest_unreserved_page_;
-    ustl::list<size_t> page_ref_counts_;
 
     SpinLock lock_;
-    Mutex page_ref_counts_lock_;
 
     static PageManager* instance_;
 

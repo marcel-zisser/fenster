@@ -53,7 +53,7 @@ UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         retval_ready_waitpid_(&ProcessRegistry::instance()->getProcessMapLock(), "UserProcess::retval_ready_"),
         mutex_sleeper_pointer_(0), mutex_schedule_(0)
 {
-    if (parent_thread.detached_ == true){
+    if (parent_thread.detached_){
       detached_ = true;
     }
     cancel_type_ += parent_thread.cancel_type_;
@@ -77,6 +77,32 @@ UserThread::~UserThread()
   }
 
   // Some Contents moved to Pre-Destructor
+}
+
+void UserThread::preDestructor(){
+  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %zu\n", this->getTID());
+
+  mutex_schedule_ = nullptr;
+  mutex_sleeper_pointer_ = nullptr;
+
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  loader_->arch_memory_.getArchMemoryLock().acquire();
+  for(auto vpn : virtual_pages_list_)
+  {
+    loader_->arch_memory_.unmapPage(vpn);
+  }
+  loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
+  virtual_pages_list_.clear();
+  debug(USERTHREAD, "Unmapped all VPNs for UserThread %zu\n", getTID());
+
+  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
+  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
+  this->kill();
 }
 
 void UserThread::Run()
@@ -137,27 +163,6 @@ void UserThread::setCancelType(CancelType cancelType) {
     cancel_type_.store((uint8)cancelType);
 }
 
-void UserThread::preDestructor(){
-  debug(USERTHREAD, "UserThread::Pre-Destructor of Thread %lu\n", this->getTID());
-
-  loader_->arch_memory_.getArchMemoryLock().acquire();
-  mutex_schedule_ = nullptr;
-  mutex_sleeper_pointer_ = nullptr;
-
-  for(auto vpn : virtual_pages_list_)
-  {
-    debug(USERTHREAD, "UNMAPPING %lu\n", vpn);
-    loader_->arch_memory_.unmapPage(vpn);
-  }
-  loader_->arch_memory_.getArchMemoryLock().release();
-
-  virtual_pages_list_.clear();
-  reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
-  guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
-
-  this->kill();
-}
-
 void UserThread::threadExit(size_t retval) {
   assert(currentThread == this && "You should not call exit on other threads");
   debug(USERTHREAD, "Thread %zu is exiting\n", currentThread->getTID());
@@ -215,23 +220,24 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
-  loader_->arch_memory_.getArchMemoryLock().acquire();
+  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
 
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
+
+  loader_->arch_memory_.getArchMemoryLock().acquire();
 
   if (stack_addr && (pointer)stack_addr < USER_BREAK) {
     virtual_pages_list_.push_back(user_process_->getSpecificVPN(num_reserved_pages, num_guard_pages, stack_addr));
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
-
-  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+  loader_->arch_memory_.getArchMemoryLock().release();
 
   bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-
+  debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page_);
   // Set reserved and guard ranges after vpn has for sure been mapped
   reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
   reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;
@@ -248,8 +254,6 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
                                    (void*)stack_pointer, getKernelStackStartPointer());
   ArchThreads::setAddressSpace(this, loader_->arch_memory_);
-
-  loader_->arch_memory_.getArchMemoryLock().release();
 }
 
 void UserThread::copyUserRegistersAndStack(UserThread* parent_thread) {
@@ -335,11 +339,12 @@ bool UserThread::isSleeping() const {
 bool UserThread::schedulable()
 {
   bool retval;
-  if (this->mutex_schedule_ != nullptr){
+  /*if (this->mutex_schedule_ != nullptr){
     retval = Thread::schedulable() && !isSleeping() && (*mutex_schedule_ || user_process_->isExiting());
   } else {
     retval = Thread::schedulable() && !isSleeping();
-  }
+  }*/
+  retval = Thread::schedulable() && !isSleeping();
   //bool retval = Thread::schedulable() && !isSleeping();
   if (retval == true){
     //debug(SCHEDULER, "THREAD %lu %p %d schedulable\n", this->getTID(), this->mutex_sleeper_pointer_, *mutex_schedule_);

@@ -46,6 +46,7 @@ class ProcessRegistry : public Thread
     size_t waitProcess(size_t pid, int *status, size_t options);
     size_t generateNextPid();
     ustl::map<size_t, int> &getDeadProcessMap();
+
     Mutex &getProcessMapLock();
     Mutex &getDeadProcessMapLock();
     Mutex &getPipeListLock();
@@ -53,6 +54,8 @@ class ProcessRegistry : public Thread
     bool isInDeadProcessMap(size_t pid);
     bool isInProcessMap(size_t pid);
     UserProcess* getProcessFromProcessMap(size_t pid);
+    ustl::map<size_t, UserProcess *> &getProcessMap();
+
     int getProcessRetVal(size_t pid);
 
     void deleteFromProcessMap(size_t pid);

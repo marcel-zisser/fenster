@@ -12,6 +12,7 @@
 #include "UserThread.h"
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
+#include "SwappingThread.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(),
@@ -65,6 +66,53 @@ UserProcess::UserProcess(UserProcess &parent_process) :
   }
 }
 
+UserProcess::~UserProcess() {
+  assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
+  debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
+
+  SwappingThread::instance()->getSwappingLock().acquire();
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  delete loader_;
+  loader_ = nullptr;
+  debug(USERPROCESS, "Deleted loader\n");
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwappingLock().release();
+
+  if (fd_ != -1)
+    VfsSyscall::close(fd_);
+
+  if (exec_fd_ != -1)
+    VfsSyscall::close(exec_fd_);
+
+  delete fs_info_;
+  fs_info_ = nullptr;
+  debug(USERPROCESS, "Deleted file system info\n");
+
+  for (auto fd_pair : local_fd_map_){
+    fd_pair.second->closeDescriptor();
+    if(fd_pair.second->getShmObject() != nullptr){ // maybe condition variable?
+      if(fd_pair.second->getShmObject()->getReferenceCount() == 0){
+        delete fd_pair.second->getShmObject();
+      }
+    }
+    delete fd_pair.second;
+  }
+
+  ProcessRegistry::instance()->getProcessMapLock().acquire();
+  for (auto & waiting_process_cond : waiting_cond_list_) {
+    waiting_process_cond->signal();
+  }
+
+  debug(USERPROCESS, "Deleted the local fd map\n");
+  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
+  ProcessRegistry::instance()->getProcessMapLock().release();
+
+  if (is_initialized_)
+    ProcessRegistry::instance()->processExit();
+}
+
 UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info)
 {
     UserProcess *user_process = new UserProcess(pid, filename, fs_info);
@@ -77,7 +125,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
     }
 
     thread_creation_attr default_attributes = {0, 0, 0, {0}, 0, 20480, nullptr, 4096, nullptr, 1};
-    user_process->createUserThread(0, 0, 0, default_attributes);
+    user_process->createUserThread(nullptr, nullptr, nullptr, default_attributes);
     return user_process;
 }
 
@@ -122,51 +170,10 @@ UserThread* UserProcess::copyUserThread(UserThread* parent_thread)
   return child_thread;
 }
 
-UserProcess::~UserProcess() {
-  assert(Scheduler::instance()->isCurrentlyCleaningUp() || !is_initialized_);
-  debug(USERPROCESS, "UserProcess::~UserProcess: %s\n", filename_.c_str());
-
-  delete loader_;
-  loader_ = nullptr;
-  debug(USERPROCESS, "Deleted loader\n");
-
-  if (fd_ != -1)
-    VfsSyscall::close(fd_);
-
-  if (exec_fd_ != -1)
-    VfsSyscall::close(exec_fd_);
-
-  delete fs_info_;
-  fs_info_ = nullptr;
-  debug(USERPROCESS, "Deleted file system info\n");
-
-  for (auto fd_pair : local_fd_map_){
-    fd_pair.second->closeDescriptor();
-    if(fd_pair.second->getShmObject() != nullptr){ // maybe condition variable?
-      if(fd_pair.second->getShmObject()->getReferenceCount() == 0){
-        delete fd_pair.second->getShmObject();
-      }
-    }
-    delete fd_pair.second;
-  }
-
-  ProcessRegistry::instance()->getProcessMapLock().acquire();
-  for (auto & waiting_process_cond : waiting_cond_list_) {
-    waiting_process_cond->signal();
-  }
-
-  debug(USERPROCESS, "Deleted the local fd map\n");
-  ProcessRegistry::instance()->deleteFromProcessMap(pid_);
-  ProcessRegistry::instance()->getProcessMapLock().release();
-
-  if (is_initialized_)
-    ProcessRegistry::instance()->processExit();
-}
-
 void UserProcess::processExit(size_t exit_code) {
 
   assert(((UserThread*)currentThread)->getUserProcess() == this);
-  debug(USERPROCESS, "Thread %zu is exiting\n", currentThread->getTID());
+  debug(USERPROCESS, "Thread %zu is exiting process %zu\n", currentThread->getTID(), pid_);
 
   ProcessRegistry::instance()->getProcessMapLock().acquire();
   debug(USERPROCESS, "[%lu] Store return value %d in the dead thread map\n", pid_, (int)exit_code);
@@ -414,22 +421,21 @@ void UserProcess::deleteDeadThreadFromMap(size_t tid) {
 
 uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
 {
-  static uint64 prime = 5000011;
-  static uint64 rand = 31337;
-  static uint64 expos = 1;
-
   bool found_page;
+  size_t rand = 0;
+
   do{
     found_page = true;
-    expos = expos * prime;
-    rand = rand + expos;
-    rand = rand % (USER_BREAK / PAGE_SIZE) / 2;
+    size_t lfsr_val = RandomGenerator::getInstance()->get64BitRandomNumber();
+    rand = lfsr_val % ((USER_BREAK - USER_STACK_END) / PAGE_SIZE);
+    rand = rand + LAST_STACK_PAGE;
 
     thread_map_lock_.acquire();
     for(size_t i = 0; i <= (num_stack_pages + num_guard_pages); i++)
     {
-      if (loader_->arch_memory_.isPageMapped(rand + i) || isReservedVPN(rand + i) || isGuadVPN(rand + i))
+      if (loader_->arch_memory_.isPageMapped(rand - i) || isReservedVPN(rand - i) || isGuadVPN(rand - i))
       {
+        debug(USERPROCESS, "MAPPED \n");
         found_page = false;
         break;
       }
@@ -437,6 +443,8 @@ uint64 UserProcess::getRandomVPN(size_t num_stack_pages, size_t num_guard_pages)
     thread_map_lock_.release();
 
   } while(!found_page);
+
+
   return rand;
 }
 

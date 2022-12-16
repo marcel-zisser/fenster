@@ -136,6 +136,20 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_shm_unlink:
       return_value = shm_unlink((const char*)arg1);
       break;
+    case sc_sbrk:
+      return_value = (size_t)sbrk(arg1);
+      break;
+    case sc_brk:
+      SwappingThread::instance()->getSwappingLock().acquire();
+      SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+      return_value = brk((void*)arg1);
+      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
+      SwappingThread::instance()->getIPTLock().release();
+      SwappingThread::instance()->getSwappingLock().release();
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -153,7 +167,7 @@ void Syscall::pseudols(const char *pathname, char *buffer, size_t size)
   if((size_t)pathname >= USER_BREAK)
     return;
 
-  ScopeLock lock(VfsSyscall::getVfsLock());
+  //ScopeLock lock(VfsSyscall::getVfsLock());
   VfsSyscall::readdir(pathname, buffer, size);
 }
 
@@ -169,7 +183,7 @@ size_t Syscall::link(const char* oldpath, const char* newpath) {
 void Syscall::exit(size_t exit_code)
 {
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
-  debug(SYSCALL, "Syscall::EXIT: called, exit_code: %zd %zd\n", exit_code ,currentThread->getTID());
+  debug(SYSCALL, "Syscall::EXIT: called for process %zd, exit_code: %zd\n", current_process->getPid(), exit_code);
 
   current_process->processExit(exit_code);
 
@@ -201,8 +215,6 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   }
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "write: local: %zu, global: %d", fd_pair->getLocalFd(), fd_pair->getGlobalFd());
-
   size_t num_written = 0;
 
   if (fd_pair->getGlobalFd() == fd_stdout) {
@@ -213,7 +225,7 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
     num_written = ProcessRegistry::instance()->writeToPipe(local_fd, (char*) buffer, size);
   }
   else if (fd_pair->getGlobalFd() != -1) {
-    ScopeLock lock(VfsSyscall::getVfsLock());
+    // ScopeLock lock(VfsSyscall::getVfsLock());
     num_written = VfsSyscall::write(fd_pair->getGlobalFd(), (char*) buffer, size);
   }
   else {
@@ -224,9 +236,7 @@ size_t Syscall::write(size_t local_fd, pointer buffer, size_t size)
   fd_pair->closeReference();
   current_process->getLocalFdMapLock().release();
 
-  debug(SYSCALL, "Syscall::write: %.*s\n", (int)size, (char*) buffer);
   return num_written;
-
 }
 
 size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
@@ -257,7 +267,7 @@ size_t Syscall::read(size_t local_fd, pointer buffer, size_t count)
     num_read = ProcessRegistry::instance()->readFromPipe(local_fd, (char*) buffer, count);
   }
   else if (fd_pair->getGlobalFd() != -1) {
-    ScopeLock lock(VfsSyscall::getVfsLock());
+//    ScopeLock lock(VfsSyscall::getVfsLock());
     num_read = VfsSyscall::read(fd_pair->getGlobalFd(), (char*) buffer, count);
   }
   else {
@@ -305,9 +315,9 @@ size_t Syscall::open(size_t path, size_t flags)
     return -1U;
   }
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   int32 global_fd = VfsSyscall::open((char*) path, flags);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   UserProcess* current_process = ((UserThread*)currentThread)->getUserProcess();
   ScopeLock lock(current_process->getLocalFdMapLock());
@@ -374,15 +384,15 @@ size_t Syscall::createprocess(size_t path, size_t sleep)
     return -1U;
   }
   debug(SYSCALL, "Syscall::createprocess: path:%s sleep:%zd\n", (char*) path, sleep);
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   ssize_t fd = VfsSyscall::open((const char*) path, O_RDONLY);
   if (fd == -1)
   {
-    VfsSyscall::getVfsLock().release();
+//    VfsSyscall::getVfsLock().release();
     return -1U;
   }
   VfsSyscall::close(fd);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
   // parameter check end
 
   size_t process_count = ProcessRegistry::instance()->processCount();
@@ -653,9 +663,9 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "ENTERED EXECV\n");
   ustl::string path_copy(path);
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   int32 new_fd = (VfsSyscall::open(path_copy.c_str(), O_RDONLY));
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   Loader* new_loader = nullptr;
 
@@ -677,6 +687,8 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(1);
 
+  page_for_args = PageManager::instance()->allocPPN();
+
   current_process->getThreadMapLock().acquire();
   for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
     joiner->signal();
@@ -689,7 +701,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
-  page_for_args = PageManager::instance()->allocPPN();
   pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
   //leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
@@ -719,15 +730,13 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   virtual_page = current_process->getRandomVPN(1, 0);
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
-  debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
+  new_loader->arch_memory_.getArchMemoryLock().release();
 
   vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
   debug(EXECV, "Page start %p\n", top_of_virtual_page);
-
-  new_loader->arch_memory_.getArchMemoryLock().release();
 
   //Putting VirtualPage for the arguments into the mapped page list to get unmapped if thread gets destroyed
   if (virtual_page != 0){
@@ -748,16 +757,22 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   }
 
   //Clear Resources which are not needed anymore
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   if (old_fd >= 0)
     VfsSyscall::close(old_fd);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   delete old_user_registers;
   old_user_registers = 0;
 
+  SwappingThread::instance()->getSwappingLock().acquire();
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   delete old_loader;
   old_loader = 0;
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwappingLock().release();
 
   debug(EXECV, "END of exec %p\n", currentThread->loader_->getEntryFunction());
   ArchThreads::atomic_set(current_process->is_execing, 0);
@@ -790,9 +805,9 @@ size_t Syscall::lseek(size_t local_fd, size_t offset, size_t whence) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto resulting_offset_location = VfsSyscall::lseek(fd_pair->getGlobalFd(), offset, whence);
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -814,9 +829,9 @@ size_t Syscall::dup(size_t oldfd) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -847,9 +862,9 @@ size_t Syscall::dup2(size_t old, size_t newfd) {
   }
   current_process->getLocalFdMapLock().release();
 
-  VfsSyscall::getVfsLock().acquire();
+//  VfsSyscall::getVfsLock().acquire();
   auto new_global_fd = VfsSyscall::copy(fd_pair->getGlobalFd());
-  VfsSyscall::getVfsLock().release();
+//  VfsSyscall::getVfsLock().release();
 
   current_process->getLocalFdMapLock().acquire();
   fd_pair->closeReference();
@@ -900,6 +915,107 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
     return false;
 
   return true;
+}
+
+void* Syscall::sbrk(size_t increment){
+  SwappingThread::instance()->getSwappingLock().acquire();
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+  int64_t signed_increment = (int64_t) increment;
+  debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+  pointer prev_addr = currentLoader->brk_addr_;
+
+  if (brk((void*)(prev_addr + signed_increment)) == -1){
+    ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+    SwappingThread::instance()->getIPTLock().release();
+    SwappingThread::instance()->getSwappingLock().release();
+    return (void*)-1;
+  }
+
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+  SwappingThread::instance()->getSwappingLock().release();
+  return (void*)prev_addr;
+}
+
+
+int Syscall::brk(void* new_brk){
+  size_t new_page_amount = 0;
+  size_t old_page_amount = 0;
+  size_t remainder = 0;
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+
+  int64_t signed_increment = (pointer)new_brk - currentLoader->brk_addr_;
+  debug(HEAP, "BRK Called new_brk: %p current_brk: %ld increment: %li\n", new_brk, currentLoader->brk_addr_, signed_increment);
+
+  pointer prev_brk = currentLoader->brk_addr_;
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < HEAP_START){
+    return -1;
+  }
+
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) >= HEAP_END){
+    return -1;
+  }
+
+  currentLoader->brk_addr_ = currentLoader->brk_addr_ + (signed_increment * sizeof(char));
+
+  debug(HEAP, "New brk: %p\n", currentLoader->brk_addr_);
+
+  // check if unmapping/mapping/nothing has to be done
+
+  new_page_amount = (currentLoader->brk_addr_ - HEAP_START) / PAGE_SIZE;
+  remainder = (currentLoader->brk_addr_ - HEAP_START) % PAGE_SIZE;
+
+  if (remainder > 0)
+    new_page_amount++;
+
+  old_page_amount = (prev_brk - HEAP_START) / PAGE_SIZE;
+  remainder = (prev_brk - HEAP_START) % PAGE_SIZE;
+
+  if (remainder > 0)
+    old_page_amount++;
+
+
+  int64 diff = new_page_amount - old_page_amount;
+  if (diff >= 0){
+
+    size_t start_vpn = ((prev_brk) / PAGE_SIZE);
+    remainder = (prev_brk) % PAGE_SIZE;
+
+    if (remainder > 0)
+      start_vpn++;
+
+  } else {
+    size_t start_vpn = ((prev_brk) / PAGE_SIZE);
+    remainder = (prev_brk) % PAGE_SIZE;
+
+    if (remainder > 0)
+      start_vpn++;
+
+    for (int64 i = 0; diff - i < 0 ; i--){
+      start_vpn--;
+      if (currentLoader->arch_memory_.isPageMapped(start_vpn)){
+        debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
+        currentLoader->arch_memory_.unmapPage(start_vpn);
+      }
+    }
+  }
+
+  debug(HEAP, "Pages to map: %li\n", diff);
+  //currentLoader->arch_memory_.m
+
+  debug(HEAP, "BRK SUCCESSFULL\n");
+  return 0;
 }
 
 size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __attribute__((unused)), size_t offset __attribute__((unused))){
@@ -971,7 +1087,7 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
       prot_flags & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
       prot_flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
     };
-    currentProcess->insertSharedVpn(virt_page, prot);      
+    currentProcess->insertSharedVpn(virt_page, prot);
     ArchMemoryMapping mapping = ArchMemory::resolveMapping(shm_obj->arch_memory_.page_map_level_4_, virt_page);
     debug(SHARED_MEM, "%p -> %d\n", virt_page * PAGE_SIZE, mapping.page_ppn);
     mapping.pt[mapping.pti].writeable = prot.writeable;
@@ -988,7 +1104,7 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
 size_t Syscall::munmap(pointer addr, size_t length){
   size_t pages_to_unmap = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
-  
+
   pages_to_unmap += remainder != 0 ? 1 : 0;
   debug(SHARED_MEM, "Unmapping %d pages\n", pages_to_unmap);
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
@@ -1006,12 +1122,12 @@ size_t Syscall::munmap(pointer addr, size_t length){
       }
     }
   }
-  
+
   SharedMemoryManager::instance()->getShmMapAnonymousLock().acquire();
   SharedMemoryObject *shm_obj = SharedMemoryManager::instance()->getShmMapAnonymous()[currentProcess->getPid()];
   for(size_t i = 0; i < pages_to_unmap; i++){
     size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-    if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){ 
+    if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){
       shm_obj->getArchMemoryLock().acquire();
       if(shm_obj->arch_memory_.isPageMapped(vpn)){
         shm_obj->arch_memory_.unmapPage(vpn);
@@ -1041,7 +1157,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   if(oflag & O_CREAT){
     if(SharedMemoryManager::instance()->isAvailable(path_)){
       if(oflag & O_EXCL){
-        SharedMemoryManager::instance()->getShmMapLock().release(); 
+        SharedMemoryManager::instance()->getShmMapLock().release();
         return -1;
       }
       shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
@@ -1051,7 +1167,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
     }
   } else {
     if(!SharedMemoryManager::instance()->isAvailable(path_)){
-      SharedMemoryManager::instance()->getShmMapLock().release(); 
+      SharedMemoryManager::instance()->getShmMapLock().release();
       return -1;
     }
     shm_object = SharedMemoryManager::instance()->getShmMap()[path_];

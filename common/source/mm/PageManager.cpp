@@ -11,6 +11,9 @@
 #include "KernelMemoryManager.h"
 #include "assert.h"
 #include "Bitmap.h"
+#include "OOMKiller.h"
+#include "UserThread.h"
+#include "UserProcess.h"
 
 PageManager pm;
 
@@ -24,8 +27,7 @@ PageManager* PageManager::instance()
 }
 
 PageManager::PageManager() :
-lock_("PageManager::lock_"),
-page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
+lock_("PageManager::lock_")
 {
   assert(instance_ == 0);
   instance_ = this;
@@ -142,9 +144,6 @@ page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
       page_usage_table_->setBit(i);
   }
 
-  for (size_t p = 0; p < number_of_pages_; p++)
-    page_ref_counts_.push_back(1);
-
   debug(PM, "Ctor: find lowest unreserved page\n");
   for (size_t p = 0; p < number_of_pages_; ++p)
   {
@@ -155,7 +154,6 @@ page_ref_counts_lock_("PageManger::page_ref_counts_lock_")
     }
   }
 
-  debug(PM, "Size of refCount list: %zu\n", page_ref_counts_.size());
   debug(PM, "Ctor: Physical pages - free: %zu used: %zu total: %u\n", page_usage_table_->getNumFreeBits(),
         page_usage_table_->getNumBitsSet(), number_of_pages_);
   assert(lowest_unreserved_page_ < number_of_pages_);
@@ -199,29 +197,48 @@ bool PageManager::reservePages(uint32 ppn, uint32 num)
 
 uint32 PageManager::allocPPN(uint32 page_size)
 {
+  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint32 p;
   uint32 found = 0;
 
   assert((page_size % PAGE_SIZE) == 0);
 
-  lock_.acquire();
+  do {
+    lock_.acquire();
 
-  for (p = lowest_unreserved_page_; !found && (p < number_of_pages_); ++p)
-  {
-    if ((p % (page_size / PAGE_SIZE)) != 0)
-      continue;
-    if (reservePages(p, page_size / PAGE_SIZE))
-      found = p;
-  }
-  while ((lowest_unreserved_page_ < number_of_pages_) && page_usage_table_->getBit(lowest_unreserved_page_))
-    ++lowest_unreserved_page_;
+    for (p = lowest_unreserved_page_; !found && (p < number_of_pages_); ++p) {
+      if ((p % (page_size / PAGE_SIZE)) != 0)
+        continue;
+      if (reservePages(p, page_size / PAGE_SIZE))
+        found = p;
+    }
 
-  lock_.release();
+    while ((lowest_unreserved_page_ < number_of_pages_) && page_usage_table_->getBit(lowest_unreserved_page_))
+      ++lowest_unreserved_page_;
 
-  if (found == 0)
-  {
-    assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
-  }
+    lock_.release();
+
+    if (found == 0)
+    {
+      if(SwappingThread::instance()->getCurrentPra() == nullptr)
+      {
+        OOMKiller::instance()->getOomKillerLock().acquire();
+        OOMKiller::instance()->addKeepAliveProcess(((UserThread*)currentThread)->getUserProcess()->getPid());
+        OOMKiller::instance()->getOomKillerStart().signal();
+        OOMKiller::instance()->getOomKillerDone().waitAndRelease();
+      } else {
+        Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "PageManager::swapping_done");
+        SwappingThread::instance()->getSwappingLock().acquire();
+        SwappingThread::instance()->requestSwapOut(swapping_done);
+        SwappingThread::instance()->getSwappingActive().signal();
+        swapping_done.waitAndRelease();
+      }
+    }
+
+  } while (found == 0);
+
+  // assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
+
 
   const char* page_ident_addr = (const char*)ArchMemory::getIdentAddressOfPPN(found);
   const char* page_modified = (const char*)memnotchr(page_ident_addr, 0xFF, page_size);
@@ -238,7 +255,6 @@ uint32 PageManager::allocPPN(uint32 page_size)
 void PageManager::freePPN(uint32 page_number, uint32 page_size)
 {
   assert((page_size % PAGE_SIZE) == 0);
-  assert(page_ref_counts_[page_number] >= 1);
 
   memset((void*)ArchMemory::getIdentAddressOfPPN(page_number), 0xFF, page_size);
 
@@ -251,21 +267,4 @@ void PageManager::freePPN(uint32 page_number, uint32 page_size)
     page_usage_table_->unsetBit(p);
   }
   lock_.release();
-}
-
-size_t PageManager::incrementPageRefCount(size_t index) {
-
-  assert(page_ref_counts_lock_.isHeldBy(currentThread));
-  assert(page_ref_counts_[index] > 0);
-
-  return ++page_ref_counts_[index];
-
-}
-
-size_t PageManager::decreasePageRefCount(size_t index) {
-
-  assert(page_ref_counts_lock_.isHeldBy(currentThread));
-  assert(page_ref_counts_[index] > 1);
-
-  return --page_ref_counts_[index];
 }

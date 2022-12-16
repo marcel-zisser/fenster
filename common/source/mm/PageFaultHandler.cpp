@@ -78,15 +78,13 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   switch(checkPageFaultIsValid(address, user,present, writing, switch_to_us)){
     case VALID:
-      currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
-      currentThread->loader_->loadPage(address);
-      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+      if (!currentThread->loader_->arch_memory_.handleSwapped(address) {
+        currentThread->loader_->loadPage(address);
+      }
       break;
 
     case COPY_ON_WRITE:
-      currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
       currentThread->loader_->arch_memory_.handleCOW(address);
-      currentThread->loader_->arch_memory_.getArchMemoryLock().release();
       break;
 
     case SHARED_NOT_WRITEABLE:

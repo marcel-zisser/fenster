@@ -8,6 +8,7 @@
 #include "TimeLord.h"
 #include "Pipe.h"
 #include "SharedMemoryObject.h"
+#include "RandomGenerator.h"
 
 class UserThread;
 class DescriptorDecryptor;
