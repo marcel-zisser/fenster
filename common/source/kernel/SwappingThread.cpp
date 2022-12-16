@@ -134,7 +134,7 @@ void SwappingThread::Run()
 
     swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
-    debug(SWAPPING_THREAD, "Swapping done!!\n");
+    debug(SWAPPING_THREAD, "Swapping done!\n");
   }
 }
 
