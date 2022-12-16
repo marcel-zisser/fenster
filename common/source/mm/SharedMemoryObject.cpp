@@ -11,8 +11,6 @@ SharedMemoryObject::SharedMemoryObject(size_t pid) : path_(ustl::string()), pid_
 }
 
 SharedMemoryObject::~SharedMemoryObject(){
-  // assert(0);
-  debug(SHARED_MEM, "destructing shm_obj");
 }
 
 Mutex &SharedMemoryObject::getArchMemoryLock(){

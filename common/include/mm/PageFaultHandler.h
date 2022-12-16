@@ -37,7 +37,6 @@ private:
                                      bool present, bool writing,
                                      bool fetch, bool switch_to_us);
 
-
 public:
   /**
    * Enter a new pagefault. The pagefault is processed.
@@ -51,5 +50,4 @@ public:
   static void enterPageFault(size_t address, bool user,
                              bool present, bool writing,
                              bool fetch);
-
 };

@@ -69,7 +69,6 @@ ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("Arch
                 if (parent_pt[pt_counter].present == 1)
                 {
                   if(parent_pt[pt_counter].shared == 0){
-                    debug(SHARED_MEM, "not Shared page %d\n", parent_pt[pt_counter].page_ppn);
                     parent_pt[pt_counter].cow = 1;
                     child_pt[pt_counter].cow = 1;
 
@@ -470,12 +469,6 @@ bool ArchMemory::handleCOW(size_t address) {
   PageManager::instance()->getPageManagerLock().acquire();
 
   auto number_of_references = PageManager::instance()->getPageRefCounts()[mapping.pt[mapping.pti].page_ppn];
-
-  if(((UserThread*)currentThread)->getUserProcess()->isSharedVPN(address / PAGE_SIZE)){
-    debug(SHARED_MEM, "is shared %d %p\n", address / PAGE_SIZE, address);
-  } else {
-    debug(SHARED_MEM, "is not shared %d %p\n", address / PAGE_SIZE, address);
-  }
 
   uint64 ppn;
 
