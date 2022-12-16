@@ -22,7 +22,7 @@ int main(){
     ASSERT_TRUE(fd != -1, "shm_open failed");
     int* map = (int*)mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
     ASSERT_TRUE(map != (void*)-1, "mmap failed");
-    printf("%d should be %d\n", map[0], set_to);
+    printf("%d should be %d!\n", map[0], set_to);
     ASSERT_TRUE(map[0] == set_to, "assigning value failed");
   }
 }
