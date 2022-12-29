@@ -119,6 +119,7 @@ void Loader::loadPage(pointer virtual_address)
       Syscall::exit(666);}
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
+  //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
   if (!page_mapped)
   {

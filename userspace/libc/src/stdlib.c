@@ -8,8 +8,6 @@ void *malloc(size_t size)
   if (size == 0){
     return 0;
   }
-
-  pthread_spin_init(&mem_lock, 0);
   pthread_spin_lock(&mem_lock);
 
   if (isCorrupted()){
@@ -46,7 +44,6 @@ void *malloc(size_t size)
 
 void free(void *ptr)
 {
-  pthread_spin_init(&mem_lock, 0);
   pthread_spin_lock(&mem_lock);
 
   if (isCorrupted()){
@@ -123,7 +120,6 @@ void *realloc(void *ptr, size_t size)
     return malloc(size);
   }
 
-  pthread_spin_init(&mem_lock, 0);
   pthread_spin_lock(&mem_lock);
 
   size_t isValid = 0;

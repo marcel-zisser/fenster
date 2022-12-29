@@ -46,6 +46,7 @@ class SwappingThread : public Thread
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
+      void eraseAndFreeFromIPT(size_t ppn);
       size_t getRefCountFromIPT(size_t ppn);
       void insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping);
       void insertIntoSwapDeviceMap(size_t spn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);

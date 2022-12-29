@@ -126,6 +126,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = (size_t)sbrk(arg1);
       break;
     case sc_brk:
+      //TODO remove overlocking (lock brk with own lock)
       SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->getIPTLock().acquire();
       SwappingThread::instance()->getSwapDeviceMapLock().acquire();

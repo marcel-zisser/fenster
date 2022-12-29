@@ -57,6 +57,7 @@ void SwappingThread::Run()
     debug(SWAPPING_THREAD, "Swapping Thread going to sleep\n");
     swapping_start_.wait();
     debug(SWAPPING_THREAD, "Swapping Thread woke up for %zu requests\n", swap_request_list_.size());
+    // TODO TUTOR [SWAP] You could pop one request and immediately release the queue lock
     for(auto request : swap_request_list_)
     {
       getIPTLock().acquire();
@@ -76,13 +77,6 @@ void SwappingThread::Run()
 
         size_t spn = allocSPN();
 
-        uint32 written = swapping_device_->writeData(
-                spn*PAGE_SIZE,
-                PAGE_SIZE,
-                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
-        assert(written != -1U);
-        debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
-
         for(auto mapping: inverted_page_table[ppn_to_evict])
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
@@ -98,6 +92,16 @@ void SwappingThread::Run()
           mapping.arch_mem_->getArchMemoryLock().release();
         }
 
+        // TODO writing to early -> but moving this causes invalid op code assert
+        uint32 written = swapping_device_->writeData(
+                spn*PAGE_SIZE,
+                PAGE_SIZE,
+                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
+        assert(written != -1U);
+        debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
+
+        eraseAndFreeFromIPT(ppn_to_evict);
+
       } else {
         uint32 read = swapping_device_->readData(
                 request.spn*PAGE_SIZE,
@@ -110,6 +114,7 @@ void SwappingThread::Run()
         for(auto mapping : swap_device_map_[request.spn]) {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry *pte = resolveInverseMapping(mapping);
+          // maybe assert this
           if (pte != nullptr &&
               pte[mapping.pti_].present == 0 &&
               pte[mapping.pti_].swapped == 1 &&
@@ -282,13 +287,17 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
   ustl::list<SwapMemoryMapping>& mapping_list = inverted_page_table[ppn];
   for(auto& ipt_entry : mapping_list)
   {
-    if(ipt_entry.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
+    if(ipt_entry.arch_mem_ == arch_mem)
     {
       mapping_list.remove(ipt_entry);
       break;
     }
   }
 
+}
+
+void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
   if(inverted_page_table[ppn].empty())
   {
     inverted_page_table.erase(ppn);

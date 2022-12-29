@@ -232,6 +232,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
         SwappingThread::instance()->requestSwapOut(swapping_done);
         SwappingThread::instance()->getSwappingActive().signal();
         swapping_done.waitAndRelease();
+        //TODO TUTOR maybe let swapping thread return valid ppn
       }
     }
 

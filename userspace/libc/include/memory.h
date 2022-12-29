@@ -17,7 +17,7 @@ typedef struct node_{
 
 static node* start = NULL;
 static node* end = NULL;
-static pthread_spinlock_t mem_lock;
+static pthread_spinlock_t mem_lock = { .lock_status = 0, .pshared = 0, .init = 1 };;
 
 node* isAlreadyAvailable(size_t size);
 int splitFreeMemory(node* available, size_t size);

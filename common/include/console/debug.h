@@ -38,7 +38,7 @@ const size_t BD_VIRT_DEVICE     = Ansi_Yellow;
 const size_t KPRINTF            = Ansi_Yellow;
 
 //group kernel
-const size_t LOCK               = Ansi_Yellow  | OUTPUT_ENABLED;
+const size_t LOCK               = Ansi_Yellow;
 const size_t LOADER             = Ansi_White   | OUTPUT_ENABLED;
 const size_t SCHEDULER          = Ansi_Yellow  | OUTPUT_ENABLED;
 const size_t CLOCK              = Ansi_Yellow  | OUTPUT_ENABLED;
@@ -61,7 +61,7 @@ const size_t PAGEFAULT          = Ansi_Green   | OUTPUT_ENABLED;
 const size_t HEAP               = Ansi_Green   | OUTPUT_ENABLED;
 const size_t CPU_ERROR          = Ansi_Red     | OUTPUT_ENABLED;
 const size_t KMM                = Ansi_Yellow;
-const size_t SWAPPING_THREAD    = Ansi_Green   | OUTPUT_ENABLED;
+const size_t SWAPPING_THREAD    = Ansi_Green;
 const size_t OOM_KILLER          = Ansi_Red    | OUTPUT_ENABLED;
 
 //group driver
