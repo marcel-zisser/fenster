@@ -19,16 +19,19 @@ void mmapSharedFork();
 
 int main(){
 //    simple_mmap();
-    // accessPROT_NONE_Mappings();
+    accessPROT_NONE_Mappings();
     // writeWithoutPROT_WRITE();
     // mmapOnDemand();
     // mmapOnAddr();
-    mmapSharedFork();
+    // mmapSharedFork();
 
 }
 
 void simple_mmap(){
+    printf("Start\n");
     int* map = (int*)mmap(0, LEN, PROT_WRITE | PROT_READ, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    printf("P: %x\t F: %x\n", PROT_WRITE | PROT_READ, MAP_SHARED | MAP_ANONYMOUS);
+    
     assert(map != (void*)-1);
     
     for (size_t i = 0; i < LEN / sizeof(int); i++)

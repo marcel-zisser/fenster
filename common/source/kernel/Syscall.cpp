@@ -125,7 +125,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = link((const char* )arg1, (const char*)arg2);
       break;
     case sc_mmap:
-      return_value = mmap((void*)arg1, arg2, arg3, arg4, arg5);
+      return_value = mmap(arg1, arg2, arg3, arg4, arg5);
       break;
     case sc_munmap:
       return_value = munmap((pointer)arg1, arg2);
@@ -902,7 +902,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
   return true;
 }
 
-size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __attribute__((unused)), size_t offset __attribute__((unused))){
+size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribute__((unused)), size_t offset __attribute__((unused))){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
@@ -915,23 +915,12 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
   }
 
   pointer prev_addr = 0;
-  bool increase_break = false;
-
-  // TODO TUTOR [SHM] You can also just completely discard the start argument,
-  //  might be easier, as here you'd still have to pay attention to the binary, stacks, heap and other shm mappings
 
   // TODO TUTOR [SHM] Locking must be re-worked completely, this is completely serialized!
   currentProcess->getSharedVpnsLock().acquire();
-  while(currentProcess->isSharedVPN((size_t)start / PAGE_SIZE)){
-    start = (void*)((size_t)start + 4096);
-  }
 
-  if((size_t)start >= SHARED_START && (size_t)start+length < SHARED_END){
-    prev_addr = (size_t)start & ~(0xFFF);
-  } else {
-    prev_addr = currentLoader->shared_mem_addr_;
-    increase_break = true;
-  }
+  prev_addr = currentLoader->shared_mem_addr_;
+  
 
   if(prev_addr + length * sizeof(char) >= SHARED_END){
     currentProcess->getSharedVpnsLock().release();
@@ -942,18 +931,15 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
 
 
   assert(needed_space % PAGE_SIZE == 0);
-  if(increase_break){
-    currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
-    // TODO TUTOR [SHM] Don't forget guard pages
-  }
+
+  currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
+  // currentLoader->shared_mem_addr_ += 4096 * sizeof(char); // add guard page
+  
   size_t needed_pages = needed_space / PAGE_SIZE;
 
   currentProcess->getLocalFdMapLock().acquire();
   SharedMemoryObject* shm_obj = nullptr;
-  // TODO TUTOR [SHM] prot_flags being fused together is a bit confusing, but if it works for you
-  if(prot_flags & SharedMemoryManager::MAP_ANONYMOUS){
-    // TODO TUTOR [SHM] Redundant fd? What do you need it for?
-    fd = currentProcess->getNextLowestUnusedFd();
+  if(flags & SharedMemoryManager::MAP_ANONYMOUS){
     // TODO TUTOR [SHM] I would not create an identical object to that one that is being created upon shm_open
     shm_obj = new SharedMemoryObject(currentProcess->getPid());
     // TODO TUTOR [SHM] Why do you need a getShmMapAnonymousLock lock?
@@ -964,7 +950,12 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
     // TODO TUTOR [SHM] This could return a nullptr...
     // TODO TUTOR [SHM] What if there's a file behind the fd and not a shm object? (Only applicable if you're implementing file I/O)
     // TODO TUTOR [SHM] File permissions <=> PROT flags interplay
-    shm_obj = currentProcess->getDescriptorDecryptor(fd)->getShmObject();
+    if(currentProcess->getDescriptorDecryptor(fd) != NULL){
+      shm_obj = currentProcess->getDescriptorDecryptor(fd)->getShmObject();
+      debug(SHARED_MEM, "mmap\n");
+    } else {
+      return NULL;
+    }
   }
   shm_obj->getArchMemoryLock().acquire();
   for (size_t i = 0; i < needed_pages; i++)
@@ -982,20 +973,27 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
       debug(SHARED_MEM, "mapping shared page from %p to %ld\n", virt_page * PAGE_SIZE, ppn);
     }
     // TODO TUTOR [SHM] Why is this part of the UserProcess class?
-    UserProcess::shared_vpn prot = {
+    UserProcess::shared_vpn vpn_prot = {
       // TODO TUTOR [SHM] PROT_NONE is missing
-      prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0, // TODO TUTOR [SHM] Redundant ternary operator
-      prot_flags & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
-      prot_flags & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
-      prot_flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
+      prot & SharedMemoryManager::PROT_READ ? 1ULL : 0,
+      prot & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
+      prot & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
+      prot & SharedMemoryManager::PROT_NONE ? 1ULL : 0,
+      flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
+      // prot & SharedMemoryManager::PROT_NONE, 
+      // flags & SharedMemoryManager::MAP_SHARED
     };
-    currentProcess->insertSharedVpn(virt_page, prot);
+    debug(SHARED_MEM, "P: %#010x\t F: %#010x\n", prot, flags);
+    debug(SHARED_MEM, "R: %d\t W: %d\t E: %d\t N: %d\t S: %d\n", vpn_prot.readable, vpn_prot.writeable, vpn_prot.executable, vpn_prot.none, vpn_prot.shared);
+
+    currentProcess->insertSharedVpn(virt_page, vpn_prot);
     // TODO TUTOR [SHM] Overhead by having an arch memory per shm object
     ArchMemoryMapping mapping = ArchMemory::resolveMapping(shm_obj->arch_memory_.page_map_level_4_, virt_page);
     debug(SHARED_MEM, "%p -> %d\n", virt_page * PAGE_SIZE, mapping.page_ppn);
-    mapping.pt[mapping.pti].writeable = prot.writeable;
-    mapping.pt[mapping.pti].execution_disabled = prot.executable; // TODO TUTOR [SHM] Missing = !<...>
-    mapping.pt[mapping.pti].shared = prot.shared;
+    mapping.pt[mapping.pti].writeable = vpn_prot.writeable;
+    mapping.pt[mapping.pti].execution_disabled = !vpn_prot.executable;
+    mapping.pt[mapping.pti].shared = vpn_prot.shared;
+    mapping.pt[mapping.pti].user_access = !vpn_prot.none;
     virt_page++;
   }
   shm_obj->getArchMemoryLock().release();

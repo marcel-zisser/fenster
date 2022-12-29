@@ -47,7 +47,7 @@ class Syscall
   static size_t clock();
   static size_t getpid();
 
-  static size_t mmap(void* start, size_t length, size_t prot_flags, int fd, size_t offset);
+  static size_t mmap(size_t length, size_t prot, size_t flags, int fd, size_t offset);
   static size_t munmap(pointer address, size_t length);
   static size_t shm_open(const char* path, int oflag, size_t mode);
   static size_t shm_unlink(const char* path);

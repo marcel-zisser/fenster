@@ -97,6 +97,7 @@ class UserProcess
       size_t readable   : 1;
       size_t writeable  : 1;
       size_t executable : 1;
+      size_t none       : 1;
       size_t shared     : 1;
     } shared_vpn;
 

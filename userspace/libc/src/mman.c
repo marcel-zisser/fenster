@@ -27,10 +27,7 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
     return (void*)-1;
   }
 
-  // TODO TUTOR [SHM] Are you sure you wanna OR them together?
-  //  PROT_WRITE; PROT_READ; O_RDONLY; O_RDWR;
-  size_t flags_prot = prot | flags;
-  return (void*)__syscall(sc_mmap, (size_t)start, length, flags_prot, fd, offset);
+  return (void*)__syscall(sc_mmap, length, prot, flags, fd, offset);
 }
 
 /**
