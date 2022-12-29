@@ -653,16 +653,19 @@ bool ArchMemory::handleSwapped(size_t address) {
   }
 
   while(mapping.pt[mapping.pti].swapped == 1 && mapping.pt[mapping.pti].present == 0) {
+    Mutex local_swapping_lock("Local Swapping Lock");
+    local_swapping_lock.acquire();
+    Condition swapping_done(&local_swapping_lock, "ArchMemory::swapping_done");
 
-    Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "ArchMemory::swapping_done");
-
-    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done);
+    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done, local_swapping_lock);
 
     SwappingThread::instance()->getSwappingActive().signal();
     debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
     arch_memory_lock_.release();
+    SwappingThread::instance()->getSwappingLock().release();
     // TODO TUTOR [SWAP] move mutex to stack (change of swapping logic required?)
-    swapping_done.wait();
+    swapping_done.waitAndRelease();
+    SwappingThread::instance()->getSwappingLock().acquire();
     arch_memory_lock_.acquire();
     mapping = resolveMapping(address / PAGE_SIZE);
   }

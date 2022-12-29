@@ -58,8 +58,11 @@ void SwappingThread::Run()
     swapping_start_.wait();
     debug(SWAPPING_THREAD, "Swapping Thread woke up for %zu requests\n", swap_request_list_.size());
     // TODO TUTOR [SWAP] You could pop one request and immediately release the queue lock
-    for(auto request : swap_request_list_)
+    while(swap_request_list_.size() != 0)
     {
+      auto request = swap_request_list_.front();
+      getSwappingLock().release();
+
       getIPTLock().acquire();
       getSwapDeviceMapLock().acquire();
 
@@ -133,26 +136,29 @@ void SwappingThread::Run()
       }
       getSwapDeviceMapLock().release();
       getIPTLock().release();
-
+      request.local_swapping_lock_.acquire();
       request.swapping_done_.signal();
+      request.local_swapping_lock_.release();
+      getSwappingLock().acquire();
+      swap_request_list_.pop_front();
     }
 
-    swap_request_list_.clear();
+    //swap_request_list_.clear();
     // OOMKiller::instance()->getKeepAliveList().clear();
     debug(SWAPPING_THREAD, "Swapping done!\n");
   }
 }
 
-void SwappingThread::requestSwapOut(Condition &swapping_done) {
+void SwappingThread::requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock) {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({-1ULL, -1ULL, swapping_done});
+  swap_request_list_.push_back({-1ULL, -1ULL, swapping_done, local_swapping_lock});
   // OOMKiller::instance()->getKeepAliveList().push_back(pid);
 }
 
-void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done)
+void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock)
 {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({spn, ppn, swapping_done});
+  swap_request_list_.push_back({spn, ppn, swapping_done, local_swapping_lock});
 }
 
 PageTableEntry* SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)
