@@ -169,7 +169,6 @@ uint32 IDEDriver::doDeviceDetection()
 
   }
 
-  // TODO : verify if the device is ATA and not ATAPI or SATA
   return 0;
 }
 

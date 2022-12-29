@@ -22,12 +22,14 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
     return (void*)-1;
   }
 
-  if(flags & MAP_ANONYMOUS && fd != -1 && offset != 0){ 
+  if(flags & MAP_ANONYMOUS && fd != -1 && offset != 0) {
+    // TODO TUTOR [SHM] You could also just ignore fd and offset in that case
     return (void*)-1;
   }
 
+  // TODO TUTOR [SHM] Are you sure you wanna OR them together?
+  //  PROT_WRITE; PROT_READ; O_RDONLY; O_RDWR;
   size_t flags_prot = prot | flags;
-
   return (void*)__syscall(sc_mmap, (size_t)start, length, flags_prot, fd, offset);
 }
 

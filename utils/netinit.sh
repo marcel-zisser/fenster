@@ -9,7 +9,6 @@
 # the COPYING file in the top-level directory.
 
 
-# TODO's:
 # Please make sure to install bridge-utils before using this script
 # Please make also sure that you added 'allow br0' to your etc/qemu/bridge.conf
 

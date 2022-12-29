@@ -10,8 +10,9 @@ class SharedMemoryObject{
   SharedMemoryObject(size_t pid);
   ~SharedMemoryObject();
 
+  // TODO TUTOR [SHM] ????
   ArchMemory arch_memory_;
-
+  // TODO TUTOR [SHM] ????
   Mutex &getArchMemoryLock();
 
   void increaseReferenceCount();

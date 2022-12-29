@@ -35,10 +35,10 @@ get_context_data:
     MRS    X6 , TTBR0_EL1
 
     //get kernel stack ptr
-    LDR    X8 , [X2 , #(16 * 2)]  //todo use other register here
+    LDR    X8 , [X2 , #(16 * 2)]
 
 check_um:                     //check if exc occured in UM, we need to change the SP then
-    AND    X7 , X3 ,#0xf        //todo this needs to be x3
+    AND    X7 , X3 ,#0xf
     CBZ    X7 , exc_from_um   //exc from SM
     b      exc_from_sm
 

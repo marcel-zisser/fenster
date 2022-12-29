@@ -101,7 +101,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = execv((const char*)arg1, (char*)arg2, arg3);
       break;
     case sc_waitpid:
-      return_value = waitpid((size_t) arg1, (pointer) arg2, (size_t) arg3); // TODO: check if this casting is necessary
+      return_value = waitpid((size_t) arg1, (pointer) arg2, (size_t) arg3);
       break;
     case sc_getpid:
       return_value = getpid();
@@ -917,6 +917,10 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
   pointer prev_addr = 0;
   bool increase_break = false;
 
+  // TODO TUTOR [SHM] You can also just completely discard the start argument,
+  //  might be easier, as here you'd still have to pay attention to the binary, stacks, heap and other shm mappings
+
+  // TODO TUTOR [SHM] Locking must be re-worked completely, this is completely serialized!
   currentProcess->getSharedVpnsLock().acquire();
   while(currentProcess->isSharedVPN((size_t)start / PAGE_SIZE)){
     start = (void*)((size_t)start + 4096);
@@ -940,42 +944,57 @@ size_t Syscall::mmap(void *start, size_t length, size_t prot_flags, int fd __att
   assert(needed_space % PAGE_SIZE == 0);
   if(increase_break){
     currentLoader->shared_mem_addr_ += needed_space * sizeof(char);
+    // TODO TUTOR [SHM] Don't forget guard pages
   }
   size_t needed_pages = needed_space / PAGE_SIZE;
 
   currentProcess->getLocalFdMapLock().acquire();
   SharedMemoryObject* shm_obj = nullptr;
+  // TODO TUTOR [SHM] prot_flags being fused together is a bit confusing, but if it works for you
   if(prot_flags & SharedMemoryManager::MAP_ANONYMOUS){
+    // TODO TUTOR [SHM] Redundant fd? What do you need it for?
     fd = currentProcess->getNextLowestUnusedFd();
+    // TODO TUTOR [SHM] I would not create an identical object to that one that is being created upon shm_open
     shm_obj = new SharedMemoryObject(currentProcess->getPid());
+    // TODO TUTOR [SHM] Why do you need a getShmMapAnonymousLock lock?
     SharedMemoryManager::instance()->getShmMapAnonymousLock().acquire();
     SharedMemoryManager::instance()->insertShmObject(currentProcess->getPid(), shm_obj);
     SharedMemoryManager::instance()->getShmMapAnonymousLock().release();
   } else {
+    // TODO TUTOR [SHM] This could return a nullptr...
+    // TODO TUTOR [SHM] What if there's a file behind the fd and not a shm object? (Only applicable if you're implementing file I/O)
+    // TODO TUTOR [SHM] File permissions <=> PROT flags interplay
     shm_obj = currentProcess->getDescriptorDecryptor(fd)->getShmObject();
   }
   shm_obj->getArchMemoryLock().acquire();
   for (size_t i = 0; i < needed_pages; i++)
   {
+    // TODO TUTOR [SHM] On demand would give bonus points
     size_t ppn = PageManager::instance()->allocPPN();
     bool mapped = shm_obj->arch_memory_.mapPage(virt_page, ppn, 1);
     if(mapped == 0){
       PageManager::instance()->freePPN(ppn);
       debug(SHARED_MEM, "page already mapped %p\n", virt_page * PAGE_SIZE);
+      // TODO TUTOR [SHM] And then we do... nothing?
+      //  We don't even return?
+      //  You would overwrite protections afterwards...
     } else {
       debug(SHARED_MEM, "mapping shared page from %p to %ld\n", virt_page * PAGE_SIZE, ppn);
     }
+    // TODO TUTOR [SHM] Why is this part of the UserProcess class?
     UserProcess::shared_vpn prot = {
-      prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0,
+      // TODO TUTOR [SHM] PROT_NONE is missing
+      prot_flags & SharedMemoryManager::PROT_READ ? 1ULL : 0, // TODO TUTOR [SHM] Redundant ternary operator
       prot_flags & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
       prot_flags & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
       prot_flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
     };
-    currentProcess->insertSharedVpn(virt_page, prot);      
+    currentProcess->insertSharedVpn(virt_page, prot);
+    // TODO TUTOR [SHM] Overhead by having an arch memory per shm object
     ArchMemoryMapping mapping = ArchMemory::resolveMapping(shm_obj->arch_memory_.page_map_level_4_, virt_page);
     debug(SHARED_MEM, "%p -> %d\n", virt_page * PAGE_SIZE, mapping.page_ppn);
     mapping.pt[mapping.pti].writeable = prot.writeable;
-    mapping.pt[mapping.pti].execution_disabled = prot.executable;
+    mapping.pt[mapping.pti].execution_disabled = prot.executable; // TODO TUTOR [SHM] Missing = !<...>
     mapping.pt[mapping.pti].shared = prot.shared;
     virt_page++;
   }
@@ -992,6 +1011,7 @@ size_t Syscall::munmap(pointer addr, size_t length){
   pages_to_unmap += remainder != 0 ? 1 : 0;
   debug(SHARED_MEM, "Unmapping %d pages\n", pages_to_unmap);
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  // TODO TUTOR [SHM] munmap unmaps anything...
   currentProcess->getLocalFdMapLock().acquire();
   for(auto &local_fd_map : currentProcess->getLocalFdMap()){
     SharedMemoryObject *shm_obj = local_fd_map.second->getShmObject();
@@ -1002,6 +1022,7 @@ size_t Syscall::munmap(pointer addr, size_t length){
         if(shm_obj->arch_memory_.isPageMapped(vpn)){
           shm_obj->arch_memory_.unmapPage(vpn);
         }
+        // TODO TUTOR [SHM] Decreasing refcount?
         shm_obj->getArchMemoryLock().release();
       }
     }
@@ -1011,8 +1032,10 @@ size_t Syscall::munmap(pointer addr, size_t length){
   SharedMemoryObject *shm_obj = SharedMemoryManager::instance()->getShmMapAnonymous()[currentProcess->getPid()];
   for(size_t i = 0; i < pages_to_unmap; i++){
     size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-    if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){ 
+    // TODO TUTOR [SHM] Ref-count with anonymous ranges, what?
+    if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){
       shm_obj->getArchMemoryLock().acquire();
+      // TODO TUTOR [SHM] This is literally ArchMemory::checkAddressValid!
       if(shm_obj->arch_memory_.isPageMapped(vpn)){
         shm_obj->arch_memory_.unmapPage(vpn);
       }
@@ -1024,6 +1047,7 @@ size_t Syscall::munmap(pointer addr, size_t length){
   currentProcess->getSharedVpnsLock().acquire();
   for(size_t i = 0; i < pages_to_unmap; i++){
     size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
+    // TODO TUTOR [SHM] Redundant, I think? Why even keep track of shared VPNs if you're not mapping on demand?
     currentProcess->getSharedVpns().erase(vpn);
   }
   currentProcess->getSharedVpnsLock().release();
@@ -1033,19 +1057,23 @@ size_t Syscall::munmap(pointer addr, size_t length){
 
 size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), size_t mode __attribute__((unused))){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  // TODO TUTOR [SHM] Watch out for huge strings, syscall may be called directly...
+  // TODO TUTOR [SHM] Kernel pointers! Memory leaks (-> local char array)!
   ustl::string path_ = path;
   size_t fd = -1;
   SharedMemoryObject *shm_object = nullptr;
 
+  // TODO TUTOR [SHM] ScopeLock would be nice to keep the code clean
   SharedMemoryManager::instance()->getShmMapLock().acquire();
   if(oflag & O_CREAT){
     if(SharedMemoryManager::instance()->isAvailable(path_)){
       if(oflag & O_EXCL){
-        SharedMemoryManager::instance()->getShmMapLock().release(); 
+        SharedMemoryManager::instance()->getShmMapLock().release();
         return -1;
       }
       shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
     } else {
+      // TODO TUTOR [SHM] Why store pointers instead of just... objects?
       shm_object = new SharedMemoryObject(path);
       SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
     }
@@ -1056,6 +1084,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
     }
     shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
   }
+  // TODO TUTOR [SHM] Future work would include O_RDONLY, O_RDWR
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
   shm_object->increaseReferenceCount();
@@ -1067,14 +1096,19 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   return fd;
 }
 
+// TODO TUTOR [SHM] General Note: ftruncate currently completely missing
+
 size_t Syscall::shm_unlink(const char* path){
+  // TODO TUTOR [SHM] Kernel pointers! Memory leaks!
   ustl::string path_ = path;
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
+  // TODO TUTOR [SHM] Calling the function isAvailable may be a bit misleading
   if(SharedMemoryManager::instance()->isAvailable(path_)){
     SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     currentProcess->getLocalFdMapLock().acquire();
+    // TODO TUTOR [SHM] What does unlink do? Read the man-pages!
     size_t refs = currentProcess->unlinkShmObj(shm_obj);
     shm_obj->decreaseReferenceCount();
     debug(SHARED_MEM, "refs: %d %d\n", shm_obj->getReferenceCount(), refs);
@@ -1085,3 +1119,5 @@ size_t Syscall::shm_unlink(const char* path){
   SharedMemoryManager::instance()->getShmMapLock().release();
   return retval;
 }
+
+

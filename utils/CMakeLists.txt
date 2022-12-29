@@ -5,7 +5,6 @@ set(CMAKE_AR ar)
 set(CMAKE_RANLIB ranlib)
 
 # Ugly hack for preventing kernel CFLAGS from preventing utils build
-# TODO: These should not be set for utils/ in the first place
 set(CMAKE_C_FLAGS   "")
 set(CMAKE_CXX_FLAGS "")
 

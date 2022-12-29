@@ -40,7 +40,6 @@ uint32 count;
 #define FLAG_TRANSLATION_PAGE (7)
 #define FLAG_TRANSLATION_SECTION (5)
 
-//TODO extern "C" void arch_pageFaultHandler();
 void pageFaultHandler(uint32 address, uint32 type)
 {
   if(type != ARM4_XRQ_ABRTP)

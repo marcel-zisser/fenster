@@ -72,7 +72,7 @@ UserProcess* UserProcess::createUserProcess(size_t pid, ustl::string filename, F
     if (!user_process->is_initialized_)
     {
         debug(USERPROCESS, "Error: loading %s failed. Deleting process.\n", filename.c_str());
-        delete user_process; // TODO: should be deleted during cleanup thread
+        delete user_process;
         return nullptr;
     }
 

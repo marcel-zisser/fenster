@@ -383,7 +383,6 @@ template <typename T, typename U> struct is_assignable : public decltype(__is_as
 template <typename T> struct is_copy_assignable : public is_assignable<T&, const T&> {};
 template <typename T> struct is_move_assignable : public is_assignable<T&, T&&> {};
 
-// TODO: later
 template <typename T> struct is_nothrow_copy_constructible : public false_type {};
 template <typename T> struct is_nothrow_move_constructible : public false_type {};
 template <typename T, typename U> struct is_nothrow_assignable : public false_type {};
