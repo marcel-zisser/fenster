@@ -51,6 +51,7 @@ class Syscall
   static size_t munmap(pointer address, size_t length);
   static size_t shm_open(const char* path, int oflag, size_t mode);
   static size_t shm_unlink(const char* path);
+  static size_t ftruncate(int fd, size_t length);
 
 private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf

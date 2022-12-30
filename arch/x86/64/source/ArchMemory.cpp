@@ -250,6 +250,9 @@ ArchMemory::~ArchMemory()
 
                 size_t number_of_references = PageManager::instance()->getPageRefCounts()[pt[pti].page_ppn];
 
+                if(pt[pti].shared)
+                  continue;
+
                 if (number_of_references > 1)
                   PageManager::instance()->decreasePageRefCount(pt[pti].page_ppn);
                 else

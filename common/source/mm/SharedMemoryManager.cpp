@@ -31,7 +31,7 @@ void SharedMemoryManager::insertShmObject(size_t pid, SharedMemoryObject *sm_obj
   shm_map_anonymous_.push_back({pid, sm_object});
 }
 
-bool SharedMemoryManager::isAvailable(ustl::string path){
+bool SharedMemoryManager::exists(ustl::string path){
   assert(shm_map_lock_.isHeldBy(currentThread) && "SHM Map should be locked by calling when calling this function");
   if(shm_map_.count(path)){
     return true;

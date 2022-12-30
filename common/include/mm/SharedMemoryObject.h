@@ -5,24 +5,30 @@
 #include "ustl/ustring.h"
 
 class SharedMemoryObject{
-  public:
+public:
   SharedMemoryObject(const char* path);
   SharedMemoryObject(size_t pid);
   ~SharedMemoryObject();
 
-  // TODO TUTOR [SHM] ????
-  ArchMemory arch_memory_;
-  // TODO TUTOR [SHM] ????
-  Mutex &getArchMemoryLock();
+  Mutex &getSharedPPNsLock();
 
   void increaseReferenceCount();
   size_t getReferenceCount();
   void decreaseReferenceCount();
 
-  private:
+  void insertSharedPPN(size_t ppn);
+  ustl::list<size_t> getSharedPPNs();
+
+  void setLength(size_t length);
+  size_t getLength();
+
+private:
   ustl::string path_;
   size_t pid_;
-  Mutex arch_memory_lock_;
+
+  Mutex shared_ppns_lock_;
+  ustl::list<size_t> shared_ppns_;
 
   size_t references_;
+  size_t length_;
 };

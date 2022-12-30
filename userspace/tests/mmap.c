@@ -18,8 +18,8 @@ void mmapOnAddr();
 void mmapSharedFork();
 
 int main(){
-//    simple_mmap();
-    accessPROT_NONE_Mappings();
+   simple_mmap();
+    // accessPROT_NONE_Mappings();
     // writeWithoutPROT_WRITE();
     // mmapOnDemand();
     // mmapOnAddr();

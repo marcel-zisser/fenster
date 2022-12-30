@@ -136,6 +136,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_shm_unlink:
       return_value = shm_unlink((const char*)arg1);
       break;
+    case sc_ftruncate:
+      return_value = ftruncate((size_t)arg1, arg2);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -953,42 +956,33 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribut
     if(currentProcess->getDescriptorDecryptor(fd) != NULL){
       shm_obj = currentProcess->getDescriptorDecryptor(fd)->getShmObject();
       debug(SHARED_MEM, "mmap\n");
-    } else {
-      return NULL;
     }
   }
-  shm_obj->getArchMemoryLock().acquire();
+  
   for (size_t i = 0; i < needed_pages; i++)
   {
     // TODO TUTOR [SHM] On demand would give bonus points
-    size_t ppn = PageManager::instance()->allocPPN();
-    bool mapped = shm_obj->arch_memory_.mapPage(virt_page, ppn, 1);
-    if(mapped == 0){
-      PageManager::instance()->freePPN(ppn);
-      debug(SHARED_MEM, "page already mapped %p\n", virt_page * PAGE_SIZE);
-      // TODO TUTOR [SHM] And then we do... nothing?
-      //  We don't even return?
-      //  You would overwrite protections afterwards...
-    } else {
-      debug(SHARED_MEM, "mapping shared page from %p to %ld\n", virt_page * PAGE_SIZE, ppn);
-    }
+    size_t ppn = shm_obj->getSharedPPNs().at(i);
+    bool mapped = currentLoader->arch_memory_.mapPage(virt_page, ppn, 1);
+    assert(mapped && "Virtual page was already mapped!");
+
+    shm_obj->getSharedPPNsLock().acquire();
+    shm_obj->insertSharedPPN(ppn);
+    shm_obj->getSharedPPNsLock().release();
+
     // TODO TUTOR [SHM] Why is this part of the UserProcess class?
     UserProcess::shared_vpn vpn_prot = {
-      // TODO TUTOR [SHM] PROT_NONE is missing
       prot & SharedMemoryManager::PROT_READ ? 1ULL : 0,
       prot & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
       prot & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
       prot & SharedMemoryManager::PROT_NONE ? 1ULL : 0,
       flags & SharedMemoryManager::MAP_SHARED ? 1ULL : 0
-      // prot & SharedMemoryManager::PROT_NONE, 
-      // flags & SharedMemoryManager::MAP_SHARED
     };
-    debug(SHARED_MEM, "P: %#010x\t F: %#010x\n", prot, flags);
     debug(SHARED_MEM, "R: %d\t W: %d\t E: %d\t N: %d\t S: %d\n", vpn_prot.readable, vpn_prot.writeable, vpn_prot.executable, vpn_prot.none, vpn_prot.shared);
 
     currentProcess->insertSharedVpn(virt_page, vpn_prot);
     // TODO TUTOR [SHM] Overhead by having an arch memory per shm object
-    ArchMemoryMapping mapping = ArchMemory::resolveMapping(shm_obj->arch_memory_.page_map_level_4_, virt_page);
+    ArchMemoryMapping mapping = ArchMemory::resolveMapping(currentLoader->arch_memory_.page_map_level_4_, virt_page);
     debug(SHARED_MEM, "%p -> %d\n", virt_page * PAGE_SIZE, mapping.page_ppn);
     mapping.pt[mapping.pti].writeable = vpn_prot.writeable;
     mapping.pt[mapping.pti].execution_disabled = !vpn_prot.executable;
@@ -996,7 +990,6 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribut
     mapping.pt[mapping.pti].user_access = !vpn_prot.none;
     virt_page++;
   }
-  shm_obj->getArchMemoryLock().release();
   currentProcess->getLocalFdMapLock().release();
   currentProcess->getSharedVpnsLock().release();
   return prev_addr;
@@ -1015,32 +1008,35 @@ size_t Syscall::munmap(pointer addr, size_t length){
     SharedMemoryObject *shm_obj = local_fd_map.second->getShmObject();
     for(size_t i = 0; i < pages_to_unmap; i++){
       size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
+      debug(SHARED_MEM, "%d", vpn);
+
       if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){ // only unmap if unlinked before
-        shm_obj->getArchMemoryLock().acquire();
-        if(shm_obj->arch_memory_.isPageMapped(vpn)){
-          shm_obj->arch_memory_.unmapPage(vpn);
-        }
+        shm_obj->getSharedPPNsLock().acquire();
+        // if(shm_obj->arch_memory_.isPageMapped(vpn)){
+        //   shm_obj->arch_memory_.unmapPage(vpn);
+        // }
         // TODO TUTOR [SHM] Decreasing refcount?
-        shm_obj->getArchMemoryLock().release();
+        shm_obj->getSharedPPNsLock().release();
       }
     }
   }
   
-  SharedMemoryManager::instance()->getShmMapAnonymousLock().acquire();
-  SharedMemoryObject *shm_obj = SharedMemoryManager::instance()->getShmMapAnonymous()[currentProcess->getPid()];
-  for(size_t i = 0; i < pages_to_unmap; i++){
-    size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-    // TODO TUTOR [SHM] Ref-count with anonymous ranges, what?
-    if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){
-      shm_obj->getArchMemoryLock().acquire();
-      // TODO TUTOR [SHM] This is literally ArchMemory::checkAddressValid!
-      if(shm_obj->arch_memory_.isPageMapped(vpn)){
-        shm_obj->arch_memory_.unmapPage(vpn);
-      }
-      shm_obj->getArchMemoryLock().release();
-    }
-  }
-  SharedMemoryManager::instance()->getShmMapAnonymousLock().release();
+  // SharedMemoryManager::instance()->getShmMapAnonymousLock().acquire();
+  // SharedMemoryObject *shm_obj = SharedMemoryManager::instance()->getShmMapAnonymous()[currentProcess->getPid()];
+  // for(size_t i = 0; i < pages_to_unmap; i++){
+  //   size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
+  //   debug(SHARED_MEM, "%d", vpn);
+  //   // TODO TUTOR [SHM] Ref-count with anonymous ranges, what?
+  //   if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){
+  //     shm_obj->getSharedPPNsLock().acquire();
+  //     // TODO TUTOR [SHM] This is literally ArchMemory::checkAddressValid!
+  //     // if(shm_obj->arch_memory_.isPageMapped(vpn)){
+  //     //   shm_obj->arch_memory_.unmapPage(vpn);
+  //     // }
+  //     shm_obj->getSharedPPNsLock().release();
+  //   }
+  // }
+  // SharedMemoryManager::instance()->getShmMapAnonymousLock().release();
 
   currentProcess->getSharedVpnsLock().acquire();
   for(size_t i = 0; i < pages_to_unmap; i++){
@@ -1064,7 +1060,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   // TODO TUTOR [SHM] ScopeLock would be nice to keep the code clean
   SharedMemoryManager::instance()->getShmMapLock().acquire();
   if(oflag & O_CREAT){
-    if(SharedMemoryManager::instance()->isAvailable(path_)){
+    if(SharedMemoryManager::instance()->exists(path_)){
       if(oflag & O_EXCL){
         SharedMemoryManager::instance()->getShmMapLock().release();
         return -1;
@@ -1076,7 +1072,7 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
       SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
     }
   } else {
-    if(!SharedMemoryManager::instance()->isAvailable(path_)){
+    if(!SharedMemoryManager::instance()->exists(path_)){
       SharedMemoryManager::instance()->getShmMapLock().release(); 
       return -1;
     }
@@ -1102,7 +1098,7 @@ size_t Syscall::shm_unlink(const char* path){
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
   // TODO TUTOR [SHM] Calling the function isAvailable may be a bit misleading
-  if(SharedMemoryManager::instance()->isAvailable(path_)){
+  if(SharedMemoryManager::instance()->exists(path_)){
     SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     currentProcess->getLocalFdMapLock().acquire();
@@ -1116,6 +1112,22 @@ size_t Syscall::shm_unlink(const char* path){
   }
   SharedMemoryManager::instance()->getShmMapLock().release();
   return retval;
+}
+
+size_t Syscall::ftruncate(int fd, size_t length){
+  UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  currentProcess->getLocalFdMapLock().acquire();
+  DescriptorDecryptor *fd_decryptor = currentProcess->getDescriptorDecryptor(fd);
+  if(fd_decryptor == NULL){
+    currentProcess->getLocalFdMapLock().release();
+    return -1;
+  }
+  currentProcess->getLocalFdMapLock().release();
+  SharedMemoryObject *shm_obj = fd_decryptor->getShmObject();
+
+  // TODO: only allow to set / write when O_RDWR is defined
+  shm_obj->setLength(length);
+  return 0;
 }
 
 

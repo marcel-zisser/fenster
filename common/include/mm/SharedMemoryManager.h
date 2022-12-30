@@ -27,7 +27,7 @@ public:
     ustl::map<size_t, SharedMemoryObject*> &getShmMapAnonymous();
     Mutex &getShmMapLock();
     Mutex &getShmMapAnonymousLock();
-    bool isAvailable(ustl::string path);
+    bool exists(ustl::string path);
     bool isAvailable(size_t pid);
 
 private:

@@ -19,7 +19,7 @@ int main(){
   // openTwice();
   // openMmap();
   // open_mmap_big();
-//  openAndLeaveForNextProcess();
+  // openAndLeaveForNextProcess();
   forkAndOpen();
 }
 
@@ -30,26 +30,37 @@ void forkAndOpen(){
   if(!id){
     int fd = shm_open(path, O_CREAT | O_RDWR, 0);
     ASSERT_TRUE(fd != -1, "shm_open failed");
+
+    int ok = ftruncate(fd, 4096);
+    ASSERT_TRUE(ok != -1, "ftruncate failed");
+
     int* map = (int*)mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
     ASSERT_TRUE(map != (void*)-1, "mmap failed");
+
     map[0] = set_to;
     ASSERT_TRUE(map[0] == set_to, "assigning value failed");
     printf("Child process finished\n");
+    // sleep(2);
   } else {
     sleep(1);
     printf("Parent process started\n");
     int fd = shm_open(path, O_RDWR, 0);
     ASSERT_TRUE(fd != -1, "shm_open failed");
+
     int* map = (int*)mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
     ASSERT_TRUE(map != (void*)-1, "mmap failed");
+
     printf("%d should be %d\n", map[0], set_to);
     ASSERT_TRUE(map[0] == set_to, "assigning value failed");
+    // while(1);
   }
 }
 
 void openAndLeaveForNextProcess(){
   int fd = shm_open("/openAndLeaveForNextProcess", O_CREAT | O_RDWR, 0);
   ASSERT_TRUE(fd != -1, "shm_open failed");
+  int ok = ftruncate(fd, 4096);
+  ASSERT_TRUE(ok == 0, "ftruncate returned an error");
   int* map = (int*)mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
   ASSERT_TRUE(map != (void*)-1, "mmap failed");
   map[0] = 10;
@@ -84,15 +95,17 @@ void open_mmap_big(){
 
 void openMmap(){
   int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
+  int ok = ftruncate(fd, 4096);
+  ASSERT_TRUE(ok == 0, "ftruncate returned an error");
 
   int* map = (int*)mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   ASSERT_TRUE(map != (int*)-1, "mmap returned an error");
   map[0] = 5;
   ASSERT_TRUE(map[0] == 5, "map wasn't written right");
   printf("Done\n");
-  printf("Going to free memory now");
+  printf("Going to free memory now\n");
 
-  int ok = munmap(map, 4096);
+  ok = munmap(map, 4096);
   ASSERT_TRUE(ok != -1, "munmap returned an error");
   ok = shm_unlink("/sess");
   ASSERT_TRUE(ok != -1, "shm_unlink returned an error");
