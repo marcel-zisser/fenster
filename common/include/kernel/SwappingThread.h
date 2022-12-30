@@ -21,6 +21,7 @@ typedef struct {
     size_t ppn;
     Condition& swapping_done_;
     Mutex& local_swapping_lock_;
+    uint32* ppn_ptr;
 } SwapRequest;
 
 class SwapMemoryMapping
@@ -42,7 +43,7 @@ class SwappingThread : public Thread
   public:
       static SwappingThread *instance();
 
-      void requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock);
+      void requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock, uint32* ppn_ptr);
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
@@ -55,10 +56,9 @@ class SwappingThread : public Thread
 
       PageTableEntry* resolveInverseMapping(SwapMemoryMapping mapping);
 
-      size_t allocSPN(size_t page_size = PAGE_SIZE);
-      void freeSPN(uint32 swap_page_number, uint32 page_size = PAGE_SIZE);
       //Getters
-      Bitmap *getSwapUsageTable();
+      BDVirtualDevice *getSwappingDevice() const;
+
       Mutex &getIPTLock();
       Mutex &getSwapDeviceMapLock();
       Mutex &getSwappingLock();
@@ -67,32 +67,21 @@ class SwappingThread : public Thread
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getInvertedPageTable();
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getSwapDeviceMap();
 
-    void printBitmap()
-    {
-      swap_usage_table_->bmprint();
-    }
-
     private:
       SwappingThread();
       virtual ~SwappingThread();
       virtual void kill();
       virtual void Run();
 
-      bool reserveSwapPages(uint32 spn, uint32 num);
-
       static SwappingThread *instance_;
 
       BDVirtualDevice* swapping_device_;
-      size_t number_of_swap_pages_;
       ustl::list<SwapRequest> swap_request_list_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> swap_device_map_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> inverted_page_table;
 
-      Bitmap* swap_usage_table_;
-      size_t lowest_unreserved_swap_page_;
       PageReplacementAlgorithm* current_pra_;
 
-      SpinLock swap_bitmap_lock_;
       Mutex ipt_lock_;
       Mutex swap_device_map_lock_;
       Mutex swapping_lock_;

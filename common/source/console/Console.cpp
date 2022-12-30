@@ -5,6 +5,7 @@
 #include "Scheduler.h"
 #include "PageManager.h"
 #include "backtrace.h"
+#include "SwapPageManager.h"
 
 Console* main_console;
 
@@ -50,7 +51,7 @@ void Console::handleKey(uint32 key)
     case KEY_F9:
       PageManager::instance()->printBitmap();
       kprintfd("Used kernel memory: %zu\n", KernelMemoryManager::instance()->getUsedKernelMemory(true));
-      SwappingThread::instance()->printBitmap();
+      SwapPageManager::instance()->printBitmap();
       break;
 
     case KEY_F10:

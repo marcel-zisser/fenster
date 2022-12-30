@@ -10,12 +10,12 @@
 #include "Loader.h"
 #include "OOMKiller.h"
 #include "ArchThreads.h"
+#include "SwapPageManager.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
 
 SwappingThread::SwappingThread() :
         Thread(nullptr, "SwappingThread", Thread::KERNEL_THREAD),
-        swap_bitmap_lock_("SwappingThread::swap_bitmap_lock_"),
         ipt_lock_("SwappingThread::ipt_lock_"),
         swap_device_map_lock_("SwappingThread::swap_device_map_lock_"),
         swapping_lock_("SwappingThread::swapping_lock_"),
@@ -23,10 +23,6 @@ SwappingThread::SwappingThread() :
 {
   swapping_device_ = BDManager::getInstance()->getDeviceByNumber(3);
   swapping_device_->setBlockSize(PAGE_SIZE);
-
-  number_of_swap_pages_ = swapping_device_->getNumBlocks();
-  swap_usage_table_ = new Bitmap(number_of_swap_pages_);
-  lowest_unreserved_swap_page_ = 0;
 
   current_pra_ = new RandomPRA();
 //  current_pra_ = nullptr;
@@ -61,6 +57,7 @@ void SwappingThread::Run()
     while(swap_request_list_.size() != 0)
     {
       auto request = swap_request_list_.front();
+      swap_request_list_.pop_front();
       getSwappingLock().release();
 
       getIPTLock().acquire();
@@ -78,7 +75,7 @@ void SwappingThread::Run()
           continue;
         }
 
-        size_t spn = allocSPN();
+        size_t spn = SwapPageManager::instance()->allocSPN();
 
         for(auto mapping: inverted_page_table[ppn_to_evict])
         {
@@ -103,7 +100,9 @@ void SwappingThread::Run()
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
-        eraseAndFreeFromIPT(ppn_to_evict);
+        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+        inverted_page_table.erase(ppn_to_evict);
+        *(request.ppn_ptr) = ppn_to_evict;
 
       } else {
         uint32 read = swapping_device_->readData(
@@ -140,7 +139,7 @@ void SwappingThread::Run()
       request.swapping_done_.signal();
       request.local_swapping_lock_.release();
       getSwappingLock().acquire();
-      swap_request_list_.pop_front();
+
     }
 
     //swap_request_list_.clear();
@@ -149,16 +148,16 @@ void SwappingThread::Run()
   }
 }
 
-void SwappingThread::requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock) {
+void SwappingThread::requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock, uint32* ppn_ptr) {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({-1ULL, -1ULL, swapping_done, local_swapping_lock});
+  swap_request_list_.push_back({-1ULL, -1ULL, swapping_done, local_swapping_lock, ppn_ptr});
   // OOMKiller::instance()->getKeepAliveList().push_back(pid);
 }
 
 void SwappingThread::requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock)
 {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({spn, ppn, swapping_done, local_swapping_lock});
+  swap_request_list_.push_back({spn, ppn, swapping_done, local_swapping_lock, nullptr});
 }
 
 PageTableEntry* SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)
@@ -184,10 +183,6 @@ PageTableEntry* SwappingThread::resolveInverseMapping(SwapMemoryMapping mapping)
   return nullptr;
 }
 
-Bitmap *SwappingThread::getSwapUsageTable() {
-  return swap_usage_table_;
-}
-
 Mutex &SwappingThread::getIPTLock() {
   return ipt_lock_;
 }
@@ -202,69 +197,6 @@ Mutex &SwappingThread::getSwapDeviceMapLock() {
 
 Condition &SwappingThread::getSwappingActive() {
   return swapping_start_;
-}
-
-bool SwappingThread::reserveSwapPages(uint32 spn, uint32 num)
-{
-  assert(swap_bitmap_lock_.heldBy() == currentThread);
-  if (spn < number_of_swap_pages_ && !swap_usage_table_->getBit(spn))
-  {
-    if (num == 1 || reserveSwapPages(spn + 1, num - 1))
-    {
-      swap_usage_table_->setBit(spn);
-      return true;
-    }
-  }
-  return false;
-}
-
-size_t SwappingThread::allocSPN(size_t page_size) {
-  uint32 p;
-  uint32 found = 0;
-
-  assert((page_size % PAGE_SIZE) == 0);
-
-  do {
-    swap_bitmap_lock_.acquire();
-
-    for (p = lowest_unreserved_swap_page_; !found && (p < number_of_swap_pages_); ++p) {
-      if ((p % (page_size / PAGE_SIZE)) != 0)
-        continue;
-      if (reserveSwapPages(p, page_size / PAGE_SIZE))
-        found = p;
-    }
-
-    while ((lowest_unreserved_swap_page_ < number_of_swap_pages_) && swap_usage_table_->getBit(lowest_unreserved_swap_page_))
-      ++lowest_unreserved_swap_page_;
-
-    swap_bitmap_lock_.release();
-
-    if (found == 0)
-    {
-        assert(false && "Ran out of Swap Pages!");
-//      TODO: Implement OOMKiller
-//      OOMKiller::instance()->getOomKillerLock().acquire();
-//      OOMKiller::instance()->getOomKillerStart().signal();
-//      OOMKiller::instance()->getOomKillerDone().waitAndRelease();
-    }
-
-  } while (found == 0);
-
-  return found;
-}
-
-void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
-  assert((page_size % PAGE_SIZE) == 0);
-
-  swap_bitmap_lock_.acquire();
-  if (swap_page_number < lowest_unreserved_swap_page_)
-    lowest_unreserved_swap_page_ = swap_page_number;
-  for (uint32 p = swap_page_number; p < (swap_page_number + page_size / PAGE_SIZE); ++p)
-  {
-    assert(swap_usage_table_->getBit(p) && "Double free SPN");
-    swap_usage_table_->unsetBit(p);
-  }
-  swap_bitmap_lock_.release();
 }
 
 void SwappingThread::insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping) {
@@ -360,7 +292,7 @@ void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
   if(swap_device_map_[spn].empty())
   {
     swap_device_map_.erase(spn);
-    freeSPN(spn);
+    SwapPageManager::instance()->freeSPN(spn);
   }
 }
 
@@ -370,6 +302,10 @@ ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getInvertedPag
 
 ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getSwapDeviceMap() {
   return swap_device_map_;
+}
+
+BDVirtualDevice *SwappingThread::getSwappingDevice() const {
+  return swapping_device_;
 }
 
 SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
