@@ -10,6 +10,10 @@ int main(){
   if(!id){
     int fd = shm_open(path, O_CREAT | O_RDWR, 0);
     ASSERT_TRUE(fd != -1, "shm_open failed");
+
+    int ok = ftruncate(fd, 4096);
+    ASSERT_TRUE(ok != -1, "ftruncate failed");
+
     int* map = (int*)mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
     ASSERT_TRUE(map != (void*)-1, "mmap failed");
     map[0] = set_to;
