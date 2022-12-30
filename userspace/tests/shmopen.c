@@ -12,6 +12,7 @@ void openMmap();
 void open_mmap_big();
 void openAndLeaveForNextProcess();
 void forkAndOpen();
+void openWithoutFtruncate();
 
 
 int main(){
@@ -20,7 +21,16 @@ int main(){
   // openMmap();
   // open_mmap_big();
   // openAndLeaveForNextProcess();
-  forkAndOpen();
+  // forkAndOpen();
+  openWithoutFtruncate();
+}
+
+void openWithoutFtruncate(){
+    int fd = shm_open("/abcd", O_CREAT | O_RDWR, 0);
+    // ftruncate(fd, 4096);
+    int* map = (int*)mmap(NULL, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
+    map[0] = 10;
+    printf("Output: %d\n", map[0]);
 }
 
 void forkAndOpen(){

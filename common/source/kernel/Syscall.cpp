@@ -957,6 +957,11 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribut
       shm_obj = currentProcess->getDescriptorDecryptor(fd)->getShmObject();
       debug(SHARED_MEM, "mmap\n");
     }
+
+    if(shm_obj->getSharedPPNs().size() < needed_pages){
+      debug(SHARED_MEM, "resized needed pages from %d to %d\n", needed_pages, shm_obj->getSharedPPNs().size());
+      needed_pages = shm_obj->getSharedPPNs().size();
+    }
   }
   
   for (size_t i = 0; i < needed_pages; i++)
