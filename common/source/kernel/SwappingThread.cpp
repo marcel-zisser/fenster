@@ -57,7 +57,7 @@ void SwappingThread::Run()
     while(swap_request_list_.size() != 0)
     {
       auto request = swap_request_list_.front();
-      swap_request_list_.pop_front();
+
       getSwappingLock().release();
 
       getIPTLock().acquire();
@@ -100,11 +100,14 @@ void SwappingThread::Run()
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
-        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+
+        assert(inverted_page_table[ppn_to_evict].empty());
         inverted_page_table.erase(ppn_to_evict);
+        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
         *(request.ppn_ptr) = ppn_to_evict;
 
       } else {
+        // This is the swap in case
         uint32 read = swapping_device_->readData(
                 request.spn*PAGE_SIZE,
                 PAGE_SIZE,
@@ -112,23 +115,22 @@ void SwappingThread::Run()
         assert(read != -1U);
 
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
-        // This is the swap in case
+
         for(auto mapping : swap_device_map_[request.spn]) {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry *pte = resolveInverseMapping(mapping);
-          // maybe assert this
-          if (pte != nullptr &&
-              pte[mapping.pti_].present == 0 &&
-              pte[mapping.pti_].swapped == 1 &&
-              pte[mapping.pti_].page_ppn == request.spn)
-          {
-            insertIntoInvertedPageTable(request.ppn, mapping);
-            pte[mapping.pti_].page_ppn = request.ppn;
-            pte[mapping.pti_].swapped = 0;
-            pte[mapping.pti_].user_access =1;
-            pte[mapping.pti_].present = 1;
-            removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
-          }
+
+          assert(pte != nullptr &&
+                 pte[mapping.pti_].present == 0 &&
+                 pte[mapping.pti_].swapped == 1 &&
+                 pte[mapping.pti_].page_ppn == request.spn);
+
+          insertIntoInvertedPageTable(request.ppn, mapping);
+          pte[mapping.pti_].page_ppn = request.ppn;
+          pte[mapping.pti_].swapped = 0;
+          pte[mapping.pti_].user_access = 1;
+          pte[mapping.pti_].present = 1;
+          removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
 
           mapping.arch_mem_->getArchMemoryLock().release();
         }
@@ -139,7 +141,7 @@ void SwappingThread::Run()
       request.swapping_done_.signal();
       request.local_swapping_lock_.release();
       getSwappingLock().acquire();
-
+      swap_request_list_.pop_front();
     }
 
     //swap_request_list_.clear();

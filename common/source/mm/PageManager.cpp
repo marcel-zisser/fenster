@@ -203,7 +203,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
   assert((page_size % PAGE_SIZE) == 0);
 
-  do {
+  do{
     lock_.acquire();
 
     for (p = lowest_unreserved_page_; !found && (p < number_of_pages_); ++p) {
@@ -218,12 +218,10 @@ uint32 PageManager::allocPPN(uint32 page_size)
 
     lock_.release();
 
-    if (found == 0)
-    {
-      if(SwappingThread::instance()->getCurrentPra() == nullptr)
-      {
+    if (found == 0) {
+      if (SwappingThread::instance()->getCurrentPra() == nullptr) {
         OOMKiller::instance()->getOomKillerLock().acquire();
-        OOMKiller::instance()->addKeepAliveProcess(((UserThread*)currentThread)->getUserProcess()->getPid());
+        OOMKiller::instance()->addKeepAliveProcess(((UserThread *) currentThread)->getUserProcess()->getPid());
         OOMKiller::instance()->getOomKillerStart().signal();
         OOMKiller::instance()->getOomKillerDone().waitAndRelease();
       } else {
@@ -238,9 +236,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
         //TODO TUTOR maybe let swapping thread return valid ppn
       }
     }
-
-  } while (found == 0);
-
+  } while(found == 0);
   // assert(false && "PageManager::allocPPN: Out of memory / No more free physical pages");
 
 
