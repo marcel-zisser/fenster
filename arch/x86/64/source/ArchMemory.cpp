@@ -113,6 +113,10 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   assert(m.page_ppn != 0 && m.page_size == PAGE_SIZE && m.pt[m.pti].present);
   m.pt[m.pti].present = 0;
 
+  if(m.pt[m.pti].shared){ // TODO: this is not 100% right, waiting for changes in swapping branch
+    return true;
+  }
+
   PageManager::instance()->getPageManagerLock().acquire();
   size_t number_of_references = PageManager::instance()->getPageRefCounts()[m.page_ppn];
 

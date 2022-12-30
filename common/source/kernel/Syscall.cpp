@@ -1007,50 +1007,16 @@ size_t Syscall::munmap(pointer addr, size_t length){
   pages_to_unmap += remainder != 0 ? 1 : 0;
   debug(SHARED_MEM, "Unmapping %d pages\n", pages_to_unmap);
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  // TODO TUTOR [SHM] munmap unmaps anything...
-  currentProcess->getLocalFdMapLock().acquire();
-  for(auto &local_fd_map : currentProcess->getLocalFdMap()){
-    SharedMemoryObject *shm_obj = local_fd_map.second->getShmObject();
-    for(size_t i = 0; i < pages_to_unmap; i++){
-      size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-      debug(SHARED_MEM, "%d", vpn);
-
-      if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){ // only unmap if unlinked before
-        shm_obj->getSharedPPNsLock().acquire();
-        // if(shm_obj->arch_memory_.isPageMapped(vpn)){
-        //   shm_obj->arch_memory_.unmapPage(vpn);
-        // }
-        // TODO TUTOR [SHM] Decreasing refcount?
-        shm_obj->getSharedPPNsLock().release();
-      }
-    }
-  }
-  
-  // SharedMemoryManager::instance()->getShmMapAnonymousLock().acquire();
-  // SharedMemoryObject *shm_obj = SharedMemoryManager::instance()->getShmMapAnonymous()[currentProcess->getPid()];
-  // for(size_t i = 0; i < pages_to_unmap; i++){
-  //   size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-  //   debug(SHARED_MEM, "%d", vpn);
-  //   // TODO TUTOR [SHM] Ref-count with anonymous ranges, what?
-  //   if(shm_obj != NULL && shm_obj->getReferenceCount() == 0){
-  //     shm_obj->getSharedPPNsLock().acquire();
-  //     // TODO TUTOR [SHM] This is literally ArchMemory::checkAddressValid!
-  //     // if(shm_obj->arch_memory_.isPageMapped(vpn)){
-  //     //   shm_obj->arch_memory_.unmapPage(vpn);
-  //     // }
-  //     shm_obj->getSharedPPNsLock().release();
-  //   }
-  // }
-  // SharedMemoryManager::instance()->getShmMapAnonymousLock().release();
 
   currentProcess->getSharedVpnsLock().acquire();
-  for(size_t i = 0; i < pages_to_unmap; i++){
+  // TODO: decrease ref counter
+  for (size_t i = 0; i < pages_to_unmap; i++)
+  {
     size_t vpn = ((size_t)addr + i * PAGE_SIZE) / PAGE_SIZE;
-    // TODO TUTOR [SHM] Redundant, I think? Why even keep track of shared VPNs if you're not mapping on demand?
+    currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
     currentProcess->getSharedVpns().erase(vpn);
   }
   currentProcess->getSharedVpnsLock().release();
-  currentProcess->getLocalFdMapLock().release();
   return 0;
 }
 

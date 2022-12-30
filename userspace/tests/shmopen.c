@@ -13,7 +13,7 @@ void open_mmap_big();
 void openAndLeaveForNextProcess();
 void forkAndOpen();
 void openWithoutFtruncate();
-
+void forkWithUnlink();
 
 int main(){
   // checkArgs();
@@ -22,7 +22,52 @@ int main(){
   // open_mmap_big();
   // openAndLeaveForNextProcess();
   // forkAndOpen();
-  openWithoutFtruncate();
+  // openWithoutFtruncate();
+  forkWithUnlink();
+}
+
+void forkWithUnlink(){
+  int pid = fork();
+  if(!pid){
+      sleep(1);
+      printf("child\n");
+      int fd = shm_open("/abcd", O_RDWR, 0);
+      ASSERT_TRUE(fd != -1, "shm_open failed");
+
+      int* map = (int*)mmap(NULL, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
+      ASSERT_TRUE(map != (int*)-1, "mmap failed");
+
+      printf("child: %d\n", map[0]);
+
+      int unlink = shm_unlink("/abcd");
+      ASSERT_TRUE(unlink != -1, "unlink failed");
+
+      printf("child: %d\n", map[0]);
+      int unmap = munmap(map, 4096);
+      ASSERT_TRUE(unmap != -1, "unmap failed");
+
+      printf("abc\n");
+      printf("child: %d\n", map[0]);
+      ASSERT_UNREACHABLE("reading from unmapped memory");
+
+  } else {
+      int fd = shm_open("/abcd", O_CREAT | O_RDWR, 0);        
+      ASSERT_TRUE(fd != -1, "shm_open failed");
+
+      int truncate = ftruncate(fd, 4096);
+      ASSERT_TRUE(truncate != -1, "truncate failed");
+
+      int* map = (int*)mmap(NULL, 4096, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
+      ASSERT_TRUE(map != (int*)-1, "mmap failed");
+
+      printf("parent\n");
+      
+      map[0] = 10;
+      sleep(2);
+      printf("parent %d\n", map[0]);
+      assert(map[0] == 10);
+      munmap(map, 4096);
+  }
 }
 
 void openWithoutFtruncate(){
