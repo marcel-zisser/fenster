@@ -104,11 +104,10 @@ void SwappingThread::Run()
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
-        // assert(inverted_page_table[ppn_to_evict].empty());
-        eraseAndFreeFromIPT(ppn_to_evict);
-//        inverted_page_table.erase(ppn_to_evict);
-//        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
-        // *(request.ppn_ptr) = ppn_to_evict;
+        assert(inverted_page_table[ppn_to_evict].empty());
+        inverted_page_table.erase(ppn_to_evict);
+        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+        *(request.ppn_ptr) = ppn_to_evict;
 
       } else {
         // This is the swap in case
