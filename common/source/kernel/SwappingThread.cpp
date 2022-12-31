@@ -54,7 +54,7 @@ void SwappingThread::Run()
     swapping_start_.wait();
     debug(SWAPPING_THREAD, "Swapping Thread woke up for %zu requests\n", swap_request_list_.size());
     // TODO TUTOR [SWAP] You could pop one request and immediately release the queue lock
-    while(swap_request_list_.size() != 0)
+    while(!swap_request_list_.empty())
     {
       auto request = swap_request_list_.front();
 
@@ -71,7 +71,11 @@ void SwappingThread::Run()
         if (ppn_to_evict == 0){
           getSwapDeviceMapLock().release();
           getIPTLock().release();
+          request.local_swapping_lock_.acquire();
           request.swapping_done_.signal();
+          request.local_swapping_lock_.release();
+          getSwappingLock().acquire();
+          swap_request_list_.pop_front();
           continue;
         }
 
@@ -100,11 +104,11 @@ void SwappingThread::Run()
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
-
         assert(inverted_page_table[ppn_to_evict].empty());
-        inverted_page_table.erase(ppn_to_evict);
-        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
-        *(request.ppn_ptr) = ppn_to_evict;
+        eraseAndFreeFromIPT(ppn_to_evict);
+//        inverted_page_table.erase(ppn_to_evict);
+//        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+        // *(request.ppn_ptr) = ppn_to_evict;
 
       } else {
         // This is the swap in case
@@ -246,6 +250,7 @@ void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
 }
 
 size_t SwappingThread::getRefCountFromIPT(size_t ppn) {
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while getting reference count!");
   if(inverted_page_table.count(ppn) != 0)
   {
     return inverted_page_table[ppn].size();
