@@ -143,9 +143,8 @@ UserProcess::~UserProcess() {
   for (auto fd_pair : local_fd_map_){
     fd_pair.second->closeDescriptor();
     if(fd_pair.second->getShmObject() != nullptr){ // maybe condition variable?
-      if(fd_pair.second->getShmObject()->getReferenceCount() == 0){
-        delete fd_pair.second->getShmObject();
-      }
+      fd_pair.second->getShmObject()->decreaseReferenceCount();
+      continue;
     }
     delete fd_pair.second;
   }

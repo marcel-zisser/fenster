@@ -3,16 +3,26 @@
 #include "PageManager.h"
 
 SharedMemoryObject::SharedMemoryObject(const char* path) : path_(path), shared_ppns_lock_("shared_memory_object::shared_ppns_lock_"),
+                                                           references_lock_("shared_memory_object::references_lock_"), has_no_references_(&references_lock_, "shared_memory_object::has_no_references_"),
                                                            references_(0), length_(0){
 }
 
 
 SharedMemoryObject::SharedMemoryObject(size_t pid) : path_(ustl::string()), pid_(pid), shared_ppns_lock_("shared_memory_object::shared_ppns_lock_"),
+                                                           references_lock_("shared_memory_object::references_lock_"), has_no_references_(&references_lock_, "shared_memory_object::has_no_references_"),
                                                            references_(0), length_(0){
 }
 
 SharedMemoryObject::~SharedMemoryObject(){
-  debug(SHARED_MEM, "destroy shm_obj '%s'\n", path_.c_str());
+  debug(SHARED_MEM, "destruct shm_obj '%s'\n", path_.c_str());
+  
+  for(auto ppn : shared_ppns_){
+    debug(SHARED_MEM, "freeing shm ppn: %d\n", ppn);
+  }
+
+  for(auto ppn : shared_ppns_){
+    PageManager::instance()->freePPN(ppn);
+  }
 }
 
 Mutex &SharedMemoryObject::getSharedPPNsLock(){
@@ -24,14 +34,38 @@ size_t SharedMemoryObject::getReferenceCount(){
 }
 
 void SharedMemoryObject::increaseReferenceCount(){
-  ArchThreads::atomic_add(references_, 1);
+  references_lock_.acquire();
+  references_++;
+  debug(SHARED_MEM, "updated ref count from %d to %d\n", references_-1, references_);
+  references_lock_.release();
 }
 void SharedMemoryObject::decreaseReferenceCount(){
-  ArchThreads::atomic_add(references_, -1);
+  references_lock_.acquire();
+  references_--;
+  if(references_ == 0){
+    has_no_references_.signal();
+    debug(SHARED_MEM, "ref count is now zero\n");
+  }
+  references_lock_.release();
 }
+
+Mutex &SharedMemoryObject::getReferencesLock(){
+  return references_lock_;
+}
+Condition &SharedMemoryObject::getHasNoReferencesCondition(){
+  return has_no_references_;
+}
+
 
 void SharedMemoryObject::insertSharedPPN(size_t ppn){
   assert(shared_ppns_lock_.isHeldBy(currentThread));
+  debug(SHARED_MEM, "SHM PPN's\n");
+  for(auto ppn : shared_ppns_){
+    debug(SHARED_MEM, "%d, ", ppn);
+  }
+  debug(SHARED_MEM, "inserting shm ppn %d\n", ppn);
+    
+  assert(ustl::find(shared_ppns_, ppn) == shared_ppns_.end() && "ppn was already in this list");
   shared_ppns_.push_back(ppn);
 }
 

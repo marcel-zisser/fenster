@@ -971,9 +971,9 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribut
     bool mapped = currentLoader->arch_memory_.mapPage(virt_page, ppn, 1);
     assert(mapped && "Virtual page was already mapped!");
 
-    shm_obj->getSharedPPNsLock().acquire();
-    shm_obj->insertSharedPPN(ppn);
-    shm_obj->getSharedPPNsLock().release();
+    // shm_obj->getSharedPPNsLock().acquire();
+    // shm_obj->insertSharedPPN(ppn);
+    // shm_obj->getSharedPPNsLock().release();
 
     // TODO TUTOR [SHM] Why is this part of the UserProcess class?
     UserProcess::shared_vpn vpn_prot = {
@@ -1061,27 +1061,30 @@ size_t Syscall::shm_open(const char* path, int oflag __attribute__((unused)), si
   return fd;
 }
 
-// TODO TUTOR [SHM] General Note: ftruncate currently completely missing
-
 size_t Syscall::shm_unlink(const char* path){
   // TODO TUTOR [SHM] Kernel pointers! Memory leaks!
   ustl::string path_ = path;
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
-  // TODO TUTOR [SHM] Calling the function isAvailable may be a bit misleading
+
   if(SharedMemoryManager::instance()->exists(path_)){
-    SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
-    UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
-    currentProcess->getLocalFdMapLock().acquire();
+    //SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
+    // UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     // TODO TUTOR [SHM] What does unlink do? Read the man-pages!
-    size_t refs = currentProcess->unlinkShmObj(shm_obj);
-    shm_obj->decreaseReferenceCount();
-    debug(SHARED_MEM, "refs: %d %d\n", shm_obj->getReferenceCount(), refs);
-    currentProcess->getLocalFdMapLock().release();
+
+    // currentProcess->getLocalFdMapLock().acquire();
+    // size_t refs = currentProcess->unlinkShmObj(shm_obj);
+    // currentProcess->getLocalFdMapLock().release();
+
+    // SharedMemoryManager::instance()->getShmMapLock().release();
+    SharedMemoryManager::instance()->removeShmObj(path_);
+
+
+    // debug(SHARED_MEM, "refs: %d %d\n", shm_obj->getReferenceCount(), refs);
   } else {
     retval = -1;
+    SharedMemoryManager::instance()->getShmMapLock().release();
   }
-  SharedMemoryManager::instance()->getShmMapLock().release();
   return retval;
 }
 

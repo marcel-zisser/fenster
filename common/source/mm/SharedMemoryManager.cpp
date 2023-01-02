@@ -47,3 +47,19 @@ Mutex &SharedMemoryManager::getShmMapAnonymousLock(){
   return shm_map_anonymous_lock_;
 }
 
+void SharedMemoryManager::removeShmObj(ustl::string obj_path){
+  // assert(objs_to_erase_.size() != 0);
+  
+  SharedMemoryObject* shm_obj = shm_map_.at(obj_path);
+  shm_map_.erase(obj_path);
+  shm_obj->decreaseReferenceCount();
+  getShmMapLock().release();
+
+  shm_obj->getReferencesLock().acquire();
+  while(shm_obj->getReferenceCount() != 0){
+    shm_obj->getHasNoReferencesCondition().wait();
+  }
+  shm_obj->getReferencesLock().release();
+
+  delete shm_obj;
+}

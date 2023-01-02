@@ -27,8 +27,10 @@ public:
     ustl::map<size_t, SharedMemoryObject*> &getShmMapAnonymous();
     Mutex &getShmMapLock();
     Mutex &getShmMapAnonymousLock();
+    
     bool exists(ustl::string path);
-    bool isAvailable(size_t pid);
+
+    void removeShmObj(ustl::string shm_obj);
 
 private:
     static SharedMemoryManager* instance_;
@@ -37,5 +39,4 @@ private:
 
     Mutex shm_map_lock_;
     Mutex shm_map_anonymous_lock_;
-
 };
