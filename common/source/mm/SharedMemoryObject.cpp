@@ -43,8 +43,10 @@ void SharedMemoryObject::decreaseReferenceCount(){
   references_lock_.acquire();
   references_--;
   if(references_ == 0){
-    has_no_references_.signal();
+    // has_no_references_.signal();
     debug(SHARED_MEM, "ref count is now zero\n");
+    references_lock_.release();
+    delete this;
   }
   references_lock_.release();
 }

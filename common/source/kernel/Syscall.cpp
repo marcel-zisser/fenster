@@ -976,7 +976,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd __attribut
     // shm_obj->getSharedPPNsLock().release();
 
     // TODO TUTOR [SHM] Why is this part of the UserProcess class?
-    UserProcess::shared_vpn vpn_prot = {
+    MmapObject::shared_vpn vpn_prot = {
       prot & SharedMemoryManager::PROT_READ ? 1ULL : 0,
       prot & SharedMemoryManager::PROT_WRITE ? 1ULL : 0,
       prot & SharedMemoryManager::PROT_EXEC ? 1ULL : 0,
@@ -1007,6 +1007,12 @@ size_t Syscall::munmap(pointer addr, size_t length){
   pages_to_unmap += remainder != 0 ? 1 : 0;
   debug(SHARED_MEM, "Unmapping %d pages\n", pages_to_unmap);
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+
+  for(auto fd : currentProcess->getLocalFdMap()){
+    if(fd.second->getShmObject() != nullptr){
+      if(fd.second->getShmObject().)
+    }
+  }
 
   currentProcess->getSharedVpnsLock().acquire();
   // TODO: decrease ref counter
@@ -1068,18 +1074,15 @@ size_t Syscall::shm_unlink(const char* path){
   SharedMemoryManager::instance()->getShmMapLock().acquire();
 
   if(SharedMemoryManager::instance()->exists(path_)){
-    //SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
-    // UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+    SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
+    SharedMemoryManager::instance()->removeShmObj(path_);
+    SharedMemoryManager::instance()->getShmMapLock().release();
     // TODO TUTOR [SHM] What does unlink do? Read the man-pages!
 
-    // currentProcess->getLocalFdMapLock().acquire();
-    // size_t refs = currentProcess->unlinkShmObj(shm_obj);
-    // currentProcess->getLocalFdMapLock().release();
-
-    // SharedMemoryManager::instance()->getShmMapLock().release();
-    SharedMemoryManager::instance()->removeShmObj(path_);
-
-
+    UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+    currentProcess->getLocalFdMapLock().acquire();
+    currentProcess->unlinkShmObj(shm_obj);
+    currentProcess->getLocalFdMapLock().release();
     // debug(SHARED_MEM, "refs: %d %d\n", shm_obj->getReferenceCount(), refs);
   } else {
     retval = -1;

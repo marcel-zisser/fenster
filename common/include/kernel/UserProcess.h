@@ -8,9 +8,12 @@
 #include "TimeLord.h"
 #include "Pipe.h"
 #include "SharedMemoryObject.h"
+#include "MmapObject.h"
 
 class UserThread;
 class DescriptorDecryptor;
+
+using MmapObject::shared_vpn;
 
 class UserProcess
 {
@@ -93,16 +96,8 @@ class UserProcess
     void wakeUpWaitingThreadsOnProcessExit();
     ustl::list<UserProcess*> getProcessesToWaitOn();
 
-    typedef struct{
-      size_t readable   : 1;
-      size_t writeable  : 1;
-      size_t executable : 1;
-      size_t none       : 1;
-      size_t shared     : 1;
-    } shared_vpn;
-
-    ustl::map<size_t, shared_vpn> &getSharedVpns();
-    void insertSharedVpn(size_t vpn, shared_vpn prot);
+    ustl::map<size_t, MmapObject::shared_vpn> &getSharedVpns();
+    void insertSharedVpn(size_t vpn, MmapObject::shared_vpn prot);
     bool isSharedVPN(size_t vpn) const;
 
 private:
@@ -140,7 +135,7 @@ private:
 
     TimeLord time_;
 
-    ustl::map<size_t, shared_vpn> shared_vpns_;
+    ustl::map<size_t, MmapObject::shared_vpn> shared_vpns_;
 };
 
 

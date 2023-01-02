@@ -561,11 +561,11 @@ Mutex &UserProcess::getSharedVpnsLock(){
 }
 
 
-ustl::map<size_t, UserProcess::shared_vpn>& UserProcess::getSharedVpns(){
+ustl::map<size_t, MmapObject::shared_vpn>& UserProcess::getSharedVpns(){
   return shared_vpns_;
 }
 
-void UserProcess::insertSharedVpn(size_t vpn, shared_vpn prot){
+void UserProcess::insertSharedVpn(size_t vpn, MmapObject::shared_vpn prot){
   assert(shared_vpns_lock_.isHeldBy(currentThread));
   shared_vpns_.push_back({vpn, prot});
 }
