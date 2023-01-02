@@ -7,6 +7,7 @@
 class MemoryObject{
 public:
     MemoryObject();
+    ~MemoryObject();
 
     size_t getLength();
     void setLength(size_t length);

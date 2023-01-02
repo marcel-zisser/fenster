@@ -15,6 +15,7 @@ public:
     static const size_t MAP_ANONYMOUS = 0x80000000;  // 1000..
 
     SharedMemoryObject(ustl::string path, int oflag, size_t mode);
+    ~SharedMemoryObject();
 
     void increaseReferenceCount();
     size_t getReferenceCount();

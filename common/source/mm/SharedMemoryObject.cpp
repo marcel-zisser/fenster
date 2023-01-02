@@ -4,6 +4,10 @@
 SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : path_(path), oflag_(oflag), mode_(mode), 
                                                                                     references_lock_("shared_memory_object::references_lock_"){}
 
+SharedMemoryObject::~SharedMemoryObject(){
+  debug(SHARED_MEM, "destructing shm_obj\n");
+}
+
 size_t SharedMemoryObject::getReferenceCount(){
   return references_;
 }

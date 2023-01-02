@@ -1057,14 +1057,32 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
 }
 
 size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
-  return -1;
+  ustl::string path_ = path;
+  size_t retval = 0;
+  SharedMemoryManager::instance()->getShmMapLock().acquire();
+
+  if(SharedMemoryManager::instance()->exists(path_)){
+    SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
+    SharedMemoryManager::instance()->getShmMap().erase(path_);
+    if(shm_obj->getReferenceCount() == 1){
+      delete shm_obj;
+    } else {
+      shm_obj->decreaseReferenceCount();
+    }
+    SharedMemoryManager::instance()->getShmMapLock().release();
+  } else {
+    retval = -1;
+    SharedMemoryManager::instance()->getShmMapLock().release();
+  }
+  return retval;
+
 }
 
 size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
-  if(decryptor->getShmObject() == nullptr){
+  if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
     currentProcess->getLocalFdMapLock().release();
     return -1;
   }
