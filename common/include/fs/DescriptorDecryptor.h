@@ -14,7 +14,7 @@ class UserProcess;
 class DescriptorDecryptor {
 public:
   DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process);
-  DescriptorDecryptor(SharedMemoryObject* shm_object, size_t local_fd, UserProcess* process);
+  DescriptorDecryptor(SharedMemoryObject* shm_object, size_t local_fd, UserProcess* process, size_t oflag, size_t mode);
   DescriptorDecryptor(DescriptorDecryptor& parent_mapping,  UserProcess* child_process);
 
   size_t openReference();
@@ -26,12 +26,18 @@ public:
   size_t getLocalFd() const;
   SharedMemoryObject* getShmObject() const;
 
+  size_t getOflag() const;
+  size_t getMode() const;
+
   void waitOnNoReferences();
 
 private:
   int32 global_fd_;
   SharedMemoryObject *shm_obj_ = nullptr;
   size_t local_fd_;
+
+  size_t oflag_;
+  size_t mode_;
 
   size_t reference_count_;
   Condition has_no_references_;

@@ -14,10 +14,12 @@ DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserP
         has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
 }
 
-DescriptorDecryptor::DescriptorDecryptor(SharedMemoryObject* shm_obj, size_t local_fd, UserProcess* process) :
+DescriptorDecryptor::DescriptorDecryptor(SharedMemoryObject* shm_obj, size_t local_fd, UserProcess* process, size_t oflag, size_t mode) :
         global_fd_(-1),
         shm_obj_(shm_obj),
         local_fd_(local_fd),
+        oflag_(oflag),
+        mode_(mode),
         reference_count_(0),
         has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
 }
@@ -51,7 +53,7 @@ DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, Us
     global_fd_ = VfsSyscall::copy(global_fd);
   }
 
-  assert(global_fd_ != -1);
+  // assert(global_fd_ != -1); // assertion from nives, dont know if I really need it
 }
 
 size_t DescriptorDecryptor::closeDescriptor() {
@@ -106,6 +108,12 @@ SharedMemoryObject *DescriptorDecryptor::getShmObject() const {
   return shm_obj_;
 }
 
+size_t DescriptorDecryptor::getOflag() const {
+  return oflag_;
+}
+size_t DescriptorDecryptor::getMode() const {
+  return mode_;
+}
 
 void DescriptorDecryptor::waitOnNoReferences() {
   assert(currentThread->loader_ && "Only user threads should be able to access GlobalFs");

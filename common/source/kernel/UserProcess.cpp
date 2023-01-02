@@ -264,7 +264,7 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(int32 global_fd, size_t l
   return local_fd_map_[local_fd];
 }
 
-DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(SharedMemoryObject* shm_object) {
+DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(SharedMemoryObject* shm_object, size_t oflag, size_t mode) {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
   size_t local_fd;
@@ -272,7 +272,7 @@ DescriptorDecryptor* UserProcess::insertIntoLocalFdMap(SharedMemoryObject* shm_o
     local_fd = local_fd_counter_++;
   } while(local_fd_map_.count(local_fd) && !FileDescriptor::isReservedFd(local_fd));
 
-  local_fd_map_[local_fd] = new DescriptorDecryptor(shm_object, local_fd, this);
+  local_fd_map_[local_fd] = new DescriptorDecryptor(shm_object, local_fd, this, oflag, mode);
   debug(USERPROCESS, "Inserted local/shm_object fd %zu/%p into the local fd map\n", local_fd, shm_object);
 
   return local_fd_map_[local_fd];

@@ -1050,7 +1050,8 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   }
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
-  DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
+  DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object, oflag, mode);
+  debug(SHARED_MEM, "flag: %d\n", oflag);
   shm_object->increaseReferenceCount();
   decryptor->openReference();
   currentProcess->getLocalFdMapLock().release();
@@ -1089,15 +1090,22 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
     currentProcess->getLocalFdMapLock().release();
     return -1;
   }
+
+  if(decryptor->getOflag() & O_RDONLY){
+    currentProcess->getLocalFdMapLock().release();
+    return -1;
+  }
+
   currentProcess->getLocalFdMapLock().release();
+
   SharedMemoryObject *shm_obj = decryptor->getShmObject();
-  // TODO: only allow to set / write when O_RDWR is defined
   shm_obj->setLength(length);
 
   return 0;
 }
 
 size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t offset){
+  debug(SHARED_MEM, "mmap\n");
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
@@ -1111,14 +1119,21 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
   if(flags & MmapObject::MAP_ANONYMOUS){
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset);
   } else {
-    currentProcess->getLocalFdMapLock().acquire();
-    DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
-    currentProcess->getLocalFdMapLock().release();
-    if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
-      return -1;
-    }
+    SharedMemoryObject *shm_obj;
+    {
+      ScopeLock lock(currentProcess->getLocalFdMapLock());
+      DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
+      if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+        return -1;
+      }
 
-    SharedMemoryObject *shm_obj = decryptor->getShmObject();
+      shm_obj = decryptor->getShmObject();
+      debug(SHARED_MEM, "flagx: %d\n", decryptor->getOflag());
+
+      if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
+        return -1;
+      }
+    }
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
   }
 
