@@ -16,6 +16,7 @@
 #include "Dentry.h"
 #include "SharedMemoryManager.h"
 #include "ScopeLock.h"
+#include "MmapObject.h"
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -1037,6 +1038,7 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
     } else {
       // TODO TUTOR [SHM] Why store pointers instead of just... objects?
       shm_object = new SharedMemoryObject(path, oflag, mode);
+      debug(SHARED_MEM, "created shm_obj '%s'\n", path_.c_str());
       SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
     }
   } else {
@@ -1044,6 +1046,7 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
       return -1;
     }
     shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
+    debug(SHARED_MEM, "found shm_obj '%s'\n", path_.c_str());
   }
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
@@ -1094,8 +1097,35 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
   return 0;
 }
 
-size_t Syscall::mmap(size_t length __attribute__((unused)), size_t prot __attribute__((unused)), size_t flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){
-  return -1;
+size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t offset){
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  Loader* currentLoader = currentProcess->getLoader();
+
+  if(currentLoader->shm_addr_ + length > SHARED_MEMORY_END){
+    return -1;
+  }
+
+  
+  MmapObject *mmap_obj = nullptr;
+
+  if(flags & MmapObject::MAP_ANONYMOUS){
+    mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset);
+  } else {
+    currentProcess->getLocalFdMapLock().acquire();
+    DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
+    currentProcess->getLocalFdMapLock().release();
+    if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+      return -1;
+    }
+
+    SharedMemoryObject *shm_obj = decryptor->getShmObject();
+    mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
+  }
+
+  // TODO: guard page
+  currentLoader->shm_addr_ += length;
+
+  return mmap_obj->getStartAddress();
 }
 
 size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __attribute__((unused))){

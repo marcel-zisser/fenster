@@ -36,6 +36,7 @@ class Loader
 
     ArchMemory arch_memory_;
     pointer brk_addr_ = HEAP_START;
+    pointer shm_addr_ = SHARED_MEMORY_START;
 
     static Loader* copyLoader(Loader* parent_loader, ssize_t fd);
 

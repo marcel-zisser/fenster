@@ -4,7 +4,11 @@
 #include "assert.h"
 #include "Scheduler.h"
 
-MemoryObject::MemoryObject() : shared_ppns_lock_("MemoryObject::shared_ppns_lock_"){}
+size_t MemoryObject::id;
+
+MemoryObject::MemoryObject() : currentID(MemoryObject::id++), shared_ppns_lock_("MemoryObject::shared_ppns_lock_"){
+  debug(SHARED_MEM, "created mem_obj id: %d\n", currentID);
+}
 
 MemoryObject::~MemoryObject(){
   debug(SHARED_MEM, "destructing memory object\n");
@@ -32,9 +36,10 @@ void MemoryObject::setLength(size_t length){
     getSharedPPNsLock().acquire();
     insertPPN(ppn);
     getSharedPPNsLock().release();
+    debug(SHARED_MEM, "%d\n",ppn);
   }
 
-  debug(SHARED_MEM, "shm_obj '' changed length to %d, alloced %d pages\n", length_, pages_to_alloc);
+  debug(SHARED_MEM, "Memory obj changed length to %d, alloced %d pages\n", length_, pages_to_alloc);
   // debug(SHARED_MEM, "shm_obj '%s' changed length to %d, alloced %d pages\n", path_.c_str(), length_, pages_to_alloc);
 }
 

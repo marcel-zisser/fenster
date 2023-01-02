@@ -52,4 +52,14 @@
  */
 #define HEAP_START 0x0000300000000000
 
+/**
+ * Shared Memory end address
+ */
+#define SHARED_MEMORY_END 0x0000280000000000
+
+/**
+ * Shared Memory start address
+ */
+#define SHARED_MEMORY_START 0x0000200000000000
+
 

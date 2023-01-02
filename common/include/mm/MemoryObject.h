@@ -14,6 +14,9 @@ public:
 
     Mutex &getSharedPPNsLock();
     ustl::list<size_t> &getSharedPPNs();
+
+    static size_t id;
+    const int currentID;
     
 protected:
     void insertPPN(size_t ppn);
