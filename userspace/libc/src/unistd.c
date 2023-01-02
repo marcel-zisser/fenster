@@ -50,7 +50,7 @@ extern int usleep(useconds_t usec)
  */
 int ftruncate(int fildes, off_t length)
 {
-    return -1;
+  return __syscall(sc_ftruncate, fildes, length, 0, 0 ,0);
 }
 
 size_t getpid()

@@ -14,7 +14,8 @@
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
 #include "Dentry.h"
-
+#include "SharedMemoryManager.h"
+#include "ScopeLock.h"
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -1018,16 +1019,61 @@ int Syscall::brk(void* new_brk){
   return 0;
 }
 
-size_t Syscall::shm_open(const char* path __attribute__((unused)), int oflag __attribute__((unused)), size_t mode __attribute__((unused))){
-  return -1;
+size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
+  // TODO TUTOR [SHM] Watch out for huge strings, syscall may be called directly...
+  // TODO TUTOR [SHM] Kernel pointers! Memory leaks (-> local char array)!
+  ustl::string path_ = path;
+  
+  SharedMemoryObject *shm_object = nullptr;
+
+  ScopeLock lock(SharedMemoryManager::instance()->getShmMapLock());
+
+  if(oflag & O_CREAT){
+    if(SharedMemoryManager::instance()->exists(path_)){
+      if(oflag & O_EXCL){
+        return -1;
+      }
+      shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
+    } else {
+      // TODO TUTOR [SHM] Why store pointers instead of just... objects?
+      shm_object = new SharedMemoryObject(path, oflag, mode);
+      SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
+    }
+  } else {
+    if(!SharedMemoryManager::instance()->exists(path_)){
+      return -1;
+    }
+    shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
+  }
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  currentProcess->getLocalFdMapLock().acquire();
+  DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object);
+  shm_object->increaseReferenceCount();
+  decryptor->openReference();
+  currentProcess->getLocalFdMapLock().release();
+  size_t fd = decryptor->getLocalFd();
+  debug(SHARED_MEM, "return shm with fd %ld and obj %p\n", fd, shm_object);
+  return fd;
 }
 
 size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
   return -1;
 }
 
-size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length __attribute__((unused))){
-  return -1;
+size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
+  UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  currentProcess->getLocalFdMapLock().acquire();
+  DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
+  if(decryptor->getShmObject() == nullptr){
+    currentProcess->getLocalFdMapLock().release();
+    return -1;
+  }
+  currentProcess->getLocalFdMapLock().release();
+  SharedMemoryObject *shm_obj = decryptor->getShmObject();
+  // TODO: only allow to set / write when O_RDWR is defined
+  shm_obj->setLength(length);
+
+  return 0;
 }
 
 size_t Syscall::mmap(size_t length __attribute__((unused)), size_t prot __attribute__((unused)), size_t flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){

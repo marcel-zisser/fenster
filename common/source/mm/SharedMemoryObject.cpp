@@ -1,9 +1,8 @@
-#pragma once
-
 #include "SharedMemoryObject.h"
 #include "PageManager.h"
 
-SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : path_(path), oflag_(oflag), mode_(mode){}
+SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : path_(path), oflag_(oflag), mode_(mode), 
+                                                                                    references_lock_("shared_memory_object::references_lock_"){}
 
 size_t SharedMemoryObject::getReferenceCount(){
   return references_;

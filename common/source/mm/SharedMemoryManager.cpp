@@ -1,28 +1,35 @@
-#pragma once
+#include "SharedMemoryManager.h"
+#include "Scheduler.h"
+#include "assert.h"
 
-#include "SharedMemoryObject.h"
-#include "ustl/umap.h"
+SharedMemoryManager* SharedMemoryManager::instance_ = 0;
+
+SharedMemoryManager *SharedMemoryManager::instance(){
+  if (unlikely(!instance_))
+    instance_ = new SharedMemoryManager();
+  return instance_;
+}
+
+SharedMemoryManager::SharedMemoryManager() : shm_map_lock_("shared_memory_manager::shm_map_lock_"),
+                                             shm_map_anonymous_lock_("shared_memory_manager::shm_map_anonymous_lock__"){}
+
+ustl::map<ustl::string, SharedMemoryObject*> &SharedMemoryManager::getShmMap(){
+  assert(shm_map_lock_.isHeldBy(currentThread) && "SHM Map should be locked by calling retrieving the map");
+  return shm_map_;
+}
+
+void SharedMemoryManager::insertShmObject(ustl::string path, SharedMemoryObject *sm_object){
+  assert(shm_map_lock_.isHeldBy(currentThread) && "SHM Map should be locked by calling inserting an object");
+  shm_map_.push_back({path, sm_object});
+}
+
+bool SharedMemoryManager::exists(ustl::string path){
+  assert(shm_map_lock_.isHeldBy(currentThread) && "SHM Map should be locked by calling when calling this function");
+  return shm_map_.count(path);
+}
+
+Mutex &SharedMemoryManager::getShmMapLock(){
+  return shm_map_lock_;
+}
 
 
-class SharedMemoryManager{
-public:
-
-    static SharedMemoryManager* instance();
-
-    SharedMemoryManager();
-
-
-    ustl::map<ustl::string, SharedMemoryObject*> &getShmMap();
-    Mutex &getShmMapLock();
-    
-    bool exists(ustl::string path);
-
-    void removeShmObj(ustl::string shm_obj);
-
-private:
-    static SharedMemoryManager* instance_;
-    ustl::map<ustl::string, SharedMemoryObject*> shm_map_;
-
-    Mutex shm_map_lock_;
-    Mutex shm_map_anonymous_lock_;
-};
