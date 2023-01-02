@@ -8,6 +8,15 @@
 
 DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserProcess* process) :
         global_fd_(global_fd),
+        shm_obj_(nullptr),
+        local_fd_(local_fd),
+        reference_count_(0),
+        has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
+}
+
+DescriptorDecryptor::DescriptorDecryptor(SharedMemoryObject* shm_obj, size_t local_fd, UserProcess* process) :
+        global_fd_(-1),
+        shm_obj_(shm_obj),
         local_fd_(local_fd),
         reference_count_(0),
         has_no_references_(&process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
@@ -15,6 +24,7 @@ DescriptorDecryptor::DescriptorDecryptor(int32 global_fd, size_t local_fd, UserP
 
 DescriptorDecryptor::DescriptorDecryptor(DescriptorDecryptor& parent_mapping, UserProcess* child_process) :
   global_fd_(-1),
+  shm_obj_(parent_mapping.shm_obj_),
   local_fd_(parent_mapping.local_fd_),
   reference_count_(0),
   has_no_references_(&child_process->getLocalFdMapLock(), "DescriptorDecryptor::has_no_references_") {
@@ -91,6 +101,11 @@ int32 DescriptorDecryptor::getGlobalFd() const {
 size_t DescriptorDecryptor::getLocalFd() const {
   return local_fd_;
 }
+
+SharedMemoryObject *DescriptorDecryptor::getShmObject() const {
+  return shm_obj_;
+}
+
 
 void DescriptorDecryptor::waitOnNoReferences() {
   assert(currentThread->loader_ && "Only user threads should be able to access GlobalFs");
