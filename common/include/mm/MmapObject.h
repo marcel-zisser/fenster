@@ -18,6 +18,10 @@ public:
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
 
     size_t getStartAddress();
+    size_t getEndAddress();
+
+    bool isMapped();
+    void setMapped(bool mapped);
 
 private:
     size_t addr_start_;
@@ -28,4 +32,6 @@ private:
     SharedMemoryObject* shm_obj_;
 
     size_t addr_end_;
+
+    size_t mapped_ = 1;
 };

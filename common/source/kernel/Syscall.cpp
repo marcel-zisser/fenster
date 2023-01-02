@@ -1140,9 +1140,58 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
   // TODO: guard page
   currentLoader->shm_addr_ += length;
 
+  currentProcess->getMmapObjectsLock().acquire();
+  currentProcess->getMmapObjects().push_back(mmap_obj);
+  currentProcess->getMmapObjectsLock().release();
+
+
   return mmap_obj->getStartAddress();
 }
 
 size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __attribute__((unused))){
-  return -1;
+  size_t pages_to_unmap = length / PAGE_SIZE;
+  size_t remainder = length % PAGE_SIZE;
+  
+  pages_to_unmap += remainder != 0 ? 1 : 0;
+
+  UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
+
+  size_t vpn = addr / PAGE_SIZE;
+  bool found_mmap_obj = false;
+
+  MmapObject *mem_obj_found = nullptr;
+
+  // TODO: split in 2 different mmap objects when addr is in between and length is also shorter
+  for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
+    debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
+    if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
+      SwappingThread::instance()->getSwappingLock().acquire();
+      SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+
+      for(size_t i = 0; i < pages_to_unmap; i++){
+        currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
+        vpn++;
+      }
+
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
+      SwappingThread::instance()->getIPTLock().release();
+      SwappingThread::instance()->getSwappingLock().release();
+      found_mmap_obj = true;
+      break;
+    }
+  }
+  debug(SHARED_MEM, "Found mmap obj: %d\n", found_mmap_obj);
+  if(!found_mmap_obj){
+    return -1;
+  }
+
+  currentProcess->getMmapObjects().remove(mem_obj_found);
+  mem_obj_found->setMapped(false);
+
+  // TODO: reading unmapped memory leads to an null pointer deref, is this the intended behavior?
+
+  return 0;
 }

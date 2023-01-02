@@ -13,6 +13,7 @@
 #include "FileDescriptor.h"
 #include "DescriptorDecryptor.h"
 #include "SwappingThread.h"
+#include "MmapObject.h"
 
 UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_info) :
         pid_(pid), fd_(),
@@ -20,7 +21,8 @@ UserProcess::UserProcess(size_t pid, ustl::string filename, FileSystemInfo* fs_i
         loader_(), fs_info_(fs_info), filename_(filename),
         local_fd_map_lock_("UserProcess::local_fd_map_lock_"),
         thread_map_lock_("UserProcess::thread_map_"),
-        dead_thread_map_lock_("UserProcess::dead_thread_map_") {
+        dead_thread_map_lock_("UserProcess::dead_thread_map_"),
+        mmap_list_lock_("UserProcess::mmap_list_lock_") {
 
   fd_ = VfsSyscall::open(filename, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::createLoader(fd_); // consequentially, this comes after (won't boot otherwise)
@@ -44,7 +46,8 @@ UserProcess::UserProcess(UserProcess &parent_process) :
         filename_(parent_process.filename_),
         local_fd_map_lock_(parent_process.local_fd_map_lock_.getName()),
         thread_map_lock_(parent_process.thread_map_lock_.getName()),
-        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName())
+        dead_thread_map_lock_(parent_process.dead_thread_map_lock_.getName()),
+        mmap_list_lock_(parent_process.mmap_list_lock_.getName())
 {
   fd_ = VfsSyscall::open(parent_process.filename_, O_RDONLY); // has to be called after fs_info is initialized
   loader_ = Loader::copyLoader(parent_process.getLoader(), fd_); // consequentially, this comes after (won't boot otherwise)
@@ -531,4 +534,12 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
   return processes_child_is_waiting_on;
 }
 
+ustl::list<MmapObject*> &UserProcess::getMmapObjects(){
+  // assert(mmap_list_lock_.isHeldBy(currentThread));
+  return mmap_object_list_;
+}
+
+Mutex &UserProcess::getMmapObjectsLock(){
+  return mmap_list_lock_;
+}
 

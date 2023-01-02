@@ -21,7 +21,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     Loader* currentLoader = currentProcess->getLoader();
 
     if(shm_obj_ != nullptr){
-        debug(SHARED_MEM, "Creating shared map with fd = %d\n", fd_);
+        debug(SHARED_MEM, "Creating shared map with fd = %d at %p\n", fd_, addr_start_);
         length_ = length;
     }
     addr_end_ = addr_start_ + length;
@@ -42,4 +42,16 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
 size_t MmapObject::getStartAddress(){
     return addr_start_;
+}
+
+size_t MmapObject::getEndAddress(){
+    return addr_end_;
+}
+
+bool MmapObject::isMapped(){
+    return mapped_;
+}
+
+void MmapObject::setMapped(bool mapped){
+    mapped_ = mapped;
 }

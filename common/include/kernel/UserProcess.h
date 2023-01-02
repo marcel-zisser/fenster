@@ -9,6 +9,7 @@
 #include "Pipe.h"
 #include "RandomGenerator.h"
 #include "SharedMemoryObject.h"
+#include "MmapObject.h"
 
 class UserThread;
 class DescriptorDecryptor;
@@ -90,6 +91,8 @@ class UserProcess
     void wakeUpWaitingThreadsOnProcessExit();
     ustl::list<UserProcess*> getProcessesToWaitOn();
 
+    Mutex &getMmapObjectsLock();
+    ustl::list<MmapObject*> &getMmapObjects();
 
 private:
     size_t pid_;
@@ -123,6 +126,9 @@ private:
     ustl::list<Condition*> waiting_cond_list_;
 
     TimeLord time_;
+
+    Mutex mmap_list_lock_;
+    ustl::list<MmapObject*> mmap_object_list_; 
 };
 
 

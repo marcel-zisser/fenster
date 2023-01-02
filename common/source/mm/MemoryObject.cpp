@@ -36,7 +36,6 @@ void MemoryObject::setLength(size_t length){
     getSharedPPNsLock().acquire();
     insertPPN(ppn);
     getSharedPPNsLock().release();
-    debug(SHARED_MEM, "%d\n",ppn);
   }
 
   debug(SHARED_MEM, "Memory obj changed length to %d, alloced %d pages\n", length_, pages_to_alloc);
