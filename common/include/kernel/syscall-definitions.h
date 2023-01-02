@@ -41,6 +41,12 @@
 #define sc_brk 3000
 #define sc_sbrk 3001
 
+#define sc_mmap 4001
+#define sc_munmap 4002
+#define sc_shm_open 4003
+#define sc_shm_unlink 4004
+#define sc_ftruncate 4005
+
 #ifndef _BITS_TYPES_STRUCT_SCHED_PARAM
 #define _BITS_TYPES_STRUCT_SCHED_PARAM 1
 

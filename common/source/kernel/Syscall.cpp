@@ -137,6 +137,21 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       SwappingThread::instance()->getIPTLock().release();
       SwappingThread::instance()->getSwappingLock().release();
       break;
+    case sc_shm_unlink:
+      return_value = shm_unlink((const char*)arg1);
+      break;
+    case sc_ftruncate:
+      return_value = ftruncate((size_t)arg1, arg2);
+      break;
+    case sc_mmap:
+      return_value = mmap(arg1, arg2, arg3, arg4, arg5);
+      break;
+    case sc_munmap:
+      return_value = munmap((pointer)arg1, arg2);
+      break;
+    case sc_shm_open:
+      return_value = shm_open((const char*)arg1, (int)arg2, arg3);
+      break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
   }
@@ -1001,4 +1016,24 @@ int Syscall::brk(void* new_brk){
 
   debug(HEAP, "BRK SUCCESSFULL\n");
   return 0;
+}
+
+size_t Syscall::mmap(size_t length __attribute__((unused)), size_t prot __attribute__((unused)), size_t flags __attribute__((unused)), int fd __attribute__((unused)), size_t offset __attribute__((unused))){
+  return -1;
+}
+
+size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __attribute__((unused))){
+  return -1;
+}
+
+size_t Syscall::shm_open(const char* path __attribute__((unused)), int oflag __attribute__((unused)), size_t mode __attribute__((unused))){
+  return -1;
+}
+
+size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
+  return -1;
+}
+
+size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length __attribute__((unused))){
+  return -1;
 }
