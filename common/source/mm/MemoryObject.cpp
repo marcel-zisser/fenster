@@ -47,6 +47,7 @@ Mutex &MemoryObject::getSharedPPNsLock(){
 }
 
 ustl::list<size_t> &MemoryObject::getSharedPPNs(){
+  // assert(shared_ppns_lock_.isHeldBy(currentThread));    
   return shared_ppns_;
 }
 

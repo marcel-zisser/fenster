@@ -8,7 +8,6 @@
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) 
 {
-    setLength(length);
     assert(flags & MAP_ANONYMOUS && "dont call this constructor if you don't have an anonymous object");
     debug(SHARED_MEM, "Creating anonymous map\n");
     new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr);
@@ -23,6 +22,8 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
         length_ = length;
+    } else {
+        setLength(length);
     }
     addr_end_ = addr_start_ + length;
 
@@ -35,7 +36,13 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     for (size_t i = 0; i < pages_to_map; i++)
     {
-        size_t ppn = shm_obj_->getSharedPPNs().at(i);
+        size_t ppn;
+        if(shm_obj_ == nullptr){
+            ppn = shared_ppns_.at(i);
+        } else {
+            ppn = shm_obj_->getSharedPPNs().at(i);
+        }
+
         bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
         assert(mapped);
 
@@ -74,3 +81,13 @@ bool MmapObject::isMapped(){
 void MmapObject::setMapped(bool mapped){
     mapped_ = mapped;
 }
+
+ustl::list<size_t> &MmapObject::getSharedPPNs(){
+    if(!(flags_ & MAP_ANONYMOUS) && shm_obj_ != nullptr){
+        debug(SHARED_MEM, "mmap ppns size: %ld\t shm_obj ppns size: %ld\n", shared_ppns_.size(), shm_obj_->getSharedPPNs().size());
+        assert(0 && "are you sure that you want need the Mmap ppns and not the shm_obj_ ppns?");
+    }
+//   assert(shared_ppns_lock_.isHeldBy(currentThread));    
+    return shared_ppns_;
+}
+
