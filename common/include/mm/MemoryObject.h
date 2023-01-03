@@ -7,7 +7,7 @@
 class MemoryObject{
 public:
     MemoryObject();
-    ~MemoryObject();
+    virtual ~MemoryObject() = 0;
 
     size_t getLength();
     void setLength(size_t length);

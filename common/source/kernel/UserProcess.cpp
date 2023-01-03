@@ -90,6 +90,11 @@ UserProcess::~UserProcess() {
   fs_info_ = nullptr;
   debug(USERPROCESS, "Deleted file system info\n");
 
+  for(auto mmap_obj : mmap_object_list_){
+    delete mmap_obj;
+  }
+  debug(USERPROCESS, "Deleted local mmap_objects_");
+
   for (auto fd_pair : local_fd_map_){
     fd_pair.second->closeDescriptor();
     delete fd_pair.second;

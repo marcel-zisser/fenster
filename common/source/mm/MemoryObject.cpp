@@ -12,10 +12,10 @@ MemoryObject::MemoryObject() : currentID(MemoryObject::id++), shared_ppns_lock_(
 
 MemoryObject::~MemoryObject(){
   debug(SHARED_MEM, "destructing memory object\n");
-  debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
-  for(auto ppn : getSharedPPNs()){
-    PageManager::instance()->freePPN(ppn);
-  }
+//   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
+//   for(auto ppn : getSharedPPNs()){
+//     PageManager::instance()->freePPN(ppn);
+//   }
 }
 
 size_t MemoryObject::getLength(){

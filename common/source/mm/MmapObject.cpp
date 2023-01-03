@@ -54,6 +54,9 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     } 
 }
 
+MmapObject::~MmapObject(){
+}
+
 size_t MmapObject::getStartAddress(){
     return addr_start_;
 }

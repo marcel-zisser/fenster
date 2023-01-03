@@ -7,6 +7,10 @@ SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode
 
 SharedMemoryObject::~SharedMemoryObject(){
   debug(SHARED_MEM, "destructing shm_obj\n");
+  debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
+  for(auto ppn : getSharedPPNs()){
+    PageManager::instance()->freePPN(ppn);
+  }
 }
 
 size_t SharedMemoryObject::getReferenceCount(){

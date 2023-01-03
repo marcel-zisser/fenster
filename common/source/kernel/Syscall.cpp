@@ -1154,6 +1154,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
 }
 
 size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attribute__((unused))){
+  debug(SHARED_MEM, "munmap\n");
   size_t pages_to_unmap = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
   
@@ -1213,6 +1214,16 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
     } else {
       mem_obj_found->getShmObj()->getReferencesLock().release();
     }
+  } else if(mem_obj_found->getFlags() & MmapObject::MAP_ANONYMOUS){
+      currentProcess->getMmapObjectsLock().acquire();
+      currentProcess->getMmapObjects().remove(mem_obj_found);
+      currentProcess->getMmapObjectsLock().release();
+      
+      for(auto ppn : mem_obj_found->getSharedPPNs()){
+        PageManager::instance()->freePPN(ppn);
+      }
+
+      delete mem_obj_found;
   }
 
   return 0;
