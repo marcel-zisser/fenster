@@ -1203,6 +1203,9 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
     ScopeLock lock(mem_obj_found->getShmObj()->getReferencesLock());
     mem_obj_found->getShmObj()->decreaseReferenceCount();
     if(mem_obj_found->getShmObj()->getReferenceCount() == 0){
+      SharedMemoryManager::instance()->getShmMapLock().acquire();
+      SharedMemoryManager::instance()->getShmMap().erase(mem_obj_found->getShmObj()->getPath());
+      SharedMemoryManager::instance()->getShmMapLock().release();
       delete mem_obj_found;
     }
   }

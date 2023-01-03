@@ -31,6 +31,10 @@ Mutex &SharedMemoryObject::getReferencesLock(){
   return references_lock_;
 }
 
+ustl::string SharedMemoryObject::getPath(){
+  return path_;
+}
+
 bool SharedMemoryObject::isUnlinked(){
   return is_unlinked_;
 }

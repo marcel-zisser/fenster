@@ -16,6 +16,8 @@ public:
     bool isUnlinked();
     void setUnlinked(bool unlinked);
 
+    ustl::string getPath();
+
 private:
     ustl::string path_;
 
