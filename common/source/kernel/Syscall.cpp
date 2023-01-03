@@ -1179,6 +1179,7 @@ size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __att
       SwappingThread::instance()->getSwapDeviceMapLock().release();
       SwappingThread::instance()->getIPTLock().release();
       SwappingThread::instance()->getSwappingLock().release();
+      mem_obj_found = mem_obj;
       found_mmap_obj = true;
       break;
     }
@@ -1190,8 +1191,6 @@ size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __att
 
   currentProcess->getMmapObjects().remove(mem_obj_found);
   mem_obj_found->setMapped(false);
-
-  // TODO: reading unmapped memory leads to an null pointer deref, is this the intended behavior?
 
   return 0;
 }
