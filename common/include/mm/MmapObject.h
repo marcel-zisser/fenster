@@ -20,6 +20,11 @@ public:
     size_t getStartAddress();
     size_t getEndAddress();
 
+    int getProt();
+    int getFlags();
+
+    SharedMemoryObject* getShmObj();
+
     bool isMapped();
     void setMapped(bool mapped);
 

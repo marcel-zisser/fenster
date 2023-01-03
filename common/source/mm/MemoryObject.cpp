@@ -14,6 +14,7 @@ MemoryObject::~MemoryObject(){
   debug(SHARED_MEM, "destructing memory object\n");
   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
   for(auto ppn : getSharedPPNs()){
+    debug(SHARED_MEM, "free %d\n", ppn);
     PageManager::instance()->freePPN(ppn);
   }
 }

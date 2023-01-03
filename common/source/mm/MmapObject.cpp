@@ -21,22 +21,24 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     Loader* currentLoader = currentProcess->getLoader();
 
     if(shm_obj_ != nullptr){
-        debug(SHARED_MEM, "Creating shared map with fd = %d at %p\n", fd_, addr_start_);
+        debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
         length_ = length;
     }
     addr_end_ = addr_start_ + length;
 
     size_t remainder = length % PAGE_SIZE;
-    size_t pages_to_map = length / PAGE_SIZE + remainder ? 1 : 0;
+    size_t pages_to_map = length / PAGE_SIZE + (remainder ? 1 : 0);
 
     size_t vpn = addr / PAGE_SIZE;
+
+    debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
     for (size_t i = 0; i < pages_to_map; i++)
     {
         size_t ppn = shm_obj_->getSharedPPNs().at(i);
         bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
-        debug(SHARED_MEM, "mapping vpn %ld to ppn %ld\n", vpn, ppn);
         assert(mapped);
+        vpn++;
     } 
 }
 
@@ -46,6 +48,18 @@ size_t MmapObject::getStartAddress(){
 
 size_t MmapObject::getEndAddress(){
     return addr_end_;
+}
+
+int MmapObject::getProt(){
+    return prot_;
+}
+
+int MmapObject::getFlags(){
+    return flags_;
+}
+
+SharedMemoryObject* MmapObject::getShmObj(){
+    return shm_obj_;
 }
 
 bool MmapObject::isMapped(){

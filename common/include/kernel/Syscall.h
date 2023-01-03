@@ -51,7 +51,7 @@ class Syscall
   static int brk(void* new_brk);
 
   static size_t mmap(size_t length, size_t prot, size_t flags, int fd, size_t offset);
-  static size_t munmap(pointer address, size_t length);
+  static size_t munmap(size_t address, size_t length);
   static size_t shm_open(const char* path, int oflag, size_t mode);
   static size_t shm_unlink(const char* path);
   static size_t ftruncate(int fd, size_t length);

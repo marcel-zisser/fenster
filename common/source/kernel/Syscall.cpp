@@ -152,7 +152,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = mmap(arg1, arg2, arg3, arg4, arg5);
       break;
     case sc_munmap:
-      return_value = munmap((pointer)arg1, arg2);
+      return_value = munmap(arg1, arg2);
       break;
     default:
       kprintf("Syscall::syscall_exception: Unimplemented Syscall Number %zd\n", syscall_number);
@@ -1052,7 +1052,7 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object, oflag, mode);
   debug(SHARED_MEM, "flag: %d\n", oflag);
-  shm_object->increaseReferenceCount();
+
   decryptor->openReference();
   currentProcess->getLocalFdMapLock().release();
   size_t fd = decryptor->getLocalFd();
@@ -1068,10 +1068,13 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
   if(SharedMemoryManager::instance()->exists(path_)){
     SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
     SharedMemoryManager::instance()->getShmMap().erase(path_);
+    shm_obj->getReferencesLock().acquire();
     if(shm_obj->getReferenceCount() == 1){
+      shm_obj->getReferencesLock().release();
       delete shm_obj;
     } else {
-      shm_obj->decreaseReferenceCount();
+      shm_obj->getReferencesLock().release();
+      shm_obj->setUnlinked(true);
     }
     SharedMemoryManager::instance()->getShmMapLock().release();
   } else {
@@ -1113,7 +1116,6 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     return -1;
   }
 
-  
   MmapObject *mmap_obj = nullptr;
 
   if(flags & MmapObject::MAP_ANONYMOUS){
@@ -1134,6 +1136,9 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
         return -1;
       }
     }
+    shm_obj->getReferencesLock().acquire();
+    shm_obj->increaseReferenceCount();
+    shm_obj->getReferencesLock().release();
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
   }
 
@@ -1148,7 +1153,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
   return mmap_obj->getStartAddress();
 }
 
-size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __attribute__((unused))){
+size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attribute__((unused))){
   size_t pages_to_unmap = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
   
@@ -1191,6 +1196,16 @@ size_t Syscall::munmap(pointer addr __attribute__((unused)), size_t length __att
 
   currentProcess->getMmapObjects().remove(mem_obj_found);
   mem_obj_found->setMapped(false);
+  
+  if(mem_obj_found->getShmObj() != nullptr){
+    assert(!(mem_obj_found->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
+
+    ScopeLock lock(mem_obj_found->getShmObj()->getReferencesLock());
+    mem_obj_found->getShmObj()->decreaseReferenceCount();
+    if(mem_obj_found->getShmObj()->getReferenceCount() == 0){
+      delete mem_obj_found;
+    }
+  }
 
   return 0;
 }

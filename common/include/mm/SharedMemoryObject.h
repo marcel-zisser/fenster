@@ -13,6 +13,9 @@ public:
     void decreaseReferenceCount();
     Mutex &getReferencesLock();
 
+    bool isUnlinked();
+    void setUnlinked(bool unlinked);
+
 private:
     ustl::string path_;
 
@@ -22,5 +25,7 @@ private:
 
     Mutex references_lock_;
     size_t references_; 
+
+    bool is_unlinked_ = 0;
 
 };
