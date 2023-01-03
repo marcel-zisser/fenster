@@ -38,6 +38,11 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         size_t ppn = shm_obj_->getSharedPPNs().at(i);
         bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
         assert(mapped);
+
+        ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
+        if(flags & MAP_SHARED){
+            m.pt[m.pti].shared = 1;
+        }
         vpn++;
     } 
 }

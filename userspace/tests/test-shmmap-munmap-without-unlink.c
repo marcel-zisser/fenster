@@ -40,12 +40,20 @@ int main(){
           sleep(2);
 
           ASSERT_TRUE(map[0] == 5, "value should still be mapped in process, altough child unlinked and unmapped the shm_obj\n");
-          printf("look at the page count\n");
           ok = munmap(map, map_size);
           ASSERT_TRUE(ok != -1, "munmap failed\n");
 
+          printf("look at the page count, it should be low\n");
+
           int fd2 = shm_open("/sess", O_RDWR, 0);
           ASSERT_TRUE(fd2 != -1, "shm_open shouldnt fail");
+          printf("you found your shm_obj again, good job\n");
+          sleep(1);
+
+          printf("I'm going to unlink the shm_obj now, all pages should be freed then\n");
+          ok = shm_unlink("/sess");
+          ASSERT_TRUE(ok != -1, "shm_unlink failed");
+          printf("awesome\n");
      } 
 }
 

@@ -204,12 +204,14 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   assert(m.pt[m.pti].present || m.pt[m.pti].swapped);
   m.pt[m.pti].present = 0;
 
-  if(m.pt[m.pti].swapped == 0) {
-    SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
-    SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn);
-  } else {
-    m.pt[m.pti].swapped = 0;
-    SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
+  if(!m.pt[m.pti].shared){
+    if(m.pt[m.pti].swapped == 0) {
+      SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
+      SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn);
+    } else {
+      m.pt[m.pti].swapped = 0;
+      SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
+    }
   }
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging

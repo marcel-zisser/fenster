@@ -1069,7 +1069,7 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
     SharedMemoryObject* shm_obj = SharedMemoryManager::instance()->getShmMap()[path_];
     SharedMemoryManager::instance()->getShmMap().erase(path_);
     shm_obj->getReferencesLock().acquire();
-    if(shm_obj->getReferenceCount() == 1){
+    if(shm_obj->getReferenceCount() == 0){
       shm_obj->getReferencesLock().release();
       delete shm_obj;
     } else {
@@ -1200,13 +1200,18 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   if(mem_obj_found->getShmObj() != nullptr){
     assert(!(mem_obj_found->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
 
-    ScopeLock lock(mem_obj_found->getShmObj()->getReferencesLock());
+    mem_obj_found->getShmObj()->getReferencesLock().acquire();
     mem_obj_found->getShmObj()->decreaseReferenceCount();
-    if(mem_obj_found->getShmObj()->getReferenceCount() == 0){
+    debug(SHARED_MEM, "refs: %d\tunlinked: %d\n", mem_obj_found->getShmObj()->getReferenceCount(), mem_obj_found->getShmObj()->isUnlinked());
+    if(mem_obj_found->getShmObj()->getReferenceCount() == 0 && mem_obj_found->getShmObj()->isUnlinked()){
       SharedMemoryManager::instance()->getShmMapLock().acquire();
       SharedMemoryManager::instance()->getShmMap().erase(mem_obj_found->getShmObj()->getPath());
       SharedMemoryManager::instance()->getShmMapLock().release();
+      mem_obj_found->getShmObj()->getReferencesLock().release();
+      delete mem_obj_found->getShmObj();
       delete mem_obj_found;
+    } else {
+      mem_obj_found->getShmObj()->getReferencesLock().release();
     }
   }
 
