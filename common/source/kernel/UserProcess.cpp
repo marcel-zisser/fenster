@@ -298,14 +298,15 @@ size_t UserProcess::getNextLowestUnusedFd() {
   return fd_counter;
 }
 
-DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd)
+DescriptorDecryptor* UserProcess::getDescriptorDecryptor(size_t local_fd, bool open_reference)
 {
   assert(local_fd_map_lock_.isHeldBy(currentThread) && "Hold the lock before calling and make sure to open a reference before releasing the lock");
 
   if (!local_fd_map_.count(local_fd))
     return nullptr;
 
-  local_fd_map_[local_fd]->openReference();
+  if(open_reference)
+    local_fd_map_[local_fd]->openReference();
 
   return local_fd_map_[local_fd];
 }

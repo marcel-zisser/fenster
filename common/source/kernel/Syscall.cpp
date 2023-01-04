@@ -1090,7 +1090,7 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
 size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
-  DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
+  DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
   if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
     currentProcess->getLocalFdMapLock().release();
     return -1;
@@ -1126,13 +1126,12 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     SharedMemoryObject *shm_obj;
     {
       ScopeLock lock(currentProcess->getLocalFdMapLock());
-      DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd);
+      DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
       if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
         return -1;
       }
 
       shm_obj = decryptor->getShmObject();
-      debug(SHARED_MEM, "flagx: %d\n", decryptor->getOflag());
 
       if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
         return -1;
@@ -1173,6 +1172,10 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
     debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
     if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
+      if(addr + length > mem_obj->getEndAddress()){
+        return -1;
+      }
+
       SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->getIPTLock().acquire();
       SwappingThread::instance()->getSwapDeviceMapLock().acquire();
