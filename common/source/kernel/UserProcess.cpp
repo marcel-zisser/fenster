@@ -93,7 +93,7 @@ UserProcess::~UserProcess() {
   for(auto mmap_obj : mmap_object_list_){
     delete mmap_obj;
   }
-  debug(USERPROCESS, "Deleted local mmap_objects_");
+  debug(USERPROCESS, "Deleted local mmap_objects_\n");
 
   for (auto fd_pair : local_fd_map_){
     fd_pair.second->closeDescriptor();

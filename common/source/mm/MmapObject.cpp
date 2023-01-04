@@ -44,7 +44,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         }
 
         bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
-        assert(mapped);
+        assert(mapped && "page already mapped");
 
         ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
         if(flags & MAP_SHARED){
@@ -55,6 +55,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 }
 
 MmapObject::~MmapObject(){
+    debug(SHARED_MEM, "destructing MmapObject\n");
 }
 
 size_t MmapObject::getStartAddress(){

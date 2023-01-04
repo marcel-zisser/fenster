@@ -65,7 +65,17 @@ size_t DescriptorDecryptor::closeDescriptor() {
   {
     return ProcessRegistry::instance()->closePipeFileDescriptor(local_fd_);
   }
-  else
+  else if(shm_obj_ != nullptr){
+    debug(SHARED_MEM, "%s\n", currentThread->getName());
+    shm_obj_->getReferencesLock().acquire();
+    shm_obj_->decreaseReferenceCount();
+    if(shm_obj_->getReferenceCount() == 0 && shm_obj_->isUnlinked()){
+      shm_obj_->getReferencesLock().release();
+      delete shm_obj_;
+    } else {
+      shm_obj_->getReferencesLock().release();
+    }
+  }
   {
     return VfsSyscall::close(global_fd_);
   }

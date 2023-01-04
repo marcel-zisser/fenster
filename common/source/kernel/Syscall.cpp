@@ -1051,10 +1051,12 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object, oflag, mode);
-  debug(SHARED_MEM, "flag: %d\n", oflag);
-
-  decryptor->openReference();
   currentProcess->getLocalFdMapLock().release();
+
+  shm_object->getReferencesLock().acquire();
+  shm_object->increaseReferenceCount();
+  shm_object->getReferencesLock().release();
+  
   size_t fd = decryptor->getLocalFd();
   debug(SHARED_MEM, "return shm with fd %ld and obj %p\n", fd, shm_object);
   return fd;

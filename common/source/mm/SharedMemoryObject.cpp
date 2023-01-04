@@ -6,6 +6,7 @@ SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode
                                                                                     references_lock_("shared_memory_object::references_lock_"){}
 
 SharedMemoryObject::~SharedMemoryObject(){
+  assert(is_unlinked_ && "you should not delete a shm_obj when it is not unlinked!");
   debug(SHARED_MEM, "destructing shm_obj\n");
   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
   for(auto ppn : getSharedPPNs()){
