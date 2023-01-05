@@ -7,28 +7,38 @@
 #include "fcntl.h"
 
 void unmapFrontSection();
+void unmapBackSection();
+void unmapMiddleSection();
 
 int main(){
-    // int* addr1 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
-    // int* addr2 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
-    // int* addr3 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
 
-    // int ok = munmap(addr1, 4096);
-    // ASSERT_TRUE(ok  != -1, "unmap1 failed");
-    // printf("unmapped addr1\n");
+    int pid = fork();
+    if(!pid){
+        unmapFrontSection();
+        exit(0);
+    } else {
+        waitpid(pid, 0, 0);
+    }
 
-    // ok = munmap(addr2 + 2 * 4096 / sizeof(int*), 4096);
-    // ASSERT_TRUE(ok  != -1, "unmap2 failed");
-    // printf("unmapped addr2\n");
+    pid = fork();
+    if(!pid){
+        unmapBackSection();
+        exit(0);
+    } else {
+        waitpid(pid, 0, 0);
+    }
 
-    // ok = munmap(addr3 + 4 * 4096 / sizeof(int*), 4096);
-    // ASSERT_TRUE(ok  != -1, "unmap3 failed");
-    // printf("unmapped addr3\n");
-
-    unmapFrontSection();
+    pid = fork();
+    if(!pid){
+        unmapMiddleSection();
+        exit(0);
+    } else {
+        waitpid(pid, 0, 0);
+    }
 }
 
 void unmapFrontSection(){
+    printf("unmapFrontSection()\n");
     int* addr1 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
     ASSERT_TRUE(addr1 != (int*)-1, "mmap failed\n");
     printf("addr1 %p\n", addr1);
@@ -46,13 +56,51 @@ void unmapFrontSection(){
 
     ASSERT_TRUE(addr2[0] == 10, "wrong value\n");
     ASSERT_TRUE(addr3[0] == 10, "wrong value\n");
-    getchar();
 
-    int unmap2 = munmap(addr2, 4096);
-    ASSERT_TRUE(unmap2 != -1, "unmap2 failed\n");
-    printf("unmapped addr2\n");
+    printf("%d\n", addr1[0]);
+    ASSERT_UNREACHABLE("addr1 is unmapped and shouldn't be accessible\n");
+}
 
+void unmapBackSection(){
+    printf("\n\nunmapBackSection()\n");
+    int* addr1 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
+    ASSERT_TRUE(addr1 != (int*)-1, "mmap failed\n");
+    printf("addr1 %p\n", addr1);
+
+    int* addr2 = addr1 + 2 * 4096 / sizeof(int*);
+    printf("addr2 %p\n", addr2);
+    int* addr3 = addr2 + 2 * 4096 / sizeof(int*);
+
+    addr1[0] = 10;
+    addr2[0] = 10;
+
+    int ok = munmap(addr3, 4096);
+
+    ASSERT_TRUE(addr1[0] == 10, "wrong value\n");
+    ASSERT_TRUE(addr2[0] == 10, "wrong value\n");
+
+    printf("%d\n", addr3[0]);
+    ASSERT_UNREACHABLE("addr3 is unmapped and shouldn't be accessible\n");
+}
+
+void unmapMiddleSection(){
+    printf("\n\nunmapMiddleSection()\n");
+    int* addr1 = (int*)mmap(0, 4096 * 3, PROT_WRITE | PROT_READ, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
+    ASSERT_TRUE(addr1 != (int*)-1, "mmap failed\n");
+    printf("addr1 %p\n", addr1);
+
+    int* addr2 = addr1 + 2 * 4096 / sizeof(int*);
+    printf("addr2 %p\n", addr2);
+    int* addr3 = addr2 + 2 * 4096 / sizeof(int*);
+
+    addr1[0] = 10;
+    addr3[0] = 10;
+
+    int ok = munmap(addr2, 4096);
+
+    ASSERT_TRUE(addr1[0] == 10, "wrong value\n");
     ASSERT_TRUE(addr3[0] == 10, "wrong value\n");
+
     printf("%d\n", addr2[0]);
     ASSERT_UNREACHABLE("addr2 is unmapped and shouldn't be accessible\n");
 }

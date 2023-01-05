@@ -7,6 +7,7 @@
 class MemoryObject{
 public:
     MemoryObject();
+    MemoryObject(const MemoryObject &mem_obj);
     virtual ~MemoryObject() = 0;
 
     size_t getLength();

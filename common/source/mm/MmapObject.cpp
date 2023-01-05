@@ -54,6 +54,11 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     } 
 }
 
+MmapObject::MmapObject(const MmapObject &mmap_obj) : MemoryObject(mmap_obj),
+                      addr_start_(mmap_obj.addr_start_), prot_(mmap_obj.prot_), flags_(mmap_obj.flags_), fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_){
+    
+}
+
 MmapObject::~MmapObject(){
     debug(SHARED_MEM, "destructing MmapObject\n");
 }

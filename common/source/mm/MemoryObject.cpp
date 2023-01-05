@@ -10,6 +10,11 @@ MemoryObject::MemoryObject() : currentID(MemoryObject::id++), shared_ppns_lock_(
   debug(SHARED_MEM, "created mem_obj id: %d\n", currentID);
 }
 
+MemoryObject::MemoryObject(const MemoryObject &mem_obj) : currentID(mem_obj.currentID + 1),
+           length_(mem_obj.length_), shared_ppns_lock_(mem_obj.shared_ppns_lock_.getName()), shared_ppns_(mem_obj.shared_ppns_){
+
+}
+
 MemoryObject::~MemoryObject(){
   debug(SHARED_MEM, "destructing memory object\n");
 //   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
