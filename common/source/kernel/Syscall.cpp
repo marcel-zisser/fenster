@@ -1251,10 +1251,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
     return -1;
   }
 
-  for(size_t i = 0; i < mem_obj_found->getSharedPPNs().size(); i++){
-    debug(SHARED_MEM, "%d = %d\n", mem_obj_found->getSharedPPNs().at(i), second_mem_obj->getSharedPPNs().at(i));
-  }
-
   unmapMmapObject(mem_obj_found, first_unmapped_page, old_start_addr, pages_to_unmap, true);
 
   if(second_mem_obj != nullptr)
