@@ -66,6 +66,14 @@ size_t MmapObject::getEndAddress(){
     return addr_end_;
 }
 
+void MmapObject::setStartAddress(size_t start_addr){
+    addr_start_ = start_addr;
+}
+
+void MmapObject::setEndAddress(size_t end_addr){
+    addr_end_ = end_addr;
+}
+
 int MmapObject::getProt(){
     return prot_;
 }

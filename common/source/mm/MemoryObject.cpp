@@ -51,6 +51,17 @@ ustl::list<size_t> &MemoryObject::getSharedPPNs(){
   return shared_ppns_;
 }
 
+void MemoryObject::setSharedPPNs(ustl::list<size_t> &ppns){
+  assert(shared_ppns_lock_.isHeldBy(currentThread));
+  debug(SHARED_MEM, "before set size: %d\n", shared_ppns_.size());
+  shared_ppns_.clear();
+  for(auto ppn : ppns){
+    shared_ppns_.push_back(ppn);
+  }
+  debug(SHARED_MEM, "after set size: %d\n", shared_ppns_.size());
+
+}
+
 void MemoryObject::insertPPN(size_t ppn){
   assert(shared_ppns_lock_.isHeldBy(currentThread));    
   assert(ustl::find(shared_ppns_, ppn) == shared_ppns_.end() && "ppn was already in this list");
