@@ -1169,12 +1169,15 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
   MmapObject *mem_obj_found = nullptr;
 
-  size_t offset_from_startaddr = -1;
+  size_t offset_from_start_addr = -1;
+  size_t offset_from_end_addr = -1;
 
-  // int unmapping_position = 0; // -1 from beginning, 0 in the middle, 1 to the end
+  int unmapping_position = 0; // -1 from beginning, 0 in the middle, 1 to the end
   size_t first_unmapped_page = -1;
   size_t last_unmapped_page  = -1;
   size_t pages_to_unmap = -1;
+  size_t old_start_addr = -1;
+  size_t old_end_addr = -1;
 
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
@@ -1188,32 +1191,40 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       }
       mem_obj_found = mem_obj;
       found_mmap_obj = true;
-      offset_from_startaddr = addr - mem_obj->getStartAddress();
-      debug(SHARED_MEM, "start + off: %p\n", addr + offset_from_startaddr);
+      offset_from_start_addr = addr - mem_obj->getStartAddress();
+      offset_from_end_addr = addr - mem_obj->getEndAddress();
+
+      debug(SHARED_MEM, "unmapping pos: %d\n", unmapping_position);
+      // debug(SHARED_MEM, "start + off: %p\n", addr + offset_from_start_addr);
       first_unmapped_page = addr / PAGE_SIZE;
       last_unmapped_page  = (addr + length) / PAGE_SIZE; 
       pages_to_unmap = last_unmapped_page - first_unmapped_page;
-      debug(SHARED_MEM, "offset from start addr: %d\n", offset_from_startaddr);
+      debug(SHARED_MEM, "offset from start addr: %d\tend %d\n", offset_from_start_addr, offset_from_end_addr);
       debug(SHARED_MEM, "start vpn: %ld\tunmapping from %ld to %ld (exclusive)\n", mem_obj->getStartAddress() / PAGE_SIZE, first_unmapped_page, last_unmapped_page);
       debug(SHARED_MEM, "unmapping %d pages \n", pages_to_unmap);
 
-      size_t old_start_addr = mem_obj->getStartAddress();
-      mem_obj->setStartAddress(old_start_addr + offset_from_startaddr);
-      debug(SHARED_MEM, "old start: %p\t new start: %p\n", old_start_addr, mem_obj->getStartAddress());
+      old_start_addr = mem_obj->getStartAddress();
+      old_end_addr = mem_obj->getEndAddress();
+
+      if(offset_from_start_addr == 0){
+        unmapping_position = -1;
+        mem_obj->setStartAddress(old_start_addr + offset_from_start_addr);
+      } else {
+        if(addr + length == mem_obj_found->getEndAddress()){
+          unmapping_position = 1;
+          mem_obj->setEndAddress(old_end_addr + offset_from_end_addr);
+        } else {
+          unmapping_position = 0;
+        }
+      }
+      debug(SHARED_MEM, "old range %p -> %p\n", old_start_addr, old_end_addr);
+      debug(SHARED_MEM, "new range %p -> %p\n", mem_obj->getStartAddress(), mem_obj->getEndAddress());
+      
 
       
       vpn = first_unmapped_page;
 
 
-      // if(offset_from_startaddr == 0){
-      //   unmapping_position = -1;
-      // } else {
-      //   if(addr + length == mem_obj_found->getEndAddress()){
-      //     unmapping_position = 1;
-      //   } else {
-      //     unmapping_position = 0;
-      //   }
-      // }
 
       SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->getIPTLock().acquire();
@@ -1258,10 +1269,12 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       
       debug(SHARED_MEM, "freeing %d pages from %ld\n", pages_to_unmap, mem_obj_found->getSharedPPNs().size());
       ustl::list<size_t> temp_ppns = mem_obj_found->getSharedPPNs();
+      size_t ppn_index = first_unmapped_page - old_start_addr / PAGE_SIZE; 
       for (size_t i = 0; i < pages_to_unmap; i++)
       {
-        PageManager::instance()->freePPN(mem_obj_found->getSharedPPNs().at(i));
-        temp_ppns.remove(mem_obj_found->getSharedPPNs().at(i));
+        PageManager::instance()->freePPN(mem_obj_found->getSharedPPNs().at(ppn_index));
+        temp_ppns.remove(mem_obj_found->getSharedPPNs().at(ppn_index));
+        ppn_index++;
       }
       mem_obj_found->getSharedPPNsLock().acquire();
       mem_obj_found->setSharedPPNs(temp_ppns);
