@@ -41,6 +41,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             ppn = shared_ppns_.at(i);
         } else {
             ppn = shm_obj_->getSharedPPNs().at(i);
+            shared_ppns_.push_back(shm_obj->getSharedPPNs().at(i));
         }
 
         bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
@@ -113,7 +114,7 @@ void MmapObject::setMapped(bool mapped){
 ustl::list<size_t> &MmapObject::getSharedPPNs(){
     if(!(flags_ & MAP_ANONYMOUS) && shm_obj_ != nullptr){
         debug(SHARED_MEM, "mmap ppns size: %ld\t shm_obj ppns size: %ld\n", shared_ppns_.size(), shm_obj_->getSharedPPNs().size());
-        assert(0 && "are you sure that you want need the Mmap ppns and not the shm_obj_ ppns?");
+        // assert(0 && "are you sure that you want need the Mmap ppns and not the shm_obj_ ppns?");
     }
 //   assert(shared_ppns_lock_.isHeldBy(currentThread));    
     return shared_ppns_;
