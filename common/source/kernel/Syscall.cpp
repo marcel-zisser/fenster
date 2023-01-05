@@ -1229,10 +1229,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       if(second_mem_obj != nullptr)
         debug(SHARED_MEM, "new sec_obj range %p -> %p\n", second_mem_obj->getStartAddress(), second_mem_obj->getEndAddress());
       
-      vpn = first_unmapped_page;
 
       SwappingThread::instance()->getSwappingLock().acquire();
-      SwappingThread::instance()->getIPTLock().acquire();
       SwappingThread::instance()->getSwapDeviceMapLock().acquire();
       ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
 
@@ -1269,19 +1267,21 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t first_unmapped_page,
   if(mem_obj->getShmObj() != nullptr){
     assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
 
-    mem_obj->getShmObj()->getReferencesLock().acquire();
-    mem_obj->getShmObj()->decreaseReferenceCount();
-    debug(SHARED_MEM, "refs: %d\tunlinked: %d\n", mem_obj->getShmObj()->getReferenceCount(), mem_obj->getShmObj()->isUnlinked());
-    if(mem_obj->getShmObj()->getReferenceCount() == 0 && mem_obj->getShmObj()->isUnlinked()){
-      SharedMemoryManager::instance()->getShmMapLock().acquire();
-      SharedMemoryManager::instance()->getShmMap().erase(mem_obj->getShmObj()->getPath());
-      SharedMemoryManager::instance()->getShmMapLock().release();
-      mem_obj->getShmObj()->getReferencesLock().release();
-      delete mem_obj->getShmObj();
-      delete mem_obj;
-    } else {
-      mem_obj->getShmObj()->getReferencesLock().release();
-    }
+    // mem_obj->getShmObj()->getReferencesLock().acquire();
+    // mem_obj->getShmObj()->decreaseReferenceCount();
+    // debug(SHARED_MEM, "refs: %d\tunlinked: %d\n", mem_obj->getShmObj()->getReferenceCount(), mem_obj->getShmObj()->isUnlinked());
+    // if(mem_obj->getShmObj()->getReferenceCount() == 0 && mem_obj->getShmObj()->isUnlinked()){
+    //   SharedMemoryManager::instance()->getShmMapLock().acquire();
+    //   SharedMemoryManager::instance()->getShmMap().erase(mem_obj->getShmObj()->getPath());
+    //   SharedMemoryManager::instance()->getShmMapLock().release();
+    //   mem_obj->getShmObj()->getReferencesLock().release();
+    //   delete mem_obj->getShmObj();
+    //   delete mem_obj;
+    // } else {
+    //   mem_obj->getShmObj()->getReferencesLock().release();
+    // }
+    // SharedMemoryObject *shm_obj = mem_obj->getShmObj();
+
   } else if(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS){
       
       debug(SHARED_MEM, "freeing %d pages from %ld\n", pages_to_free, mem_obj->getSharedPPNs().size());
