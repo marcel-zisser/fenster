@@ -1219,12 +1219,15 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           unmapping_position = 0;
           second_mem_obj = new MmapObject(*mem_obj);
           currentProcess->getMmapObjects().push_back(second_mem_obj);
-          // mem_obj->setStartAddress(old_start_addr + offset_from_start_addr);
-          // mem_obj->setEndAddress(old_end_addr + offset_from_end_addr + length);
+
+          mem_obj->setEndAddress(old_end_addr + offset_from_end_addr);
+          second_mem_obj->setStartAddress(addr + length);
         }
       }
       debug(SHARED_MEM, "old range %p -> %p\n", old_start_addr, old_end_addr);
-      debug(SHARED_MEM, "new range %p -> %p\n", mem_obj->getStartAddress(), mem_obj->getEndAddress());
+      debug(SHARED_MEM, "new mem_obj range %p -> %p\n", mem_obj->getStartAddress(), mem_obj->getEndAddress());
+      if(second_mem_obj != nullptr)
+        debug(SHARED_MEM, "new sec_obj range %p -> %p\n", second_mem_obj->getStartAddress(), second_mem_obj->getEndAddress());
       
       vpn = first_unmapped_page;
 
