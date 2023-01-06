@@ -366,7 +366,7 @@ ArchMemory::~ArchMemory()
                 }
                 pt[pti].present = 0;
 
-                if(!pt[pti].shared){
+                if(!(pt[pti].shared || pt[pti].map_private)){
                   if (pt[pti].swapped == 0) {
                     SwappingThread::instance()->removeFromInvertedPageTable(pt[pti].page_ppn, this);
                     SwappingThread::instance()->eraseAndFreeFromIPT(pt[pti].page_ppn);

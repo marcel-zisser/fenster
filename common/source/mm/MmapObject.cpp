@@ -50,6 +50,8 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
         if(flags & MAP_SHARED){
             m.pt[m.pti].shared = 1;
+        } else if(flags & MAP_PRIVATE){
+            m.pt[m.pti].map_private = 1;
         }
         vpn++;
     } 
