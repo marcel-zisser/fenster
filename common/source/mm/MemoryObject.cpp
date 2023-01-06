@@ -28,6 +28,10 @@ size_t MemoryObject::getLength(){
 }
 
 void MemoryObject::setLength(size_t length){
+    length_ = length;
+}
+
+void MemoryObject::ftruncate(size_t length){
  length_ = length;
 
   size_t pages_to_alloc = length / PAGE_SIZE;

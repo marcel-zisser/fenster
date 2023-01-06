@@ -23,7 +23,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
         length_ = length;
     } else {
-        setLength(length);
+        ftruncate(length);
     }
     addr_end_ = addr_start_ + length;
 
@@ -71,7 +71,23 @@ MmapObject::~MmapObject(){
     if(shm_obj_ != nullptr){
         shm_obj_->getReferencesLock().acquire();
         shm_obj_->decreaseReferenceCount();
-        shm_obj_->getReferencesLock().release();
+        if(shm_obj_->getReferenceCount() == 0 && shm_obj_->isUnlinked()){
+            // SharedMemoryManager::instance()->getShmMapLock().acquire();
+            // SharedMemoryManager::instance()->getShmMap().erase(shm_obj->getPath());
+            // SharedMemoryManager::instance()->getShmMapLock().release();
+            shm_obj_->getReferencesLock().release();
+            delete shm_obj_;
+        } else {
+            shm_obj_->getReferencesLock().release();
+        }
+    }
+    
+    if(shm_obj_ == nullptr){
+        debug(SHARED_MEM, "left anonymous ppns: %d\n", shared_ppns_.size());
+        for(auto ppn : shared_ppns_){
+          debug(USERPROCESS, "freeing d: %d \n", ppn);
+            PageManager::instance()->freePPN(ppn);
+        } 
     }
 }
 
@@ -113,10 +129,18 @@ void MmapObject::setMapped(bool mapped){
 
 ustl::list<size_t> &MmapObject::getSharedPPNs(){
     if(!(flags_ & MAP_ANONYMOUS) && shm_obj_ != nullptr){
-        debug(SHARED_MEM, "mmap ppns size: %ld\t shm_obj ppns size: %ld\n", shared_ppns_.size(), shm_obj_->getSharedPPNs().size());
+        // debug(SHARED_MEM, "mmap ppns size: %ld\t shm_obj ppns size: %ld\n", shared_ppns_.size(), shm_obj_->getSharedPPNs().size());
         // assert(0 && "are you sure that you want need the Mmap ppns and not the shm_obj_ ppns?");
     }
 //   assert(shared_ppns_lock_.isHeldBy(currentThread));    
     return shared_ppns_;
+}
+
+ustl::list<size_t> &MmapObject::getPPNsToFree(){  
+    return ppns_to_free_;
+}
+
+void MmapObject::insertPPNToFree(size_t ppn){
+    ppns_to_free_.push_back(ppn);
 }
 

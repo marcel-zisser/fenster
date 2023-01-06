@@ -63,7 +63,7 @@ private:
     // https://gist.github.com/savanovich/f07eda9dba9300eb9ccf
     static unsigned long getCurrentTime();
     static bool creationAttributesValid(thread_creation_attr attr);
-    static size_t unmapMmapObject(MmapObject* mem_obj, size_t first_unmapped_page, size_t old_start_addr, size_t pages_to_unmap, bool free_pages);
+    static size_t unmapMmapObject(MmapObject* mem_obj, size_t pages_to_unmap);
 
 };
 
