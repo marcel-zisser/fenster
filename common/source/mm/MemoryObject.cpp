@@ -34,19 +34,78 @@ void MemoryObject::setLength(size_t length){
 }
 
 void MemoryObject::ftruncate(size_t length){
+  if(length_ == length)
+    return;
   length_ = length;
   size_t pages_to_alloc = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
   
   pages_to_alloc += remainder != 0 ? 1 : 0;
+  debug(SHARED_MEM, "%d\n", pages_to_alloc);
+
+  ustl::list<size_t> ppns;
+
+  size_t number_of_required_ppns = 0;
+  size_t number_of_required_ppns_check = 0;
+  do{
+    getSharedPPNsLock().acquire();
+    number_of_required_ppns = shared_ppns_.size();
+    ustl::copy(shared_ppns_, ustl::back_inserter(ppns));
+    assert(shared_ppns_ == ppns);
+    getSharedPPNsLock().release();
+
+    if(pages_to_alloc > number_of_required_ppns){
+      debug(SHARED_MEM, "allocing %d pages\n", pages_to_alloc - number_of_required_ppns);
+      for(size_t i = 0; i < pages_to_alloc - number_of_required_ppns; i++){
+        ppns.push_back(PageManager::instance()->allocPPN());
+      }
+    } 
+
+    getSharedPPNsLock().acquire();
+
+    ustl::string ppn_str("ppn: ");
+    ustl::string shm_str("shm: ");
+
+    for(auto ppn : ppns)
+      ppn_str.append(ustl::to_string(ppn) + " ");
+    for(auto ppn : shared_ppns_)
+      shm_str.append(ustl::to_string(ppn) + " ");
+
+    debug(SHARED_MEM, "%s\n", ppn_str.c_str());
+    debug(SHARED_MEM, "%s\n", shm_str.c_str());
+
+    number_of_required_ppns_check = shared_ppns_.size();
+
+    if(number_of_required_ppns >= number_of_required_ppns_check){
+      for (size_t i = 0; i < number_of_required_ppns - number_of_required_ppns_check; i++){
+        PageManager::instance()->freePPN(ppns.front());
+        debug(SHARED_MEM, "freed: %d\n", ppns.front());
+        ppns.pop_front();
+      }
+
+      number_of_required_ppns = number_of_required_ppns_check;
+    } else {
+      // for(auto ppn : ppns)
+      for(size_t i = getSharedPPNs().size(); i < ppns.size(); i++){
+        PageManager::instance()->freePPN(ppns.at(i));
+        debug(SHARED_MEM, "freedx %d\n", ppns.at(i));
+      }
+
+      ppns.clear();
+      getSharedPPNsLock().release();
+      debug(SHARED_MEM, "SCHEIsE\n");
+    }
+  }
+  while(number_of_required_ppns != number_of_required_ppns_check);
+
+  // pages_to_alloc = ppns.size();
+  debug(SHARED_MEM, "truncate alloc %ld\tshared %ld\tppns %ld\n", pages_to_alloc, shared_ppns_.size(), ppns.size());
 
   if(shared_ppns_.size() == 0){
     // TODO what happens when calling setLength / ftruncate for a second time?
     for(size_t i = 0; i < pages_to_alloc; i++){
-      size_t ppn = PageManager::instance()->allocPPN();
-      getSharedPPNsLock().acquire();
+      size_t ppn = ppns.at(i);
       insertPPN(ppn);
-      getSharedPPNsLock().release();
     }
 
     debug(SHARED_MEM, "Memory obj changed length to %d, alloced %d pages\n", length_, pages_to_alloc);
@@ -62,14 +121,15 @@ void MemoryObject::ftruncate(size_t length){
 
   } else if(pages_to_alloc > shared_ppns_.size()){
     debug(SHARED_MEM, "truncate: added %d ppns\n", pages_to_alloc - shared_ppns_.size());
-    for(size_t i = shared_ppns_.size(); i < pages_to_alloc; i++){
-      size_t ppn = PageManager::instance()->allocPPN();
-      getSharedPPNsLock().acquire();
-      insertPPN(ppn);
-      getSharedPPNsLock().release();
-    }
 
-  }
+    for(size_t i = shared_ppns_.size(); i < pages_to_alloc; i++){
+      size_t ppn = ppns.at(i);
+      debug(SHARED_MEM, "%d\n", ppn);
+      insertPPN(ppn);
+    } 
+  } 
+  // assert(pages_to_alloc != shared_ppns_.size());
+  getSharedPPNsLock().release();
 }
 
 Mutex &MemoryObject::getSharedPPNsLock(){
