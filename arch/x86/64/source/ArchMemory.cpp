@@ -192,6 +192,19 @@ bool ArchMemory::checkAndRemove(pointer map_ptr, uint64 index)
   return true;
 }
 
+bool ArchMemory::checkAndRemovePT(pointer map_ptr, uint64 index)
+{
+  PageTableEntry * map = (PageTableEntry*) map_ptr;
+  debug(A_MEMORY, "%s: page %p index %zx\n", __PRETTY_FUNCTION__, map, index);
+  ((uint64*) map)[index] = 0;
+  for (uint64 i = 0; i < PAGE_DIR_ENTRIES; i++)
+  {
+    if (map[i].present != 0 || map[i].swapped != 0)
+      return false;
+  }
+  return true;
+}
+
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
   assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when unmapping a page!");
@@ -214,7 +227,7 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
 
-  bool empty = checkAndRemove<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti);
+  bool empty = checkAndRemovePT(getIdentAddressOfPPN(m.pt_ppn), m.pti);
   if (empty)
   {
     empty = checkAndRemove<PageDirPageTableEntry>(getIdentAddressOfPPN(m.pd_ppn), m.pdi);
