@@ -34,6 +34,8 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
+    ustl::list<size_t> temp_private_ppns;
+
     for (size_t i = 0; i < pages_to_map; i++)
     {
         size_t ppn;
@@ -44,17 +46,53 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             shared_ppns_.push_back(shm_obj->getSharedPPNs().at(i));
         }
 
-        bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
-        assert(mapped && "page already mapped");
 
-        ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
         if(flags & MAP_SHARED){
+            if(!currentLoader->arch_memory_.isPageMapped(vpn)){
+                bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
+                assert(mapped && "page already mapped");
+            }
+            ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
             m.pt[m.pti].shared = 1;
         } else if(flags & MAP_PRIVATE){
+
+            size_t new_ppn = PageManager::instance()->allocPPN();
+            size_t old_ppn = -1;
+            if(shm_obj_ != nullptr)
+                old_ppn = shm_obj_->getSharedPPNs().at(i);
+            else 
+                old_ppn = getSharedPPNs().at(i);
+            temp_private_ppns.push_back(new_ppn);
+
+            auto *new_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(new_ppn);
+            auto *old_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(old_ppn);
+
+            memcpy(new_page, old_page, PAGE_SIZE);
+            debug(SHARED_MEM, "sess\n");
+            // SwappingThread::instance()->getIPTLock().acquire();
+            // SwappingThread::instance()->getSwappingLock().acquire();
+            // SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+            // ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+
+            // currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
+
+            // ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+            // SwappingThread::instance()->getSwapDeviceMapLock().release();
+            // SwappingThread::instance()->getIPTLock().release();
+            // SwappingThread::instance()->getSwappingLock().release();
+
+            bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1);
+            assert(mapped && "page already mapped");
+            ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
             m.pt[m.pti].map_private = 1;
         }
         vpn++;
     } 
+
+    if(flags & MAP_PRIVATE){
+        shared_ppns_.clear();
+        ustl::copy(temp_private_ppns.begin(), temp_private_ppns.end(), ustl::back_inserter(shared_ppns_));
+    }
 }
 
 MmapObject::MmapObject(const MmapObject &mmap_obj) : MemoryObject(mmap_obj),

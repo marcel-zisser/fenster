@@ -1,0 +1,51 @@
+#include "stdio.h"
+#include "mman.h"
+#include "fcntl.h"
+#include "tests/test-suite.h"
+
+
+int main(){
+   int pid = fork();
+
+   if(!pid){
+        sleep(1);
+        int fd = shm_open("/sess", O_RDWR, 0);
+        ASSERT_TRUE(fd != -1, "shm_open failed\n");
+
+        int* map = (int*)mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+        ASSERT_TRUE(map != (int*)-1, "mmap returned an error");
+        printf("%p\n", map);
+
+        printf("read: %d\n", map[0]);
+        ASSERT_TRUE(map[0] == 5, "map wasn't read right in private mapping");
+        map[0] = 10;
+
+        int ok = shm_unlink("/sess");
+        ASSERT_TRUE(ok != -1, "shm_unlink failed\n");
+
+        ASSERT_TRUE(map[0] == 10, "map wasn't written right");
+
+        ok = munmap(map, 4096);
+        ASSERT_TRUE(ok != -1, "munmap failed\n");
+   } else {
+        int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
+        ASSERT_TRUE(fd != -1, "shm_open failed\n");
+        printf("fd: %d\n", fd);
+
+        int ok = ftruncate(fd, 4096);
+        ASSERT_TRUE(ok == 0, "ftruncate returned an error");
+
+        int* map = (int*)mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        ASSERT_TRUE(map != (int*)-1, "mmap returned an error");
+        printf("%p\n", map);
+
+        map[0] = 5;
+        ASSERT_TRUE(map[0] == 5, "map wasn't written right");
+        sleep(2);
+
+        ASSERT_TRUE(map[0] == 5, "value should still be mapped in process, altough child unlinked and unmapped the shm_obj\n");
+        ok = munmap(map, 4096);
+        ASSERT_TRUE(ok != -1, "munmap failed\n");
+   } 
+}
+
