@@ -1143,9 +1143,6 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
   }
 
-  // TODO: guard page
-  currentLoader->shm_addr_ += length;
-
   currentProcess->getMmapObjectsLock().acquire();
   currentProcess->getMmapObjects().push_back(mmap_obj);
   currentProcess->getMmapObjectsLock().release();

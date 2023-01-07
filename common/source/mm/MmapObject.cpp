@@ -25,10 +25,15 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     } else {
         ftruncate(length);
     }
-    addr_end_ = addr_start_ + length;
 
     size_t remainder = length % PAGE_SIZE;
     size_t pages_to_map = length / PAGE_SIZE + (remainder ? 1 : 0);
+    addr_end_ = addr_start_ + length;
+
+    debug(SHARED_MEM, "%p -> %p\n", addr_start_, addr_end_);
+
+    // TODO: guard page
+    currentLoader->shm_addr_ += pages_to_map * PAGE_SIZE;
 
     size_t vpn = addr / PAGE_SIZE;
 
