@@ -599,6 +599,18 @@ bool ArchMemory::handleCOW(size_t address) {
     SwappingThread::instance()->getSwappingLock().release();
     PageManager::instance()->freePPN(ppn);
     return false;
+  } else if(mapping.pt[mapping.pti].shared){
+    
+    mapping.pt[mapping.pti].present = 0;
+    mapping.pt[mapping.pti].cow = 0;
+    mapping.pt[mapping.pti].writeable = 1;
+
+    mapping.pt[mapping.pti].present = 1;
+    arch_memory_lock_.release();
+    SwappingThread::instance()->getSwapDeviceMapLock().release();
+    SwappingThread::instance()->getIPTLock().release();
+    SwappingThread::instance()->getSwappingLock().release();
+    return true;
   }
 
 
