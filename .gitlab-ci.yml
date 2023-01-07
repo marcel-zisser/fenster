@@ -126,7 +126,7 @@ test-calloc:
     - cd ..
     - python3 utils/start_all_tests.py --prefix test-calloc
 
-test-shm:
+test-shm-open:
   cache:
     key: build-cache-$CI_COMMIT_SHORT_SHA
     paths:
@@ -138,7 +138,7 @@ test-shm:
     - cmake ..
     - make -j
     - cd ..
-    - python3 utils/start_all_tests.py --prefix test-shm
+    - python3 utils/start_all_tests.py --prefix test-shm-open
 
 test-shmmap:
   cache:
