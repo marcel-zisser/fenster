@@ -110,15 +110,79 @@ void Loader::loadPage(pointer virtual_address)
   }
   program_binary_lock_.release();
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
-  if (!(virtual_address >= HEAP_START && virtual_address < HEAP_END && virtual_address < this->brk_addr_)) {
-    if (!found_page_content &&
-        !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
-      PageManager::instance()->freePPN(ppn);
-      debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
-      ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
-      Syscall::exit(666);}
+  UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
+  bool valid_heap_addr = HEAP_START <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
+  bool valid_shm_addr = SHARED_MEMORY_START <= virtual_address && virtual_address < SHARED_MEMORY_END;
+
+  debug(LOADER, "heap: %d\t shm: %d\n", valid_heap_addr, valid_shm_addr);
+  if(!valid_heap_addr && !valid_shm_addr){
+    if(!valid_heap_addr){
+      if (!found_page_content && !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
+        PageManager::instance()->freePPN(ppn);
+        debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
+        ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
+        Syscall::exit(666);
+      }
+    }
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
+
+
+  if(valid_shm_addr){
+    bool found_page = false;
+    debug(SHARED_MEM, "searching in %d objs\n", currentProcess->getMmapObjects().size());
+    size_t vpn = virtual_address / PAGE_SIZE;
+    for(auto mem_obj : currentProcess->getMmapObjects()) {
+      if(mem_obj->getPageMap().count(vpn) == 1){
+        if(mem_obj->getPageMap().at(vpn) == (size_t)-1){
+          mem_obj->getPageMap().at(vpn) = ppn;
+          if(mem_obj->getShmObj() != nullptr){
+            // mem_obj->getShmObj()->insertPPN(ppn);
+            debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
+
+            mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE) = ppn;
+          }
+          found_page = true;
+        } else {
+          PageManager::instance()->freePPN(ppn);
+          ppn = mem_obj->getPageMap().at(vpn);
+          debug(SHARED_MEM, "found existing ppn in shm_obj %d\n", ppn);
+        }
+        debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
+        bool page_mapped = arch_memory_.mapPage(vpn, ppn, true);
+        if (!page_mapped)
+        {
+          debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
+          PageManager::instance()->freePPN(ppn);
+        } else {
+          currentProcess->getThreadMapLock().acquire();
+          if (currentProcess->isReservedVPN(vpn))
+          {
+            ((UserThread*)currentThread)->getVirtualPagesList().push_back(vpn);
+          }
+          currentProcess->getThreadMapLock().release();
+        }      
+
+        debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
+        ArchMemoryMapping m = currentProcess->getLoader()->arch_memory_.resolveMapping(vpn);
+        if(mem_obj->getFlags() & MmapObject::MAP_SHARED)
+          m.pt[m.pti].shared = 1;
+        else if(mem_obj->getFlags() & MmapObject::MAP_PRIVATE)
+          m.pt[m.pti].map_private = 1;
+
+        return;
+      }
+    }
+    if(!found_page){
+      PageManager::instance()->freePPN(ppn);
+      debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
+      ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
+      Syscall::exit(666);
+    }
+  }
+
+  
+
   //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
   if (!page_mapped)

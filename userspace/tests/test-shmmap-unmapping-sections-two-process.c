@@ -60,9 +60,9 @@ void unmapFrontSection(){
         printf("addr2 %p\n", addr2);
         printf("addr3 %p\n", addr3);
 
-        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value not right!\n");
-        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value not right!\n");
-        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value not right!\n");
+        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value1 not right!\n");
+        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value2 not right!\n");
+        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value3 not right!\n");
 
         shm_unlink("/sess");
         close(fd);
@@ -116,9 +116,9 @@ void unmapBackSection(){
         printf("addr2 %p\n", addr2);
         printf("addr3 %p\n", addr3);
 
-        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value not right!\n");
-        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value not right!\n");
-        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value not right!\n");
+        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value1 not right!\n");
+        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value2 not right!\n");
+        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value3 not right!\n");
 
         shm_unlink("/sess");
         close(fd);
@@ -173,9 +173,9 @@ void unmapMiddleSection(){
         printf("addr2 %p\n", addr2);
         printf("addr3 %p\n", addr3);
 
-        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value not right!\n");
-        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value not right!\n");
-        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value not right!\n");
+        ASSERT_TRUE(addr1[0] == FIRST_NUM, "value1 not right!\n");
+        ASSERT_TRUE(addr2[0] == SECOND_NUM, "value2 not right!\n");
+        ASSERT_TRUE(addr3[0] == THIRD_NUM, "value3 not right!\n");
         shm_unlink("/sess");
         close(fd);
     } else {

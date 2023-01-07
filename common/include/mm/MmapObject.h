@@ -3,6 +3,7 @@
 #include "MemoryObject.h"
 #include "SharedMemoryObject.h"
 #include "ustl/ulist.h"
+#include "ustl/umap.h"
 
 class MmapObject : public MemoryObject{
 public:
@@ -33,7 +34,7 @@ public:
     bool isMapped();
     void setMapped(bool mapped);
 
-    ustl::list<size_t> &getSharedPPNs();
+    ustl::map<size_t, size_t> &getPageMap();
     ustl::list<size_t> &getPPNsToFree();
     void insertPPNToFree(size_t ppn);
 
@@ -51,4 +52,6 @@ private:
     size_t mapped_ = 1;
 
     ustl::list<size_t> ppns_to_free_;
+
+    ustl::map<size_t, size_t> page_map_;
 };

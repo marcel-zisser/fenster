@@ -17,12 +17,12 @@ public:
     Mutex &getSharedPPNsLock();
     ustl::list<size_t> &getSharedPPNs();
     void setSharedPPNs(ustl::list<size_t> &ppns);
+    void insertPPN(size_t ppn);
 
     static size_t id;
     const int currentID;
     
 protected:
-    void insertPPN(size_t ppn);
 
     size_t length_;
 
