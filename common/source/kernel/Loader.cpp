@@ -176,7 +176,6 @@ void Loader::loadPage(pointer virtual_address)
     if(!found_page){
       PageManager::instance()->freePPN(ppn);
       debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
-      ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
       Syscall::exit(666);
     }
   }

@@ -10,7 +10,8 @@ SharedMemoryObject::~SharedMemoryObject(){
   debug(SHARED_MEM, "destructing shm_obj\n");
   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
   for(auto ppn : getSharedPPNs()){
-    PageManager::instance()->freePPN(ppn);
+    if(ppn != (size_t)-1)
+      PageManager::instance()->freePPN(ppn);
   }
 }
 
