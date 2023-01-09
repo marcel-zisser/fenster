@@ -2,8 +2,16 @@
 #include "PageManager.h"
 #include "Scheduler.h"
 
-SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : path_(path), oflag_(oflag), mode_(mode), 
+size_t SharedMemoryObject::id;
+
+SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : currentID(id++), path_(path), oflag_(oflag), mode_(mode), 
                                                                                     references_lock_("shared_memory_object::references_lock_"){}
+
+SharedMemoryObject::SharedMemoryObject() : currentID(id++), references_lock_("shared_memory_object::references_lock_"),
+                                           is_unlinked_(true){
+    debug(SHARED_MEM, "created anonymous shm obj\n");
+}
+    
 
 SharedMemoryObject::~SharedMemoryObject(){
   assert(is_unlinked_ && "you should not delete a shm_obj when it is not unlinked!");

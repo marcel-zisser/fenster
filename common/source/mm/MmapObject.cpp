@@ -82,7 +82,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     } 
 
     if(flags & MAP_PRIVATE){
-        getPageMap().clear();
+        // getPageMap().clear();
         // ustl::copy(temp_private_ppns.begin(), temp_private_ppns.end(), ustl::back_inserter(getPageMap()));
         // for(auto ppn : temp_private_ppns){
         //     getPageMap
@@ -90,15 +90,30 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     }
 }
 
-MmapObject::MmapObject(const MmapObject &mmap_obj) : MemoryObject(mmap_obj),
+MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       addr_start_(mmap_obj.addr_start_), prot_(mmap_obj.prot_), flags_(mmap_obj.flags_), 
                       fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_), addr_end_(mmap_obj.addr_end_),
                       page_map_(mmap_obj.page_map_)
  {    
-    if(shm_obj_ != nullptr){
-        shm_obj_->getReferencesLock().acquire();
-        shm_obj_->increaseReferenceCount();
-        shm_obj_->getReferencesLock().release();
+    debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
+    if(flags_ & MAP_ANONYMOUS && flags_ & MAP_SHARED){
+        if(shm_obj_ == nullptr){
+
+            shm_obj_ = new SharedMemoryObject();
+            shm_obj_->ftruncate(mmap_obj.length_);
+            mmap_obj.shm_obj_ = shm_obj_;
+            
+            shm_obj_->getReferencesLock().acquire();
+            shm_obj_->increaseReferenceCount();
+            shm_obj_->increaseReferenceCount();
+            shm_obj_->getReferencesLock().release();
+        }
+    } else {
+        if(shm_obj_ != nullptr){
+            shm_obj_->getReferencesLock().acquire();
+            shm_obj_->increaseReferenceCount();
+            shm_obj_->getReferencesLock().release();
+        }
     }
 }
 

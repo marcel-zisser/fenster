@@ -18,7 +18,7 @@ public:
 
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset);
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
-    MmapObject(const MmapObject &mmap_obj);
+    MmapObject(MmapObject &mmap_obj);
     ~MmapObject();
 
     size_t getStartAddress();

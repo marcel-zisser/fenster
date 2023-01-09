@@ -19,8 +19,6 @@ public:
     void setSharedPPNs(ustl::list<size_t> &ppns);
     void insertPPN(size_t ppn);
 
-    static size_t id;
-    const int currentID;
     
 protected:
 

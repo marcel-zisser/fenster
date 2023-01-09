@@ -6,6 +6,7 @@
 class SharedMemoryObject : public MemoryObject{
 public:
     SharedMemoryObject(ustl::string path, int oflag, size_t mode);
+    SharedMemoryObject();
     ~SharedMemoryObject();
 
     void increaseReferenceCount();
@@ -17,8 +18,15 @@ public:
     void setUnlinked(bool unlinked);
 
     ustl::string getPath();
+    size_t getID() { return currentID; }
+    
+    // bool isIndexAlloced(size_t index)
+
+
+    static size_t id;
 
 private:
+    const int currentID;
     ustl::string path_;
 
     // TODO: do I really need those 2 here??? because these are process specific variables?

@@ -6,14 +6,13 @@
 #include "UserThread.h"
 #include "Loader.h"
 
-size_t MemoryObject::id;
-
-MemoryObject::MemoryObject() : currentID(MemoryObject::id++), shared_ppns_lock_("MemoryObject::shared_ppns_lock_"){
-  debug(SHARED_MEM, "created mem_obj id: %d\n", currentID);
+MemoryObject::MemoryObject() : shared_ppns_lock_("MemoryObject::shared_ppns_lock_"){
+  debug(SHARED_MEM, "created mem_obj\n");
 }
 
-MemoryObject::MemoryObject(const MemoryObject &mem_obj) : currentID(mem_obj.currentID + 1),
-           length_(mem_obj.length_), shared_ppns_lock_(mem_obj.shared_ppns_lock_.getName()), shared_ppns_(mem_obj.shared_ppns_){
+MemoryObject::MemoryObject(const MemoryObject &mem_obj) : length_(mem_obj.length_), 
+                                                          shared_ppns_lock_(mem_obj.shared_ppns_lock_.getName()), 
+                                                          shared_ppns_(mem_obj.shared_ppns_){
 
 }
 
