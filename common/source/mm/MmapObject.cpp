@@ -46,7 +46,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             ppn = shm_obj_->getSharedPPNs().at(i);
         }
         getPageMap().push_back({vpn, ppn});
-        debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
+        // debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
         vpn++;
     } 
 }

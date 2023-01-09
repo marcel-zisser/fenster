@@ -135,8 +135,8 @@ void Loader::loadPage(pointer virtual_address)
     size_t vpn = virtual_address / PAGE_SIZE;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
-      for(auto abc : mem_obj->getPageMap())
-        debug(SHARED_MEM, "%d -> %d\n", abc.first, abc.second);
+      // for(auto abc : mem_obj->getPageMap())
+      //   debug(SHARED_MEM, "%d -> %d\n", abc.first, abc.second);
 
       if(mem_obj->getPageMap().count(vpn) == 1){
         found_page = true;
