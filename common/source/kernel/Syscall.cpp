@@ -1214,16 +1214,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
         shared_ppns_str.append(" ");
       }
       debug(SHARED_MEM, "%s\n", shared_ppns_str.c_str());
-
-      // copy pages which should get freed from shared_ppns_ into ppns_to_free
-      // ustl::copy(mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE,
-      //            mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE + pages_to_unmap, 
-      //            ustl::back_inserter(mem_obj->getPPNsToFree()));
-
-      for(auto vpn_ppn : mem_obj->getPageMap()){
-        mem_obj->getPPNsToFree().push_back(vpn_ppn.second);
-      }
-
       
       vpn = first_unmapped_page;
 
@@ -1244,6 +1234,13 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       SwappingThread::instance()->getSwapDeviceMapLock().release();
       SwappingThread::instance()->getIPTLock().release();
       SwappingThread::instance()->getSwappingLock().release();
+      
+      // copy pages which should get freed from shared_ppns_ into ppns_to_free
+      for(auto it = mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE; 
+               it < mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE + pages_to_unmap; it++){
+      
+        mem_obj->getPPNsToFree().push_back(it->second);
+      }
 
       if(offset_from_start_addr == 0){ // unmap front section
         unmapping_position = -1;
@@ -1284,6 +1281,9 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           debug(SHARED_MEM, "size second: %d\tlength: %d\n", mem_obj->getPageMap().size(), second_mem_obj->getLength());
         }
       }
+
+
+
 
       debug(SHARED_MEM, "AFTER COPY AND ERASE\n");
       ustl::string shared_ppns_str2("mem_obj:\t");
@@ -1337,7 +1337,7 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
 
   if(mem_obj->getShmObj() != nullptr){
-    assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
+    // assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
 
     // TODO: refactor this and TEST
     debug(SHARED_MEM, "freeing %ld pages from %ld\n", pages_to_free, mem_obj->getPageMap().size());
@@ -1366,8 +1366,10 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
       
       debug(SHARED_MEM, "freeing %d pages from %ld\n", pages_to_free, mem_obj->getPPNsToFree().size());
       for(auto ppn : mem_obj->getPPNsToFree()){
-        debug(USERPROCESS, "freeing %d \n", ppn);
-        PageManager::instance()->freePPN(ppn);
+        if(ppn != (size_t)-1){
+          debug(USERPROCESS, "freeing %d \n", ppn);
+          PageManager::instance()->freePPN(ppn);
+        }
       }
 
       mem_obj->getPPNsToFree().clear();

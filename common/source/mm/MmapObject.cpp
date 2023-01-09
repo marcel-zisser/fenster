@@ -140,8 +140,8 @@ MmapObject::~MmapObject(){
                 debug(USERPROCESS, "freeing d: %d \n", ppn.second);
                 PageManager::instance()->freePPN(ppn.second);
             }
-            getPageMap().erase(ppn.first);
         } 
+        getPageMap().clear();
     }
 }
 
