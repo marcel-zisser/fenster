@@ -144,15 +144,17 @@ void Loader::loadPage(pointer virtual_address)
           debug(SHARED_MEM, "page map: not mapped\n");
           if(mem_obj->getShmObj() != nullptr){
             debug(SHARED_MEM, "shm obj exists\n");
+            size_t shared_ppns_index = vpn - mem_obj->getStartAddress() / PAGE_SIZE;
 
-            if(mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE) == (size_t)-1){
-              debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
-
-              mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE) = ppn;
+            if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) == (size_t)-1){
+              if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
+                debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
+                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) = ppn;
+              }
               mem_obj->getPageMap().at(vpn) = ppn;
             } else {
               PageManager::instance()->freePPN(ppn);
-              ppn = mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE);
+              ppn = mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index);
               debug(SHARED_MEM, "found existing ppn in shm_obj %d\n", ppn);
             }
           } else {
@@ -162,8 +164,18 @@ void Loader::loadPage(pointer virtual_address)
           }
         } else {
           debug(SHARED_MEM, "found existing ppn in mmap obj %d -> free %d\n", mem_obj->getPageMap().at(vpn), ppn);
-          PageManager::instance()->freePPN(ppn);
-          ppn = mem_obj->getPageMap().at(vpn);
+          assert(ppn != (size_t)-1 && "ppn shouldn't be -1 here");
+          if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
+            PageManager::instance()->freePPN(ppn);
+            ppn = mem_obj->getPageMap().at(vpn);
+          } else if(mem_obj->getFlags() & MmapObject::MAP_PRIVATE){
+            size_t new_ppn = ppn;
+            size_t old_ppn = mem_obj->getPageMap().at(vpn);
+
+            auto *new_page = (uint64_t *)this->arch_memory_.getIdentAddressOfPPN(new_ppn);
+            auto *old_page = (uint64_t *)this->arch_memory_.getIdentAddressOfPPN(old_ppn);
+            memcpy(new_page, old_page, PAGE_SIZE);
+          }
         }
 
         debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);

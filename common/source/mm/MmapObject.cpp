@@ -22,8 +22,6 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
-    } else {
-        // ftruncate(length);
     }
 
     size_t remainder = length % PAGE_SIZE;
@@ -39,8 +37,6 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
-    ustl::list<size_t> temp_private_ppns;
-
     // debug(SHARED_MEM, "size: %d\n", shm_obj_->getSharedPPNs().size());
     for (size_t i = 0; i < pages_to_map; i++)
     {
@@ -51,43 +47,8 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         }
         getPageMap().push_back({vpn, ppn});
         debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
-        
-        if(flags & MAP_SHARED){
-            // if(!currentLoader->arch_memory_.isPageMapped(vpn)){
-            //     bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
-            //     assert(mapped && "page already mapped");
-            // }
-            // ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
-            // m.pt[m.pti].shared = 1;
-        } else if(flags & MAP_PRIVATE){
-
-            size_t new_ppn = PageManager::instance()->allocPPN();
-            size_t old_ppn = -1;
-            if(shm_obj_ != nullptr)
-                old_ppn = shm_obj_->getSharedPPNs().at(i);
-            else 
-                old_ppn = getPageMap().at(vpn);
-            temp_private_ppns.push_back(new_ppn);
-            if(old_ppn != (size_t)-1){
-                auto *new_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(new_ppn);
-                auto *old_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(old_ppn);
-                memcpy(new_page, old_page, PAGE_SIZE);
-                bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1);
-                assert(mapped && "page already mapped");
-                ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
-                m.pt[m.pti].map_private = 1;
-            }
-        }
         vpn++;
     } 
-
-    if(flags & MAP_PRIVATE){
-        // getPageMap().clear();
-        // ustl::copy(temp_private_ppns.begin(), temp_private_ppns.end(), ustl::back_inserter(getPageMap()));
-        // for(auto ppn : temp_private_ppns){
-        //     getPageMap
-        // }
-    }
 }
 
 MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
@@ -123,9 +84,6 @@ MmapObject::~MmapObject(){
         shm_obj_->getReferencesLock().acquire();
         shm_obj_->decreaseReferenceCount();
         if(shm_obj_->getReferenceCount() == 0 && shm_obj_->isUnlinked()){
-            // SharedMemoryManager::instance()->getShmMapLock().acquire();
-            // SharedMemoryManager::instance()->getShmMap().erase(shm_obj->getPath());
-            // SharedMemoryManager::instance()->getShmMapLock().release();
             shm_obj_->getReferencesLock().release();
             delete shm_obj_;
         } else {

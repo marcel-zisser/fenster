@@ -16,9 +16,11 @@ int main(){
         ASSERT_TRUE(map != (int*)-1, "mmap returned an error");
         printf("%p\n", map);
 
-        printf("read: %d\n", map[0]);
+        printf("child before write: %d\n", map[0]);
+
         ASSERT_TRUE(map[0] == 5, "map wasn't read right in private mapping");
         map[0] = 10;
+        printf("child after write: %d\n", map[0]);
 
         int ok = shm_unlink("/sess");
         ASSERT_TRUE(ok != -1, "shm_unlink failed\n");
@@ -40,10 +42,13 @@ int main(){
         printf("%p\n", map);
 
         map[0] = 5;
+        printf("parent before write: %d\n", map[0]);
+
         ASSERT_TRUE(map[0] == 5, "map wasn't written right");
         sleep(2);
 
-        ASSERT_TRUE(map[0] == 5, "value should still be mapped in process, altough child unlinked and unmapped the shm_obj\n");
+        printf("parent after write: %d\n", map[0]);
+        ASSERT_TRUE(map[0] == 5, "value shouldn't be overwritten by a private mapping\n");
         ok = munmap(map, 4096);
         ASSERT_TRUE(ok != -1, "munmap failed\n");
    } 
