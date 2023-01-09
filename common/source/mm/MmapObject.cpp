@@ -41,7 +41,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     ustl::list<size_t> temp_private_ppns;
 
-    debug(SHARED_MEM, "size: %d\n", shm_obj_->getSharedPPNs().size());
+    // debug(SHARED_MEM, "size: %d\n", shm_obj_->getSharedPPNs().size());
     for (size_t i = 0; i < pages_to_map; i++)
     {
         // getPageMap().at(vpn) = -1;
@@ -66,18 +66,17 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             if(shm_obj_ != nullptr)
                 old_ppn = shm_obj_->getSharedPPNs().at(i);
             else 
-                old_ppn = getPageMap().at(i);
+                old_ppn = getPageMap().at(vpn);
             temp_private_ppns.push_back(new_ppn);
-
-            auto *new_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(new_ppn);
-            auto *old_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(old_ppn);
-
-            memcpy(new_page, old_page, PAGE_SIZE);
-
-            bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1);
-            assert(mapped && "page already mapped");
-            ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
-            m.pt[m.pti].map_private = 1;
+            if(old_ppn != (size_t)-1){
+                auto *new_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(new_ppn);
+                auto *old_page = (uint64_t *)currentLoader->arch_memory_.getIdentAddressOfPPN(old_ppn);
+                memcpy(new_page, old_page, PAGE_SIZE);
+                bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1);
+                assert(mapped && "page already mapped");
+                ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
+                m.pt[m.pti].map_private = 1;
+            }
         }
         vpn++;
     } 
@@ -184,4 +183,3 @@ ustl::list<size_t> &MmapObject::getPPNsToFree(){
 void MmapObject::insertPPNToFree(size_t ppn){
     ppns_to_free_.push_back(ppn);
 }
-
