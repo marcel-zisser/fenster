@@ -149,6 +149,7 @@ void Loader::loadPage(pointer virtual_address)
               debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
 
               mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE) = ppn;
+              mem_obj->getPageMap().at(vpn) = ppn;
             } else {
               PageManager::instance()->freePPN(ppn);
               ppn = mem_obj->getShmObj()->getSharedPPNs().at(vpn - mem_obj->getStartAddress() / PAGE_SIZE);
@@ -160,8 +161,9 @@ void Loader::loadPage(pointer virtual_address)
             mem_obj->getPageMap().at(vpn) = ppn;
           }
         } else {
+          debug(SHARED_MEM, "found existing ppn in mmap obj %d -> free %d\n", mem_obj->getPageMap().at(vpn), ppn);
           PageManager::instance()->freePPN(ppn);
-          debug(SHARED_MEM, "found existing ppn in mmap obj %d\n", ppn);
+          ppn = mem_obj->getPageMap().at(vpn);
         }
 
         debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);

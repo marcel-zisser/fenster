@@ -179,7 +179,7 @@ void unmapMiddleSection(){
         shm_unlink("/sess");
         close(fd);
     } else {
-        printf("unmapBackSection()\n");
+        printf("unmapMiddleSection()\n");
         int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
         ASSERT_TRUE(fd != -1, "shm_open failed");
 
