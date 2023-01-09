@@ -65,7 +65,7 @@ UserProcess::UserProcess(UserProcess &parent_process) :
     parent_process.local_fd_map_lock_.release();
 
     for(auto mem_obj : parent_process.mmap_object_list_){
-      if(mem_obj->getFlags() & MmapObject::MAP_SHARED)
+      // if(mem_obj->getFlags() & MmapObject::MAP_SHARED)
         mmap_object_list_.push_back(new MmapObject(*mem_obj));
     }
   }
