@@ -37,7 +37,6 @@ public:
     ustl::list<size_t> &getPPNsToFree();
     void insertPPNToFree(size_t ppn);
 
-
 private:
     size_t addr_start_;
     int prot_;
