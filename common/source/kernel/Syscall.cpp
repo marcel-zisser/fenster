@@ -1161,6 +1161,7 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   if(remainder != 0){
     length += PAGE_SIZE - remainder;
   }
+  assert(length % PAGE_SIZE == 0);
 
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   debug(SHARED_MEM, "mmap objs before: %ld\n", currentProcess->getMmapObjects().size());
@@ -1246,6 +1247,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
         unmapping_position = -1;
 
         mem_obj->setStartAddress(old_start_addr + length);
+        if(mem_obj->getEndAddress() < mem_obj->getStartAddress())
+          mem_obj->setEndAddress(mem_obj->getStartAddress());
         mem_obj->setLength(mem_obj->getEndAddress() - mem_obj->getStartAddress());
         size_t pages_mem_obj = mem_obj->getLength() / PAGE_SIZE;  
         mem_obj->getPageMap().erase(mem_obj->getPageMap().begin(), mem_obj->getPageMap().end() - pages_mem_obj);

@@ -22,11 +22,13 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
+    } else {
+        debug(SHARED_MEM, "Created mmap obj with length %ld\n", length);
     }
 
     size_t remainder = length % PAGE_SIZE;
     size_t pages_to_map = length / PAGE_SIZE + (remainder ? 1 : 0);
-    addr_end_ = addr_start_ + length;
+    addr_end_ = addr_start_ + pages_to_map * 4096;
 
     debug(SHARED_MEM, "%p -> %p\n", addr_start_, addr_end_);
 
