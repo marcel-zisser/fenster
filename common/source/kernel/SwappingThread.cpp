@@ -133,7 +133,7 @@ void SwappingThread::Run()
             insertIntoInvertedPageTable(request.ppn, mapping);
             pte[mapping.pti_].page_ppn = request.ppn;
             pte[mapping.pti_].swapped = 0;
-            pte[mapping.pti_].user_access =1;
+            pte[mapping.pti_].user_access = 1;
             pte[mapping.pti_].present = 1;
             removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
           }
