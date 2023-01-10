@@ -54,7 +54,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
         if(flags & MAP_SHARED){
             if(!currentLoader->arch_memory_.isPageMapped(vpn)){
-                bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1);
+                bool mapped = currentLoader->arch_memory_.mapPage(vpn, ppn, 1, true);
                 assert(mapped && "page already mapped");
             }
             ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
@@ -86,7 +86,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             // SwappingThread::instance()->getIPTLock().release();
             // SwappingThread::instance()->getSwappingLock().release();
 
-            bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1);
+            bool mapped = currentLoader->arch_memory_.mapPage(vpn, new_ppn, 1, true);
             assert(mapped && "page already mapped");
             ArchMemoryMapping m = currentLoader->arch_memory_.resolveMapping(vpn);
             m.pt[m.pti].map_private = 1;
