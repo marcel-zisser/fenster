@@ -96,10 +96,14 @@ void SwappingThread::Run()
         }
 
         // TODO writing to early -> but moving this causes invalid op code assert
-        uint32 written = swapping_device_->writeData(
-                spn*PAGE_SIZE,
-                PAGE_SIZE,
-                (char*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
+        uint32 written = -1U;
+        do {
+          written = swapping_device_->writeData(
+                  spn * PAGE_SIZE,
+                  PAGE_SIZE,
+                  (char *) ArchMemory::getIdentAddressOfPPN(ppn_to_evict));
+        } while(written == -1U);
+
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
@@ -113,10 +117,14 @@ void SwappingThread::Run()
         *request.return_ppn = ppn_to_evict;
 
       } else {
-        uint32 read = swapping_device_->readData(
-                request.spn*PAGE_SIZE,
-                PAGE_SIZE,
-                (char*)ArchMemory::getIdentAddressOfPPN(request.ppn));
+        uint32 read = -1U;
+        do {
+          read = swapping_device_->readData(
+                  request.spn * PAGE_SIZE,
+                  PAGE_SIZE,
+                  (char *) ArchMemory::getIdentAddressOfPPN(request.ppn));
+        } while(read == -1U);
+
         assert(read != -1U);
 
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
