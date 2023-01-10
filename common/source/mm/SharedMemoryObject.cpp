@@ -1,6 +1,7 @@
 #include "SharedMemoryObject.h"
 #include "PageManager.h"
 #include "Scheduler.h"
+#include "Mutex.h"
 
 size_t SharedMemoryObject::id;
 
@@ -16,11 +17,13 @@ SharedMemoryObject::SharedMemoryObject() : currentID(id++), references_lock_("sh
 SharedMemoryObject::~SharedMemoryObject(){
   assert(is_unlinked_ && "you should not delete a shm_obj when it is not unlinked!");
   debug(SHARED_MEM, "destructing shm_obj\n");
+  getSharedPPNsLock().acquire();
   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
   for(auto ppn : getSharedPPNs()){
     if(ppn != (size_t)-1)
       PageManager::instance()->freePPN(ppn);
   }
+  getSharedPPNsLock().release();
 }
 
 size_t SharedMemoryObject::getReferenceCount(){

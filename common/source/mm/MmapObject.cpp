@@ -5,8 +5,9 @@
 #include "Loader.h"
 #include "SharedMemoryObject.h"
 #include "PageManager.h"
+#include "Mutex.h"
 
-MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) 
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) : page_map_lock_("mmapobj::page_map_lock")
 {
     assert(flags & MAP_ANONYMOUS && "dont call this constructor if you don't have an anonymous object");
     debug(SHARED_MEM, "Creating anonymous map\n");
@@ -14,7 +15,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd _
 }
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj)
-                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj)
+                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
 {
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
@@ -28,7 +29,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     size_t remainder = length % PAGE_SIZE;
     size_t pages_to_map = length / PAGE_SIZE + (remainder ? 1 : 0);
-    addr_end_ = addr_start_ + pages_to_map * 4096;
+    addr_end_ = addr_start_ + pages_to_map * PAGE_SIZE;
 
     debug(SHARED_MEM, "%p -> %p\n", addr_start_, addr_end_);
 
@@ -40,6 +41,10 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
     // debug(SHARED_MEM, "size: %d\n", shm_obj_->getSharedPPNs().size());
+    page_map_lock_.acquire();
+    if(shm_obj_ != nullptr)
+        shm_obj->getSharedPPNsLock().acquire();
+
     for (size_t i = 0; i < pages_to_map; i++)
     {
         // getPageMap().at(vpn) = -1;
@@ -48,15 +53,20 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
             ppn = shm_obj_->getSharedPPNs().at(i);
         }
         getPageMap().push_back({vpn, ppn});
-        // debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
+        debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
         vpn++;
     } 
+
+    if(shm_obj_ != nullptr)
+        shm_obj->getSharedPPNsLock().release();
+    page_map_lock_.release();
+    
 }
 
 MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       addr_start_(mmap_obj.addr_start_), prot_(mmap_obj.prot_), flags_(mmap_obj.flags_), 
                       fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_), addr_end_(mmap_obj.addr_end_),
-                      page_map_(mmap_obj.page_map_)
+                      page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName())
  {    
     debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
     if(flags_ & MAP_ANONYMOUS && flags_ & MAP_SHARED){
@@ -94,6 +104,7 @@ MmapObject::~MmapObject(){
     }
     
     if(shm_obj_ == nullptr){
+        page_map_lock_.acquire();
         debug(SHARED_MEM, "left anonymous ppns: %d\n", getPageMap().size());
         for(auto ppn : getPageMap()){
             if(ppn.second != (size_t)-1){
@@ -102,6 +113,8 @@ MmapObject::~MmapObject(){
             }
         } 
         getPageMap().clear();
+        page_map_lock_.release();
+
     }
 }
 
@@ -143,11 +156,7 @@ void MmapObject::setMapped(bool mapped){
 
 ustl::map<size_t, size_t> &MmapObject::getPageMap()
 {
-    if(!(flags_ & MAP_ANONYMOUS) && shm_obj_ != nullptr){
-        // debug(SHARED_MEM, "mmap ppns size: %ld\t shm_obj ppns size: %ld\n", shared_ppns_.size(), shm_obj_->getSharedPPNs().size());
-        // assert(0 && "are you sure that you want need the Mmap ppns and not the shm_obj_ ppns?");
-    }
-//   assert(shared_ppns_lock_.isHeldBy(currentThread));    
+    assert(page_map_lock_.isHeldBy(currentThread));    
     return page_map_;
 }
 
@@ -157,4 +166,8 @@ ustl::list<size_t> &MmapObject::getPPNsToFree(){
 
 void MmapObject::insertPPNToFree(size_t ppn){
     ppns_to_free_.push_back(ppn);
+}
+
+Mutex &MmapObject::getPageMapLock(){
+    return page_map_lock_;
 }

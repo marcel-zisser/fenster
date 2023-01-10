@@ -1051,13 +1051,13 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object, oflag, mode);
-  currentProcess->getLocalFdMapLock().release();
 
   shm_object->getReferencesLock().acquire();
   shm_object->increaseReferenceCount();
   shm_object->getReferencesLock().release();
   
   size_t fd = decryptor->getLocalFd();
+  currentProcess->getLocalFdMapLock().release();
   debug(SHARED_MEM, "return shm with fd %ld and obj %p\n", fd, shm_object);
   return fd;
 }
@@ -1101,14 +1101,10 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
     return -1;
   }
 
-  currentProcess->getLocalFdMapLock().release();
 
   SharedMemoryObject *shm_obj = decryptor->getShmObject();
   shm_obj->ftruncate(length);
-  debug(SHARED_MEM, "ftruncate: size: %d\n", shm_obj->getSharedPPNs().size());
-
-  // shm_obj->setLength(length);
-
+  currentProcess->getLocalFdMapLock().release();
   return 0;
 }
 
@@ -1127,19 +1123,19 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset);
   } else {
     SharedMemoryObject *shm_obj;
-    {
-      ScopeLock lock(currentProcess->getLocalFdMapLock());
-      DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
-      if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
-        return -1;
-      }
-
-      shm_obj = decryptor->getShmObject();
-
-      if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
-        return -1;
-      }
+    
+    ScopeLock lock(currentProcess->getLocalFdMapLock());
+    DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
+    if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+      return -1;
     }
+
+    shm_obj = decryptor->getShmObject();
+
+    if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
+      return -1;
+    }
+    
     shm_obj->getReferencesLock().acquire();
     shm_obj->increaseReferenceCount();
     shm_obj->getReferencesLock().release();
@@ -1164,7 +1160,7 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   assert(length % PAGE_SIZE == 0);
 
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  debug(SHARED_MEM, "mmap objs before: %ld\n", currentProcess->getMmapObjects().size());
+  // debug(SHARED_MEM, "mmap objs before: %ld\n", currentProcess->getMmapObjects().size());
 
   size_t vpn = -1;
   bool found_mmap_obj = false;
@@ -1182,13 +1178,16 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   size_t old_start_addr = -1;
   size_t old_end_addr = -1;
 
+  ScopeLock lock(currentProcess->getMmapObjectsLock());
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
   // TODO: split in 2 different mmap objects when addr is in between and length is also shorter
   for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
+    mem_obj->getPageMapLock().acquire();
     debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
     if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
       if(addr + length > mem_obj->getEndAddress()){
+        mem_obj->getPageMapLock().release();
         debug(SHARED_MEM, "ERROR: addr + length is too big for this mem_obj\n");
         return -1;
       }
@@ -1266,6 +1265,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           second_mem_obj = new MmapObject(*mem_obj);
           currentProcess->getMmapObjects().push_back(second_mem_obj);
 
+          second_mem_obj->getPageMapLock().acquire();
+
           mem_obj->setEndAddress(old_end_addr + offset_from_end_addr);
           second_mem_obj->setStartAddress(addr + length);
 
@@ -1284,9 +1285,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           debug(SHARED_MEM, "size second: %d\tlength: %d\n", mem_obj->getPageMap().size(), second_mem_obj->getLength());
         }
       }
-
-
-
 
       debug(SHARED_MEM, "AFTER COPY AND ERASE\n");
       ustl::string shared_ppns_str2("mem_obj:\t");
@@ -1329,10 +1327,12 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
   unmapMmapObject(mem_obj_found, pages_to_unmap);
 
-  if(second_mem_obj != nullptr)
+  if(second_mem_obj != nullptr){
     unmapMmapObject(second_mem_obj, pages_to_unmap);
-  debug(SHARED_MEM, "mmap objs after: %ld\n", currentProcess->getMmapObjects().size());
+  }
+ 
   
+  debug(SHARED_MEM, "mmap objs after: %ld\n", currentProcess->getMmapObjects().size());
   return 0;
 }
 
@@ -1350,11 +1350,12 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
     SharedMemoryObject *shm_obj = mem_obj->getShmObj();
 
     if(mem_obj->getPageMap().size() == 0){
-      currentProcess->getMmapObjectsLock().acquire();
       currentProcess->getMmapObjects().remove(mem_obj);
       mem_obj->setMapped(false); // TODO: necessary???
-      currentProcess->getMmapObjectsLock().release();
+      mem_obj->getPageMapLock().release();
       delete mem_obj;
+    } else {
+      mem_obj->getPageMapLock().release();
     }
 
     shm_obj->getReferencesLock().acquire();
@@ -1378,11 +1379,12 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
       mem_obj->getPPNsToFree().clear();
 
       if(mem_obj->getPageMap().size() == 0){
-        currentProcess->getMmapObjectsLock().acquire();
         currentProcess->getMmapObjects().remove(mem_obj);
         mem_obj->setMapped(false); // TODO: necessary???
-        currentProcess->getMmapObjectsLock().release();
+        mem_obj->getPageMapLock().release();
         delete mem_obj;
+      } else {
+        mem_obj->getPageMapLock().release();
       }
   }
   return 0;

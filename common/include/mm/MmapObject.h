@@ -4,6 +4,7 @@
 #include "SharedMemoryObject.h"
 #include "ustl/ulist.h"
 #include "ustl/umap.h"
+#include "Mutex.h"
 
 class MmapObject : public MemoryObject{
 public:
@@ -38,6 +39,8 @@ public:
     ustl::list<size_t> &getPPNsToFree();
     void insertPPNToFree(size_t ppn);
 
+    Mutex &getPageMapLock();
+
 
 private:
     size_t addr_start_;
@@ -54,4 +57,5 @@ private:
     ustl::list<size_t> ppns_to_free_;
 
     ustl::map<size_t, size_t> page_map_;
+    Mutex page_map_lock_;
 };

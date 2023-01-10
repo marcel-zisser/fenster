@@ -546,7 +546,7 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 }
 
 ustl::list<MmapObject*> &UserProcess::getMmapObjects(){
-  // assert(mmap_list_lock_.isHeldBy(currentThread));
+  assert(mmap_list_lock_.isHeldBy(currentThread));
   return mmap_object_list_;
 }
 

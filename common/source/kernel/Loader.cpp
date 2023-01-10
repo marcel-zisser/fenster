@@ -131,13 +131,16 @@ void Loader::loadPage(pointer virtual_address)
 
   if(valid_shm_addr){
     bool found_page = false;
+    currentProcess->getMmapObjectsLock().acquire();
     debug(SHARED_MEM, "searching in %d objs\n", currentProcess->getMmapObjects().size());
     size_t vpn = virtual_address / PAGE_SIZE;
+    size_t found_ppn = -1; 
+    bool private_ = 0;
+    bool shared_ = 0;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
-      debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
-      // for(auto abc : mem_obj->getPageMap())
-      //   debug(SHARED_MEM, "%d -> %d\n", abc.first, abc.second);
 
+      ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
+      debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
       if(mem_obj->getPageMap().count(vpn) == 1){
         found_page = true;
         if(mem_obj->getPageMap().at(vpn) == (size_t)-1){
@@ -145,7 +148,7 @@ void Loader::loadPage(pointer virtual_address)
           if(mem_obj->getShmObj() != nullptr){
             debug(SHARED_MEM, "shm obj exists\n");
             size_t shared_ppns_index = vpn - mem_obj->getStartAddress() / PAGE_SIZE;
-
+            ScopeLock shm_lock(mem_obj->getShmObj()->getSharedPPNsLock());
             if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) == (size_t)-1){
               if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
                 debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
@@ -177,9 +180,19 @@ void Loader::loadPage(pointer virtual_address)
             memcpy(new_page, old_page, PAGE_SIZE);
           }
         }
+        found_ppn = ppn;
+        private_ = mem_obj->getFlags() & MmapObject::MAP_PRIVATE;
+        shared_ = mem_obj->getFlags() & MmapObject::MAP_SHARED;
+        break;
+      } else {
+        debug(SHARED_MEM, "didn't find vpn %ld\n", vpn);
+      }
+    }
+    currentProcess->getMmapObjectsLock().release();
 
-        debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
-        bool page_mapped = arch_memory_.mapPage(vpn, ppn, true, true);
+    if(found_page){
+       debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
+        bool page_mapped = arch_memory_.mapPage(vpn, found_ppn, true, true);
         if (!page_mapped)
         {
           debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
@@ -195,17 +208,12 @@ void Loader::loadPage(pointer virtual_address)
 
         debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
         ArchMemoryMapping m = currentProcess->getLoader()->arch_memory_.resolveMapping(vpn);
-        if(mem_obj->getFlags() & MmapObject::MAP_SHARED)
+        if(shared_)
           m.pt[m.pti].shared = 1;
-        else if(mem_obj->getFlags() & MmapObject::MAP_PRIVATE)
+        else if(private_)
           m.pt[m.pti].map_private = 1;
-
         return;
-      } else {
-        debug(SHARED_MEM, "didn't find vpn %ld\n", vpn);
-      }
-    }
-    if(!found_page){
+    } else {
       PageManager::instance()->freePPN(ppn);
       debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
       Syscall::exit(666);
