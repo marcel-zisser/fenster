@@ -179,7 +179,7 @@ void Loader::loadPage(pointer virtual_address)
         }
 
         debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
-        bool page_mapped = arch_memory_.mapPage(vpn, ppn, true);
+        bool page_mapped = arch_memory_.mapPage(vpn, ppn, true, true);
         if (!page_mapped)
         {
           debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
