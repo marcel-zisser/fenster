@@ -137,6 +137,7 @@ void Loader::loadPage(pointer virtual_address)
     size_t found_ppn = -1; 
     bool private_ = 0;
     bool shared_ = 0;
+    MmapObject *mem_obj_found = nullptr;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
 
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
@@ -180,6 +181,7 @@ void Loader::loadPage(pointer virtual_address)
             memcpy(new_page, old_page, PAGE_SIZE);
           }
         }
+        mem_obj_found = mem_obj;
         found_ppn = ppn;
         private_ = mem_obj->getFlags() & MmapObject::MAP_PRIVATE;
         shared_ = mem_obj->getFlags() & MmapObject::MAP_SHARED;
@@ -205,6 +207,10 @@ void Loader::loadPage(pointer virtual_address)
           }
           currentProcess->getThreadMapLock().release();
         }      
+        if(mem_obj_found->getFileObj() != nullptr){
+          // TODO: watch offset and if mapping second page
+          mem_obj_found->getFileObj()->getFile()->read((char*)mem_obj_found->getStartAddress(), mem_obj_found->getLength(), 0);
+        }
 
         debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
         ArchMemoryMapping m = currentProcess->getLoader()->arch_memory_.resolveMapping(vpn);

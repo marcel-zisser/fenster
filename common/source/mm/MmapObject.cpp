@@ -11,18 +11,35 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd _
 {
     assert(flags & MAP_ANONYMOUS && "dont call this constructor if you don't have an anonymous object");
     debug(SHARED_MEM, "Creating anonymous map\n");
-    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr);
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, nullptr);
 }
 
-MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj)
-                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset, SharedMemoryObject* shm_obj) : page_map_lock_("mmapobj::page_map_lock")
 {
+    assert(!(flags & MAP_ANONYMOUS) && shm_obj != nullptr && "dont call this constructor if you don't have an shm_obj object");
+    debug(SHARED_MEM, "Creating shm_obj map\n");
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, shm_obj, nullptr);
+}
+
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset, FileDescriptor* file_obj) : page_map_lock_("mmapobj::page_map_lock")
+{
+    assert(!(flags & MAP_ANONYMOUS) && file_obj != nullptr && "dont call this constructor if you don't have an file_obj object");
+    debug(SHARED_MEM, "Creating file_obj map %p\n", file_obj);
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, file_obj);
+}
+
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj)
+                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), file_obj_(file_obj), page_map_lock_("MmapObj::page_map_lock_")
+{
+    assert(!((file_obj_ != nullptr) && (shm_obj_ != nullptr)));
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
 
     length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
+    } else if(file_obj_ != nullptr){
+        debug(SHARED_MEM, "Creating file map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
     } else {
         debug(SHARED_MEM, "Created mmap obj with length %ld\n", length);
     }
@@ -56,7 +73,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
         vpn++;
     } 
-
+    debug(SHARED_MEM, "sess\n"); 
     if(shm_obj_ != nullptr)
         shm_obj->getSharedPPNsLock().release();
     page_map_lock_.release();
@@ -144,6 +161,10 @@ int MmapObject::getFlags(){
 
 SharedMemoryObject* MmapObject::getShmObj(){
     return shm_obj_;
+}
+
+FileDescriptor* MmapObject::getFileObj(){
+    return file_obj_;
 }
 
 bool MmapObject::isMapped(){

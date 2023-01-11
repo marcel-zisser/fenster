@@ -1139,26 +1139,15 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
       assert(decryptor->getGlobalFd() != -1);
       debug(SHARED_MEM, "global fd: %d\n", decryptor->getGlobalFd());
       FileDescriptor* fdesc = VfsSyscall::getFileDescriptor(decryptor->getGlobalFd());
-      size_t ppn = PageManager::instance()->allocPPN();
-
-      char* buffer = (char*)currentLoader->shm_addr_;
-      debug(SHARED_MEM, "buffer: %p\n", buffer);
-
-      bool mapped = currentLoader->arch_memory_.mapPage((size_t)buffer / PAGE_SIZE, ppn, 1);
-      assert(mapped);
-      debug(SHARED_MEM, "mapped\n");
-      fdesc->getFile()->read(buffer, 4096, 0);
-
-      debug(SHARED_MEM, "buffer str: %s\n", buffer);
-      return (size_t)buffer;
+      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, fdesc);
+    } else {
+      shm_obj = decryptor->getShmObject();
+      
+      shm_obj->getReferencesLock().acquire();
+      shm_obj->increaseReferenceCount();
+      shm_obj->getReferencesLock().release();
+      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
     }
-    
-    shm_obj = decryptor->getShmObject();
-    
-    shm_obj->getReferencesLock().acquire();
-    shm_obj->increaseReferenceCount();
-    shm_obj->getReferencesLock().release();
-    mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
   }
 
   currentProcess->getMmapObjectsLock().acquire();

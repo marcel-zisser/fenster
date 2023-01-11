@@ -5,6 +5,7 @@
 #include "ustl/ulist.h"
 #include "ustl/umap.h"
 #include "Mutex.h"
+#include "FileDescriptor.h"
 
 class MmapObject : public MemoryObject{
 public:
@@ -19,6 +20,7 @@ public:
 
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset);
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, FileDescriptor* file_obj);
     MmapObject(MmapObject &mmap_obj);
     ~MmapObject();
 
@@ -31,6 +33,7 @@ public:
     int getFlags();
 
     SharedMemoryObject* getShmObj();
+    FileDescriptor* getFileObj();
 
     bool isMapped();
     void setMapped(bool mapped);
@@ -43,12 +46,14 @@ public:
 
 
 private:
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj);
     size_t addr_start_;
     int prot_;
     int flags_;
     int fd_;
     size_t offset_;
     SharedMemoryObject* shm_obj_;
+    FileDescriptor* file_obj_;
 
     size_t addr_end_;
 
