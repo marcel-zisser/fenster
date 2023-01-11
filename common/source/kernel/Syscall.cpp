@@ -1091,7 +1091,7 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
-  if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+  if(decryptor == nullptr){
     currentProcess->getLocalFdMapLock().release();
     return -1;
   }
@@ -1101,10 +1101,16 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
     return -1;
   }
 
-
-  SharedMemoryObject *shm_obj = decryptor->getShmObject();
-  shm_obj->ftruncate(length);
+  if(decryptor->getShmObject() == nullptr){
+    FileDescriptor* fdesc = VfsSyscall::getFileDescriptor(decryptor->getGlobalFd());
+    fdesc->getFile()->setSize(length);
+  } else {
+    SharedMemoryObject *shm_obj = decryptor->getShmObject();
+    shm_obj->ftruncate(length);
+  }
   currentProcess->getLocalFdMapLock().release();
+
+
   return 0;
 }
 
@@ -1139,6 +1145,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
       assert(decryptor->getGlobalFd() != -1);
       debug(SHARED_MEM, "global fd: %d\n", decryptor->getGlobalFd());
       FileDescriptor* fdesc = VfsSyscall::getFileDescriptor(decryptor->getGlobalFd());
+      // fdesc->getFile()->getSize()
       mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, fdesc);
     } else {
       shm_obj = decryptor->getShmObject();

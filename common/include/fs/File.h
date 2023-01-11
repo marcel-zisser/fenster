@@ -175,4 +175,6 @@ class File
     }
 
     virtual uint32 getSize();
+
+    virtual void setSize(uint32 size);
 };

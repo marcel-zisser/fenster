@@ -395,3 +395,44 @@ int32 MinixFSInode::flush()
   debug(M_INODE, "flush: flushed\n");
   return 0;
 }
+
+void MinixFSInode::setSize(uint32 size)
+{
+  uint32 prev_size = i_size_;
+  i_size_ = size;
+  if(prev_size == size)
+  {
+    return;
+  } 
+  else if(prev_size < size)
+  {
+    for(uint32 i = i_zones_->getNumZones(); i < size / ZONE_SIZE + 1; i++)
+    {
+      uint16 zone = ((MinixFSSuperblock *) superblock_)->allocateZone();
+      i_zones_->addZone(zone);
+    }
+
+    uint32 offset = prev_size;
+    int32 length = size - prev_size;
+    do
+    {
+      char buffer_write[1024] = {0};
+      uint32 writing_len = length < 1024 ? length : 1024;
+      this->writeData(offset,  writing_len, buffer_write);
+      length -= 1024;
+      offset += 1024;
+    } while(length >= 0);
+  } 
+  else if(prev_size > size)
+  {
+    for(uint32 i = i_zones_->getNumZones(); i > size / ZONE_SIZE + 1; i--)
+    {
+      ((MinixFSSuperblock *) superblock_)->freeZone(i_zones_->getZone(i-1));
+    }
+    uint32 zone_len = i_zones_->getNumZones();
+    for(uint32 i = zone_len; i > size / ZONE_SIZE + 1; i--)
+    {
+      i_zones_->removeZone(i-1);
+    }
+  }
+}

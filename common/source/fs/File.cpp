@@ -32,6 +32,10 @@ uint32 File::getSize()
   return f_inode_->getSize();
 }
 
+void File::setSize(uint32 size){
+  f_inode_->setSize(size);
+}
+
 l_off_t File::lseek(l_off_t offset, uint8 origin)
 {
   if (origin == SEEK_SET)
