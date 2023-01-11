@@ -1126,15 +1126,34 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     
     ScopeLock lock(currentProcess->getLocalFdMapLock());
     DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
-    if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+    if(decryptor == nullptr){
       return -1;
     }
-
-    shm_obj = decryptor->getShmObject();
-
+    
     if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
       return -1;
     }
+
+    if (decryptor->getShmObject() == nullptr)
+    {
+      assert(decryptor->getGlobalFd() != -1);
+      debug(SHARED_MEM, "global fd: %d\n", decryptor->getGlobalFd());
+      FileDescriptor* fdesc = VfsSyscall::getFileDescriptor(decryptor->getGlobalFd());
+      size_t ppn = PageManager::instance()->allocPPN();
+
+      char* buffer = (char*)currentLoader->shm_addr_;
+      debug(SHARED_MEM, "buffer: %p\n", buffer);
+
+      bool mapped = currentLoader->arch_memory_.mapPage((size_t)buffer / PAGE_SIZE, ppn, 1);
+      assert(mapped);
+      debug(SHARED_MEM, "mapped\n");
+      fdesc->getFile()->read(buffer, 4096, 0);
+
+      debug(SHARED_MEM, "buffer str: %s\n", buffer);
+      return (size_t)buffer;
+    }
+    
+    shm_obj = decryptor->getShmObject();
     
     shm_obj->getReferencesLock().acquire();
     shm_obj->increaseReferenceCount();

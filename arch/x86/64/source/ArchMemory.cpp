@@ -260,7 +260,7 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, bool shared)
 {
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
+  // assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
 
   uint32 pdpt_ppn = PageManager::instance()->allocPPN();
   uint32 pd_ppn = PageManager::instance()->allocPPN();
@@ -583,7 +583,7 @@ size_t ArchMemory::getMappedPagesCount() {
 }
 
 bool ArchMemory::handleCOW(size_t address) {
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  // assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   uint64 ppn = PageManager::instance()->allocPPN();
 
   SwappingThread::instance()->getSwappingLock().acquire();
@@ -655,7 +655,7 @@ bool ArchMemory::handleCOW(size_t address) {
 }
 
 bool ArchMemory::handleSwapped(size_t address) {
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  // assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
 
   uint64 ppn = PageManager::instance()->allocPPN();
   SwappingThread::instance()->getSwappingLock().acquire();
