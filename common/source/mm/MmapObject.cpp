@@ -72,12 +72,11 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         size_t ppn = -1;
         if(shm_obj_ != nullptr){
             ppn = shm_obj_->getSharedPPNs().at(i + page_offset);
-        }
+        } 
         getPageMap().push_back({vpn, ppn});
         debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
         vpn++;
     } 
-    debug(SHARED_MEM, "sess\n"); 
     if(shm_obj_ != nullptr)
         shm_obj->getSharedPPNsLock().release();
     page_map_lock_.release();
