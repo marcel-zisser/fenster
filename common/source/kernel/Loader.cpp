@@ -148,7 +148,8 @@ void Loader::loadPage(pointer virtual_address)
           debug(SHARED_MEM, "page map: not mapped\n");
           if(mem_obj->getShmObj() != nullptr){
             debug(SHARED_MEM, "shm obj exists\n");
-            size_t shared_ppns_index = vpn - mem_obj->getStartAddress() / PAGE_SIZE;
+            size_t shared_ppns_index = vpn - mem_obj->getStartAddress() / PAGE_SIZE + mem_obj->getOffset() / PAGE_SIZE;
+            debug(SHARED_MEM, "index: %ld\n", shared_ppns_index);
             ScopeLock shm_lock(mem_obj->getShmObj()->getSharedPPNsLock());
             if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) == (size_t)-1){
               if(mem_obj->getFlags() & MmapObject::MAP_SHARED){

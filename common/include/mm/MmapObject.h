@@ -32,6 +32,7 @@ public:
     int getProt();
     int getFlags();
     size_t getRealLength();
+    size_t getOffset();
 
     SharedMemoryObject* getShmObj();
     FileDescriptor* getFileObj();

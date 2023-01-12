@@ -1152,6 +1152,11 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     } else {
       shm_obj = decryptor->getShmObject();
       
+      debug(SHARED_MEM, "shm: %ld < %ld\n", shm_obj->getLength(), length + offset);
+      if(shm_obj->getLength() < length + offset){
+        return -1;
+      }
+
       shm_obj->getReferencesLock().acquire();
       shm_obj->increaseReferenceCount();
       shm_obj->getReferencesLock().release();
