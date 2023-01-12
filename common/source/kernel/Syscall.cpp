@@ -1230,8 +1230,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       old_end_addr = mem_obj->getEndAddress();
 
       if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
-        // TODO: really don't understand why I have to -offset(length)
-        size_t ret = mem_obj->getFileObj()->getFile()->write((char*)mem_obj->getStartAddress(), mem_obj->getRealLength(), -mem_obj->getRealLength());
+        // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
+        size_t ret = mem_obj->getFileObj()->getFile()->write((char*)mem_obj->getStartAddress(), mem_obj->getRealLength(), -mem_obj->getRealLength() + mem_obj->getOffset());
         mem_obj->getFileObj()->getFile()->flush();
         debug(SHARED_MEM, "wrote: %ld %s\n", ret, mem_obj->getStartAddress());
       }
