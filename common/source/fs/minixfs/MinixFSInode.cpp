@@ -412,6 +412,7 @@ void MinixFSInode::setSize(uint32 size)
       i_zones_->addZone(zone);
     }
 
+    // uint32 prev_offset = off
     uint32 offset = prev_size;
     int32 length = size - prev_size;
     do

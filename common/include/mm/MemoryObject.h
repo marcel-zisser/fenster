@@ -22,7 +22,7 @@ public:
     
 protected:
 
-    size_t length_;
+    size_t page_aligned_length_;
 
     Mutex shared_ppns_lock_;
     ustl::list<size_t> shared_ppns_;

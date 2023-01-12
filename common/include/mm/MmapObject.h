@@ -31,6 +31,7 @@ public:
 
     int getProt();
     int getFlags();
+    size_t getRealLength();
 
     SharedMemoryObject* getShmObj();
     FileDescriptor* getFileObj();
@@ -56,6 +57,7 @@ private:
     FileDescriptor* file_obj_;
 
     size_t addr_end_;
+    size_t real_length_;
 
     size_t mapped_ = 1;
 

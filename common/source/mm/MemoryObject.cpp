@@ -10,7 +10,7 @@ MemoryObject::MemoryObject() : shared_ppns_lock_("MemoryObject::shared_ppns_lock
   debug(SHARED_MEM, "created mem_obj\n");
 }
 
-MemoryObject::MemoryObject(const MemoryObject &mem_obj) : length_(mem_obj.length_), 
+MemoryObject::MemoryObject(const MemoryObject &mem_obj) : page_aligned_length_(mem_obj.page_aligned_length_), 
                                                           shared_ppns_lock_(mem_obj.shared_ppns_lock_.getName()), 
                                                           shared_ppns_(mem_obj.shared_ppns_){
 
@@ -25,15 +25,15 @@ MemoryObject::~MemoryObject(){
 }
 
 size_t MemoryObject::getLength(){
-  return length_;
+  return page_aligned_length_;
 }
 
 void MemoryObject::setLength(size_t length){
-  length_ = length;
+  page_aligned_length_ = length;
 }
 
 void MemoryObject::ftruncate(size_t length){
-  length_ = length;
+  page_aligned_length_ = length;
   size_t pages_to_alloc = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
   

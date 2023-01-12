@@ -29,13 +29,13 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd _
 }
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj)
-                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), file_obj_(file_obj), page_map_lock_("MmapObj::page_map_lock_")
+                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), file_obj_(file_obj), real_length_(length), page_map_lock_("MmapObj::page_map_lock_")
 {
     assert(!((file_obj_ != nullptr) && (shm_obj_ != nullptr)));
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
 
-    length_ = length;
+    page_aligned_length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
     } else if(file_obj_ != nullptr){
@@ -90,7 +90,7 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
         if(shm_obj_ == nullptr){
 
             shm_obj_ = new SharedMemoryObject();
-            shm_obj_->ftruncate(mmap_obj.length_);
+            shm_obj_->ftruncate(mmap_obj.page_aligned_length_);
             mmap_obj.shm_obj_ = shm_obj_;
             
             shm_obj_->getReferencesLock().acquire();
@@ -157,6 +157,10 @@ int MmapObject::getProt(){
 
 int MmapObject::getFlags(){
     return flags_;
+}
+
+size_t MmapObject::getRealLength(){
+    return real_length_;
 }
 
 SharedMemoryObject* MmapObject::getShmObj(){

@@ -17,6 +17,8 @@
 #include "SharedMemoryManager.h"
 #include "ScopeLock.h"
 #include "MmapObject.h"
+#include "File.h"
+#include "FileDescriptor.h"
 
 size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2, size_t arg3, size_t arg4, size_t arg5)
 {
@@ -1221,6 +1223,13 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
       old_start_addr = mem_obj->getStartAddress();
       old_end_addr = mem_obj->getEndAddress();
+
+      if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
+        // TODO: really don't understand why I have to -offset(length)
+        size_t ret = mem_obj->getFileObj()->getFile()->write((char*)mem_obj->getStartAddress(), mem_obj->getRealLength(), -mem_obj->getRealLength());
+        mem_obj->getFileObj()->getFile()->flush();
+        debug(SHARED_MEM, "wrote: %ld %s\n", ret, mem_obj->getStartAddress());
+      }
 
       debug(SHARED_MEM, "BEFORE COPY AND ERASE\n");
       ustl::string shared_ppns_str("");
