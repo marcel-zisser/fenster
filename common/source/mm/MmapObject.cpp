@@ -15,7 +15,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd _
 }
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj)
-                      : addr_start_(addr + offset), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
+                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
 {
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
@@ -37,8 +37,9 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     // TODO: guard page
     currentLoader->shm_addr_ += pages_to_map * PAGE_SIZE;
+    debug(SHARED_MEM, "new brk %p \n", currentLoader->shm_addr_);
 
-    size_t vpn = (addr + offset) / PAGE_SIZE;
+    size_t vpn = (addr) / PAGE_SIZE;
 
     debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
