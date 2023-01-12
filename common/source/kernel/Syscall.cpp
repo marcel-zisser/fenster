@@ -1206,8 +1206,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   // TODO: split in 2 different mmap objects when addr is in between and length is also shorter
   for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
     mem_obj->getPageMapLock().acquire();
-    debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
-    if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
+    debug(SHARED_MEM, "%p <= %p < %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
+    if(mem_obj->getStartAddress() <= addr &&  addr < mem_obj->getEndAddress()){
       if(addr + length > mem_obj->getEndAddress()){
         debug(SHARED_MEM, "ERROR: addr + length is too big for this mem_obj\n");
         mem_obj->getPageMapLock().release();
