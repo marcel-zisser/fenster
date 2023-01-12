@@ -29,6 +29,7 @@ public:
 
     int getProt();
     int getFlags();
+    size_t getOffset();
 
     SharedMemoryObject* getShmObj();
 

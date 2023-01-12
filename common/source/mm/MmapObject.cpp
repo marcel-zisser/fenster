@@ -15,7 +15,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd _
 }
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj)
-                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
+                      : addr_start_(addr + offset), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
 {
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
@@ -31,12 +31,14 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     size_t pages_to_map = length / PAGE_SIZE + (remainder ? 1 : 0);
     addr_end_ = addr_start_ + pages_to_map * PAGE_SIZE;
 
+    size_t page_offset = offset_ / PAGE_SIZE;
+
     debug(SHARED_MEM, "%p -> %p\n", addr_start_, addr_end_);
 
     // TODO: guard page
     currentLoader->shm_addr_ += pages_to_map * PAGE_SIZE;
 
-    size_t vpn = addr / PAGE_SIZE;
+    size_t vpn = (addr + offset) / PAGE_SIZE;
 
     debug(SHARED_MEM, "mapping %d pages\n", pages_to_map);
 
@@ -50,7 +52,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         // getPageMap().at(vpn) = -1;
         size_t ppn = -1;
         if(shm_obj_ != nullptr){
-            ppn = shm_obj_->getSharedPPNs().at(i);
+            ppn = shm_obj_->getSharedPPNs().at(i + page_offset);
         }
         getPageMap().push_back({vpn, ppn});
         debug(SHARED_MEM, "push %ld -> %p -> %ld\n", vpn, vpn, ppn);
@@ -140,6 +142,10 @@ int MmapObject::getProt(){
 
 int MmapObject::getFlags(){
     return flags_;
+}
+
+size_t MmapObject::getOffset(){
+    return offset_;
 }
 
 SharedMemoryObject* MmapObject::getShmObj(){
