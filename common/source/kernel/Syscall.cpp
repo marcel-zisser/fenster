@@ -1051,13 +1051,13 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   currentProcess->getLocalFdMapLock().acquire();
   DescriptorDecryptor *decryptor = currentProcess->insertIntoLocalFdMap(shm_object, oflag, mode);
-  currentProcess->getLocalFdMapLock().release();
 
   shm_object->getReferencesLock().acquire();
   shm_object->increaseReferenceCount();
   shm_object->getReferencesLock().release();
   
   size_t fd = decryptor->getLocalFd();
+  currentProcess->getLocalFdMapLock().release();
   debug(SHARED_MEM, "return shm with fd %ld and obj %p\n", fd, shm_object);
   return fd;
 }
@@ -1101,11 +1101,10 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
     return -1;
   }
 
-  currentProcess->getLocalFdMapLock().release();
 
   SharedMemoryObject *shm_obj = decryptor->getShmObject();
   shm_obj->ftruncate(length);
-
+  currentProcess->getLocalFdMapLock().release();
   return 0;
 }
 
@@ -1124,19 +1123,23 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset);
   } else {
     SharedMemoryObject *shm_obj;
-    {
-      ScopeLock lock(currentProcess->getLocalFdMapLock());
-      DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
-      if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
-        return -1;
-      }
-
-      shm_obj = decryptor->getShmObject();
-
-      if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
-        return -1;
-      }
+    
+    ScopeLock lock(currentProcess->getLocalFdMapLock());
+    DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
+    if(decryptor == nullptr || decryptor->getShmObject() == nullptr){
+      return -1;
     }
+
+    shm_obj = decryptor->getShmObject();
+
+    if(decryptor->getOflag() & O_RDONLY && prot & MmapObject::PROT_WRITE){
+      return -1;
+    }
+    debug(SHARED_MEM, "shm: %ld < %ld\n", shm_obj->getLength(), length + offset);
+    if(shm_obj->getLength() < length + offset){
+      return -1;
+    }
+    
     shm_obj->getReferencesLock().acquire();
     shm_obj->increaseReferenceCount();
     shm_obj->getReferencesLock().release();
@@ -1158,9 +1161,10 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   if(remainder != 0){
     length += PAGE_SIZE - remainder;
   }
+  assert(length % PAGE_SIZE == 0);
 
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  debug(SHARED_MEM, "mmap objs before: %ld\n", currentProcess->getMmapObjects().size());
+  // debug(SHARED_MEM, "mmap objs before: %ld\n", currentProcess->getMmapObjects().size());
 
   size_t vpn = -1;
   bool found_mmap_obj = false;
@@ -1178,14 +1182,17 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   size_t old_start_addr = -1;
   size_t old_end_addr = -1;
 
+  ScopeLock lock(currentProcess->getMmapObjectsLock());
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
   // TODO: split in 2 different mmap objects when addr is in between and length is also shorter
   for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
+    mem_obj->getPageMapLock().acquire();
     debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
     if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
       if(addr + length > mem_obj->getEndAddress()){
         debug(SHARED_MEM, "ERROR: addr + length is too big for this mem_obj\n");
+        mem_obj->getPageMapLock().release();
         return -1;
       }
       mem_obj_found = mem_obj;
@@ -1206,24 +1213,50 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
       debug(SHARED_MEM, "BEFORE COPY AND ERASE\n");
       ustl::string shared_ppns_str("");
-      for(auto ppn : mem_obj->getSharedPPNs()){
-        shared_ppns_str.append(ustl::to_string(ppn));
-        shared_ppns_str.append(" ");
+      for(auto ppn : mem_obj->getPageMap()){
+        if(ppn.second == (size_t)-1)
+          shared_ppns_str.append("-1 ");
+        else 
+          shared_ppns_str.append(ustl::to_string(ppn.second) + " ");
       }
       debug(SHARED_MEM, "%s\n", shared_ppns_str.c_str());
+      
+      vpn = first_unmapped_page;
 
+      SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->getSwappingLock().acquire();
+      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+
+      debug(SHARED_MEM, "unmapping %ld pages from %ld\n", pages_to_unmap, mem_obj_found->getPageMap().size());
+      for(size_t i = 0; i < pages_to_unmap; i++){
+        debug(SHARED_MEM, "unmapped: %ld\n", vpn);
+        if(mem_obj_found->getPageMap().at(vpn) != (size_t)-1)
+          currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
+        vpn++;
+      }
+
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
+      SwappingThread::instance()->getIPTLock().release();
+      SwappingThread::instance()->getSwappingLock().release();
+      
       // copy pages which should get freed from shared_ppns_ into ppns_to_free
-      ustl::copy(mem_obj->getSharedPPNs().begin() + offset_from_start_addr / PAGE_SIZE,
-                 mem_obj->getSharedPPNs().begin() + offset_from_start_addr / PAGE_SIZE + pages_to_unmap, 
-                 ustl::back_inserter(mem_obj->getPPNsToFree()));
+      for(auto it = mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE; 
+               it < mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE + pages_to_unmap; it++){
+      
+        mem_obj->getPPNsToFree().push_back(it->second);
+      }
 
       if(offset_from_start_addr == 0){ // unmap front section
         unmapping_position = -1;
 
         mem_obj->setStartAddress(old_start_addr + length);
+        if(mem_obj->getEndAddress() < mem_obj->getStartAddress())
+          mem_obj->setEndAddress(mem_obj->getStartAddress());
         mem_obj->setLength(mem_obj->getEndAddress() - mem_obj->getStartAddress());
         size_t pages_mem_obj = mem_obj->getLength() / PAGE_SIZE;  
-        mem_obj->getSharedPPNs().erase(mem_obj->getSharedPPNs().begin(), mem_obj->getSharedPPNs().end() - pages_mem_obj);
+        mem_obj->getPageMap().erase(mem_obj->getPageMap().begin(), mem_obj->getPageMap().end() - pages_mem_obj);
       } else {
         if(addr + length == mem_obj_found->getEndAddress()){ // unmap end section
           unmapping_position = 1;
@@ -1231,12 +1264,14 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           mem_obj->setEndAddress(old_end_addr + offset_from_end_addr);
           mem_obj->setLength(mem_obj->getEndAddress() - mem_obj->getStartAddress());
           size_t pages_mem_obj = mem_obj->getLength() / PAGE_SIZE;
-          mem_obj->getSharedPPNs().erase(mem_obj->getSharedPPNs().begin() + pages_mem_obj, mem_obj->getSharedPPNs().end());
+          mem_obj->getPageMap().erase(mem_obj->getPageMap().begin() + pages_mem_obj, mem_obj->getPageMap().end());
         } else {  // unmap middle section
           unmapping_position = 0;
 
           second_mem_obj = new MmapObject(*mem_obj);
+          second_mem_obj->getPageMapLock().acquire();
           currentProcess->getMmapObjects().push_back(second_mem_obj);
+
 
           mem_obj->setEndAddress(old_end_addr + offset_from_end_addr);
           second_mem_obj->setStartAddress(addr + length);
@@ -1247,35 +1282,43 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
           size_t pages_mem_obj = mem_obj->getLength() / PAGE_SIZE;
           size_t pages_second_mem_obj = second_mem_obj->getLength() / PAGE_SIZE;
 
-          mem_obj->getSharedPPNs().erase(mem_obj->getSharedPPNs().begin() +  pages_mem_obj, mem_obj->getSharedPPNs().end());
-          second_mem_obj->getSharedPPNs().erase(second_mem_obj->getSharedPPNs().begin(), second_mem_obj->getSharedPPNs().end() - pages_second_mem_obj);
 
-          debug(SHARED_MEM, "size first:  %d\tlength: %d\n", mem_obj->getSharedPPNs().size(), mem_obj->getLength());
-          debug(SHARED_MEM, "size second: %d\tlength: %d\n", mem_obj->getSharedPPNs().size(), second_mem_obj->getLength());
+          mem_obj->getPageMap().erase(mem_obj->getPageMap().begin() +  pages_mem_obj, mem_obj->getPageMap().end());
+          debug(SHARED_MEM, "sess\n");
+          second_mem_obj->getPageMap().erase(second_mem_obj->getPageMap().begin(), second_mem_obj->getPageMap().end() - pages_second_mem_obj);
+
+          debug(SHARED_MEM, "size first:  %d\tlength: %d\n", mem_obj->getPageMap().size(), mem_obj->getLength());
+          debug(SHARED_MEM, "size second: %d\tlength: %d\n", mem_obj->getPageMap().size(), second_mem_obj->getLength());
         }
       }
 
       debug(SHARED_MEM, "AFTER COPY AND ERASE\n");
       ustl::string shared_ppns_str2("mem_obj:\t");
-      for(auto ppn : mem_obj->getSharedPPNs()){
-        shared_ppns_str2.append(ustl::to_string(ppn));
-        shared_ppns_str2.append(" ");
+      for(auto ppn : mem_obj->getPageMap()){
+        if(ppn.second == (size_t)-1)
+          shared_ppns_str2.append("-1 ");
+        else 
+          shared_ppns_str2.append(ustl::to_string(ppn.second) + " ");
       }
       debug(SHARED_MEM, "%s\n", shared_ppns_str2.c_str());
 
       if(second_mem_obj != nullptr){
         ustl::string shared_ppns_str3("sec_obj:\t");
-        for(auto ppn : second_mem_obj->getSharedPPNs()){
-          shared_ppns_str3.append(ustl::to_string(ppn));
-          shared_ppns_str3.append(" ");
+        for(auto ppn : second_mem_obj->getPageMap()){
+          if(ppn.second == (size_t)-1)
+            shared_ppns_str3.append("-1 ");
+          else 
+            shared_ppns_str3.append(ustl::to_string(ppn.second) + " ");
         }
         debug(SHARED_MEM, "%s\n", shared_ppns_str3.c_str());
       }
 
-      ustl::string free_ppns_str("free:\t");
+      ustl::string free_ppns_str("free: ");
       for(auto ppn : mem_obj->getPPNsToFree()){
-        free_ppns_str.append(ustl::to_string(ppn));
-        free_ppns_str.append(" ");
+        if(ppn == (size_t)-1)
+          free_ppns_str.append("-1 ");
+        else 
+          free_ppns_str.append(ustl::to_string(ppn) + " ");
       }
       debug(SHARED_MEM, "%s\n", free_ppns_str.c_str());
 
@@ -1285,26 +1328,10 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       debug(SHARED_MEM, "new mem_obj range\t%p -> %p\n", mem_obj->getStartAddress(), mem_obj->getEndAddress());
       if(second_mem_obj != nullptr)
         debug(SHARED_MEM, "new sec_obj range\t%p -> %p\n", second_mem_obj->getStartAddress(), second_mem_obj->getEndAddress());
-      
-      vpn = first_unmapped_page;
 
-      SwappingThread::instance()->getIPTLock().acquire();
-      SwappingThread::instance()->getSwappingLock().acquire();
-      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
-
-      for(size_t i = 0; i < pages_to_unmap; i++){
-        debug(SHARED_MEM, "unmapped: %ld\n", vpn);
-        currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
-        vpn++;
-      }
-
-      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
-      SwappingThread::instance()->getSwapDeviceMapLock().release();
-      SwappingThread::instance()->getIPTLock().release();
-      SwappingThread::instance()->getSwappingLock().release();
       break;
     }
+    mem_obj->getPageMapLock().release();
   }
   debug(SHARED_MEM, "Found mmap obj: %d\n", found_mmap_obj);
   if(!found_mmap_obj){
@@ -1313,10 +1340,9 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
   unmapMmapObject(mem_obj_found, pages_to_unmap);
 
-  if(second_mem_obj != nullptr)
+  if(second_mem_obj != nullptr){
     unmapMmapObject(second_mem_obj, pages_to_unmap);
-  debug(SHARED_MEM, "mmap objs after: %ld\n", currentProcess->getMmapObjects().size());
-  
+  }
   return 0;
 }
 
@@ -1324,21 +1350,24 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
 
   if(mem_obj->getShmObj() != nullptr){
-    assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
+    // assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
 
     // TODO: refactor this and TEST
-    debug(SHARED_MEM, "freeing %ld pages from %ld\n", pages_to_free, mem_obj->getSharedPPNs().size());
+    debug(SHARED_MEM, "freeing %ld pages from %ld\n", pages_to_free, mem_obj->getPageMap().size());
 
     mem_obj->getPPNsToFree().clear();
 
     SharedMemoryObject *shm_obj = mem_obj->getShmObj();
 
-    if(mem_obj->getSharedPPNs().size() == 0){
-      currentProcess->getMmapObjectsLock().acquire();
+    if(mem_obj->getPageMap().size() == 0){
       currentProcess->getMmapObjects().remove(mem_obj);
       mem_obj->setMapped(false); // TODO: necessary???
-      currentProcess->getMmapObjectsLock().release();
+      mem_obj->getPageMapLock().release();
+      debug(SHARED_MEM, "released lock\n");
       delete mem_obj;
+    } else {
+      mem_obj->getPageMapLock().release();
+      debug(SHARED_MEM, "released lock\n");
     }
 
     shm_obj->getReferencesLock().acquire();
@@ -1353,19 +1382,27 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
       
       debug(SHARED_MEM, "freeing %d pages from %ld\n", pages_to_free, mem_obj->getPPNsToFree().size());
       for(auto ppn : mem_obj->getPPNsToFree()){
-        debug(USERPROCESS, "freeing %d \n", ppn);
-        PageManager::instance()->freePPN(ppn);
+        if(ppn != (size_t)-1){
+          debug(USERPROCESS, "freeing %d \n", ppn);
+          PageManager::instance()->freePPN(ppn);
+        }
       }
 
       mem_obj->getPPNsToFree().clear();
 
-      if(mem_obj->getSharedPPNs().size() == 0){
-        currentProcess->getMmapObjectsLock().acquire();
+      if(mem_obj->getPageMap().size() == 0){
         currentProcess->getMmapObjects().remove(mem_obj);
         mem_obj->setMapped(false); // TODO: necessary???
-        currentProcess->getMmapObjectsLock().release();
+        mem_obj->getPageMapLock().release();
+        debug(SHARED_MEM, "released lock\n");
         delete mem_obj;
+      } else {
+        mem_obj->getPageMapLock().release();
+        debug(SHARED_MEM, "released lock\n");
       }
+  } else {
+    mem_obj->getPageMapLock().release();
+    debug(SHARED_MEM, "released lock\n");
   }
   return 0;
 }

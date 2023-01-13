@@ -63,6 +63,11 @@ UserProcess::UserProcess(UserProcess &parent_process) :
       local_fd_map_[parent_mapping.first] = new DescriptorDecryptor(*parent_mapping.second, this);
     }
     parent_process.local_fd_map_lock_.release();
+
+    for(auto mem_obj : parent_process.mmap_object_list_){
+      // if(mem_obj->getFlags() & MmapObject::MAP_SHARED)
+        mmap_object_list_.push_back(new MmapObject(*mem_obj));
+    }
   }
 }
 
@@ -541,7 +546,7 @@ ustl::list<UserProcess *> UserProcess::getProcessesToWaitOn() {
 }
 
 ustl::list<MmapObject*> &UserProcess::getMmapObjects(){
-  // assert(mmap_list_lock_.isHeldBy(currentThread));
+  assert(mmap_list_lock_.isHeldBy(currentThread));
   return mmap_object_list_;
 }
 

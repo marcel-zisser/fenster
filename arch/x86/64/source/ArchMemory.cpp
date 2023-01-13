@@ -217,7 +217,7 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   assert(m.pt[m.pti].present || m.pt[m.pti].swapped);
   m.pt[m.pti].present = 0;
 
-  if(!m.pt[m.pti].shared){
+  if(!(m.pt[m.pti].shared || m.pt[m.pti].map_private)){
     if(m.pt[m.pti].swapped == 0) {
       SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
       SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn);
@@ -631,10 +631,11 @@ bool ArchMemory::handleCOW(size_t address) {
   size_t number_of_references = SwappingThread::instance()->getRefCountFromIPT(mapping.pt[mapping.pti].page_ppn);
 
   if (number_of_references > 1) {
-    SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
-    SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
-    SwappingThread::instance()->eraseAndFreeFromIPT(mapping.pt[mapping.pti].page_ppn);
-
+    if(!(mapping.pt[mapping.pti].shared || mapping.pt[mapping.pti].map_private)){
+      SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
+      SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
+      SwappingThread::instance()->eraseAndFreeFromIPT(mapping.pt[mapping.pti].page_ppn);
+    }
     auto new_entry = getIdentAddressOfPPN(ppn);
     auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
     memcpy((void *) new_entry, (void *) existing_entry, PAGE_SIZE);

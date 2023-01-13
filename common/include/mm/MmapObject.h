@@ -3,6 +3,8 @@
 #include "MemoryObject.h"
 #include "SharedMemoryObject.h"
 #include "ustl/ulist.h"
+#include "ustl/umap.h"
+#include "Mutex.h"
 
 class MmapObject : public MemoryObject{
 public:
@@ -17,7 +19,7 @@ public:
 
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset);
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
-    MmapObject(const MmapObject &mmap_obj);
+    MmapObject(MmapObject &mmap_obj);
     ~MmapObject();
 
     size_t getStartAddress();
@@ -27,15 +29,18 @@ public:
 
     int getProt();
     int getFlags();
+    size_t getOffset();
 
     SharedMemoryObject* getShmObj();
 
     bool isMapped();
     void setMapped(bool mapped);
 
-    ustl::list<size_t> &getSharedPPNs();
+    ustl::map<size_t, size_t> &getPageMap();
     ustl::list<size_t> &getPPNsToFree();
     void insertPPNToFree(size_t ppn);
+
+    Mutex &getPageMapLock();
 
 
 private:
@@ -51,4 +56,7 @@ private:
     size_t mapped_ = 1;
 
     ustl::list<size_t> ppns_to_free_;
+
+    ustl::map<size_t, size_t> page_map_;
+    Mutex page_map_lock_;
 };
