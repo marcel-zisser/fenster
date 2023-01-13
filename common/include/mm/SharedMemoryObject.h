@@ -2,6 +2,10 @@
 
 #include "MemoryObject.h"
 #include "ustl/ustring.h"
+#include "MmapObject.h"
+#include "ustl/ulist.h"
+
+class MmapObject;
 
 class SharedMemoryObject : public MemoryObject{
 public:
@@ -19,7 +23,11 @@ public:
 
     ustl::string getPath();
     size_t getID() { return currentID; }
-    
+
+    void ftruncate(size_t length);
+
+    Mutex &getMmapObjsLock();
+    ustl::list<MmapObject*> &getMmapObjs();
     // bool isIndexAlloced(size_t index)
 
 
@@ -38,4 +46,6 @@ private:
 
     bool is_unlinked_ = 0;
 
+    Mutex mmap_objs_lock;
+    ustl::list<MmapObject*> mmap_objs;
 };

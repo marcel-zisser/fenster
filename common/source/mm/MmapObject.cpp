@@ -6,6 +6,8 @@
 #include "SharedMemoryObject.h"
 #include "PageManager.h"
 #include "Mutex.h"
+#include "ArchMemory.h"
+
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) : page_map_lock_("mmapobj::page_map_lock")
 {
@@ -20,9 +22,14 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
     Loader* currentLoader = currentProcess->getLoader();
 
+    arch_mem_ = &currentLoader->arch_memory_;
+
     length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
+        shm_obj_->getMmapObjsLock().acquire();
+        shm_obj_->getMmapObjs().push_back(this);
+        shm_obj_->getMmapObjsLock().release();
     } else {
         debug(SHARED_MEM, "Created mmap obj with length %ld\n", length);
     }
@@ -96,6 +103,10 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
 MmapObject::~MmapObject(){
     debug(SHARED_MEM, "destructing MmapObject\n");
     if(shm_obj_ != nullptr){
+        shm_obj_->getMmapObjsLock().acquire();
+        shm_obj_->getMmapObjs().remove(this);
+        shm_obj_->getMmapObjsLock().release();
+        
         shm_obj_->getReferencesLock().acquire();
         shm_obj_->decreaseReferenceCount();
         if(shm_obj_->getReferenceCount() == 0 && shm_obj_->isUnlinked()){

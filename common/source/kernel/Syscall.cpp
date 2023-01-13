@@ -1185,15 +1185,19 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   ScopeLock lock(currentProcess->getMmapObjectsLock());
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
-  // TODO: split in 2 different mmap objects when addr is in between and length is also shorter
-  for(auto mem_obj : currentProcess->getMmapObjects()){ // TODO: is this thread safe???
+  for(auto mem_obj : currentProcess->getMmapObjects()){
     mem_obj->getPageMapLock().acquire();
     debug(SHARED_MEM, "%p <= %p <= %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
-    if(mem_obj->getStartAddress() <= addr &&  addr <= mem_obj->getEndAddress()){
+    if(mem_obj->getStartAddress() <= addr &&  addr < mem_obj->getEndAddress()){
       if(addr + length > mem_obj->getEndAddress()){
         debug(SHARED_MEM, "ERROR: addr + length is too big for this mem_obj\n");
         mem_obj->getPageMapLock().release();
         return -1;
+      }
+      if(mem_obj->getPageMap().size() == 0){
+        mem_obj->getPageMapLock().release();
+        debug(SHARED_MEM, "size 0 because of ftruncate probably, return 0\n");
+        return 0;
       }
       mem_obj_found = mem_obj;
       found_mmap_obj = true;
@@ -1231,7 +1235,8 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       debug(SHARED_MEM, "unmapping %ld pages from %ld\n", pages_to_unmap, mem_obj_found->getPageMap().size());
       for(size_t i = 0; i < pages_to_unmap; i++){
         debug(SHARED_MEM, "unmapped: %ld\n", vpn);
-        if(mem_obj_found->getPageMap().at(vpn) != (size_t)-1)
+
+        if(mem_obj_found->getPageMap().at(vpn) != (size_t)-1 && mem_obj->arch_mem_->isPageMapped(mem_obj_found->getPageMap().at(vpn)))
           currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
         vpn++;
       }
