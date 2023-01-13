@@ -2,14 +2,16 @@
 #include "PageManager.h"
 #include "Scheduler.h"
 #include "Mutex.h"
+#include "ArchMemory.h"
 
 size_t SharedMemoryObject::id;
 
 SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode) : currentID(id++), path_(path), oflag_(oflag), mode_(mode), 
-                                                                                    references_lock_("shared_memory_object::references_lock_"){}
+                                                                                    references_lock_("shared_memory_object::references_lock_"), mmap_objs_lock("shared_memory_object::mmap_objs_lock"){}
 
+// TODO: is this even used anywhere?
 SharedMemoryObject::SharedMemoryObject() : currentID(id++), references_lock_("shared_memory_object::references_lock_"),
-                                           is_unlinked_(true){
+                                           is_unlinked_(true), mmap_objs_lock("shared_memory_object::mmap_objs_lock"){
     debug(SHARED_MEM, "created anonymous shm obj\n");
 }
     
@@ -58,4 +60,86 @@ bool SharedMemoryObject::isUnlinked(){
 
 void SharedMemoryObject::setUnlinked(bool unlinked){
   is_unlinked_ = unlinked;
+}
+
+void SharedMemoryObject::ftruncate(size_t length){
+  debug(SHARED_MEM, "ftruncate in shm\n");
+  size_t prev_len = length_;
+  length_ = length;
+
+  size_t pages_to_alloc = length / PAGE_SIZE;
+  size_t remainder = length % PAGE_SIZE;
+  
+  pages_to_alloc += remainder != 0 ? 1 : 0;
+  if(prev_len == 0){
+    getSharedPPNsLock().acquire();
+    for(size_t i = 0; i < pages_to_alloc; i++){
+      insertPPN(-1);
+    }
+    getSharedPPNsLock().release();
+  } else if(prev_len > length){
+    getSharedPPNsLock().acquire();
+    ustl::list<size_t> pages_to_free;
+    ustl::copy(getSharedPPNs().begin() + pages_to_alloc, getSharedPPNs().end(), ustl::back_inserter(pages_to_free));
+
+    SwappingThread::instance()->getIPTLock().acquire();
+    SwappingThread::instance()->getSwappingLock().acquire();
+    SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+
+    // TODO: locking ok???
+    getMmapObjsLock().acquire();
+    for(auto mmap_obj : getMmapObjs()){
+      ustl::list<size_t> vpns_to_erase;
+      debug(SHARED_MEM, "new mmap_obj %p %p\n", mmap_obj, mmap_obj->arch_mem_);
+      ScopeLock lock(mmap_obj->getPageMapLock());
+      for(auto vpn_ppn : mmap_obj->getPageMap()){
+        for(auto ppn : pages_to_free){
+          if(vpn_ppn.second == ppn){
+            debug(SHARED_MEM, "\tunmapped %ld %ld\n", vpn_ppn.first, vpn_ppn.second);
+            mmap_obj->arch_mem_->getArchMemoryLock().acquire();
+            if(mmap_obj->arch_mem_->isPageMapped(vpn_ppn.first)){ // when page is never used, it is not mapped in process
+              mmap_obj->arch_mem_->unmapPage(vpn_ppn.first);
+            }
+            mmap_obj->arch_mem_->getArchMemoryLock().release();
+            vpns_to_erase.push_back(vpn_ppn.first);
+          }
+        }
+      }
+      for(auto vpn : vpns_to_erase){
+        mmap_obj->getPageMap().erase(vpn);
+      }
+      debug(SHARED_MEM, "size: %ld\n", mmap_obj->getPageMap().size());
+      for(auto vpn_ppn : mmap_obj->getPageMap()){
+        debug(SHARED_MEM, "%ld -> %ld -> mapped: %ld\n", vpn_ppn.first, vpn_ppn.second, mmap_obj->arch_mem_->isPageMapped(vpn_ppn.first));
+      }
+      debug(SHARED_MEM, "\n");
+    }
+    for(auto ppn : pages_to_free){
+      if(ppn != (size_t)-1)
+        PageManager::instance()->freePPN(ppn);
+    }
+    getMmapObjsLock().release();
+
+    SwappingThread::instance()->getSwapDeviceMapLock().release();
+    SwappingThread::instance()->getIPTLock().release();
+    SwappingThread::instance()->getSwappingLock().release();
+
+    getSharedPPNs().erase(getSharedPPNs().begin() + pages_to_alloc, getSharedPPNs().end());
+    getSharedPPNsLock().release(); 
+  } else if(prev_len < length){
+    getSharedPPNsLock().acquire();
+    size_t prev_size = getSharedPPNs().size();
+    for(size_t i = 0; i < pages_to_alloc - prev_size / PAGE_SIZE; i++){
+      insertPPN(-1);
+    }
+    getSharedPPNsLock().release();
+  }
+}
+Mutex &SharedMemoryObject::getMmapObjsLock(){
+  return mmap_objs_lock;
+}
+
+ustl::list<MmapObject*> &SharedMemoryObject::getMmapObjs(){
+  assert(mmap_objs_lock.isHeldBy(currentThread));    
+  return mmap_objs;
 }

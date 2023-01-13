@@ -5,6 +5,7 @@
 #include "Scheduler.h"
 #include "UserThread.h"
 #include "Loader.h"
+#include "UserProcess.h"
 
 MemoryObject::MemoryObject() : shared_ppns_lock_("MemoryObject::shared_ppns_lock_"){
   debug(SHARED_MEM, "created mem_obj\n");
@@ -33,16 +34,22 @@ void MemoryObject::setLength(size_t length){
 }
 
 void MemoryObject::ftruncate(size_t length){
+  debug(SHARED_MEM, "ftruncate in memo\n");
   page_aligned_length_ = length;
+  
+  length_ = length;
+
   size_t pages_to_alloc = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
   
   pages_to_alloc += remainder != 0 ? 1 : 0;
   getSharedPPNsLock().acquire();
+  // TODO: second time ftruncate
   for(size_t i = 0; i < pages_to_alloc; i++){
     insertPPN(-1);
   }
   getSharedPPNsLock().release();
+
 }
 
 Mutex &MemoryObject::getSharedPPNsLock(){

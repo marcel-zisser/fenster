@@ -6,6 +6,8 @@
 #include "SharedMemoryObject.h"
 #include "PageManager.h"
 #include "Mutex.h"
+#include "ArchMemory.h"
+
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) : page_map_lock_("mmapobj::page_map_lock")
 {
@@ -41,6 +43,15 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
     } else if(file_obj_ != nullptr){
         debug(SHARED_MEM, "Creating file map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
+    }
+    arch_mem_ = &currentLoader->arch_memory_;
+
+    length_ = length;
+    if(shm_obj_ != nullptr){
+        debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
+        shm_obj_->getMmapObjsLock().acquire();
+        shm_obj_->getMmapObjs().push_back(this);
+        shm_obj_->getMmapObjsLock().release();
     } else {
         debug(SHARED_MEM, "Created mmap obj with length %ld\n", length);
     }
@@ -88,6 +99,7 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_), addr_end_(mmap_obj.addr_end_),
                       page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName())
  {    
+    // TODO: copy archmemory pointer, bzw. point to the right one!
     debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
     if(flags_ & MAP_ANONYMOUS && flags_ & MAP_SHARED){
         if(shm_obj_ == nullptr){
@@ -113,6 +125,10 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
 MmapObject::~MmapObject(){
     debug(SHARED_MEM, "destructing MmapObject\n");
     if(shm_obj_ != nullptr){
+        shm_obj_->getMmapObjsLock().acquire();
+        shm_obj_->getMmapObjs().remove(this);
+        shm_obj_->getMmapObjsLock().release();
+        
         shm_obj_->getReferencesLock().acquire();
         shm_obj_->decreaseReferenceCount();
         if(shm_obj_->getReferenceCount() == 0 && shm_obj_->isUnlinked()){

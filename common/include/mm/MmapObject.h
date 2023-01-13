@@ -6,6 +6,9 @@
 #include "ustl/umap.h"
 #include "Mutex.h"
 #include "FileDescriptor.h"
+#include "ArchMemory.h"
+
+class SharedMemoryObject;
 
 class MmapObject : public MemoryObject{
 public:
@@ -45,6 +48,8 @@ public:
     void insertPPNToFree(size_t ppn);
 
     Mutex &getPageMapLock();
+
+    ArchMemory* arch_mem_;
 
 
 private:
