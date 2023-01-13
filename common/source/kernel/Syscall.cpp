@@ -1236,7 +1236,7 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       for(size_t i = 0; i < pages_to_unmap; i++){
         debug(SHARED_MEM, "unmapped: %ld\n", vpn);
 
-        if(mem_obj_found->getPageMap().at(vpn) != (size_t)-1 && mem_obj->arch_mem_->isPageMapped(mem_obj_found->getPageMap().at(vpn)))
+        if(mem_obj_found->getPageMap().at(vpn) != (size_t)-1 && currentProcess->getLoader()->arch_memory_.isPageMapped(mem_obj_found->getPageMap().at(vpn)))
           currentProcess->getLoader()->arch_memory_.unmapPage(vpn);
         vpn++;
       }

@@ -78,6 +78,7 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_), addr_end_(mmap_obj.addr_end_),
                       page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName())
  {    
+    // TODO: copy archmemory pointer, bzw. point to the right one!
     debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
     if(flags_ & MAP_ANONYMOUS && flags_ & MAP_SHARED){
         if(shm_obj_ == nullptr){

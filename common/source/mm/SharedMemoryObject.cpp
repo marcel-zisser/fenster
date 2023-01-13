@@ -115,8 +115,8 @@ void SharedMemoryObject::ftruncate(size_t length){
       debug(SHARED_MEM, "\n");
     }
     for(auto ppn : pages_to_free){
-      PageManager::instance()->freePPN(ppn);
-      debug(SHARED_MEM, "\tfreed: %ld\n", ppn);
+      if(ppn != (size_t)-1)
+        PageManager::instance()->freePPN(ppn);
     }
     getMmapObjsLock().release();
 
@@ -133,7 +133,6 @@ void SharedMemoryObject::ftruncate(size_t length){
       insertPPN(-1);
     }
     getSharedPPNsLock().release();
-    assert(0); 
   }
 }
 Mutex &SharedMemoryObject::getMmapObjsLock(){
