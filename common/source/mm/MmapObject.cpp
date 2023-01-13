@@ -46,7 +46,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     }
     arch_mem_ = &currentLoader->arch_memory_;
 
-    length_ = length;
+    real_length_ = length;
     if(shm_obj_ != nullptr){
         debug(SHARED_MEM, "Creating shared map with fd = %d at %p with length %ld\n", fd_, addr_start_, length);
         shm_obj_->getMmapObjsLock().acquire();

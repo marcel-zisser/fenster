@@ -64,8 +64,8 @@ void SharedMemoryObject::setUnlinked(bool unlinked){
 
 void SharedMemoryObject::ftruncate(size_t length){
   debug(SHARED_MEM, "ftruncate in shm\n");
-  size_t prev_len = length_;
-  length_ = length;
+  size_t prev_len = page_aligned_length_;
+  page_aligned_length_ = length;
 
   size_t pages_to_alloc = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;

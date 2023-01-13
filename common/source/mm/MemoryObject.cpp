@@ -37,7 +37,7 @@ void MemoryObject::ftruncate(size_t length){
   debug(SHARED_MEM, "ftruncate in memo\n");
   page_aligned_length_ = length;
   
-  length_ = length;
+  page_aligned_length_ = length;
 
   size_t pages_to_alloc = length / PAGE_SIZE;
   size_t remainder = length % PAGE_SIZE;
