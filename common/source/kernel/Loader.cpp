@@ -69,7 +69,7 @@ Loader* Loader::copyLoader(Loader *parent_loader, ssize_t fd)
   return loader;
 }
 
-void Loader::loadPage(pointer virtual_address)
+void Loader::loadPage(pointer virtual_address, bool writing)
 {
   const pointer virt_page_start_addr = virtual_address & ~(PAGE_SIZE - 1);
   const pointer virt_page_end_addr = virt_page_start_addr + PAGE_SIZE;
@@ -140,7 +140,12 @@ void Loader::loadPage(pointer virtual_address)
     bool writeable_ = 0;
     MmapObject *mem_obj_found = nullptr;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
-
+      if(!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing){
+        currentProcess->getMmapObjectsLock().release();
+        PageManager::instance()->freePPN(ppn);
+        debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
+        Syscall::exit(666);
+      } 
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
       if(mem_obj->getPageMap().count(vpn) == 1){
@@ -171,13 +176,6 @@ void Loader::loadPage(pointer virtual_address)
         } else {
           debug(SHARED_MEM, "found existing ppn in mmap obj %d -> free %d\n", mem_obj->getPageMap().at(vpn), ppn);
           assert(ppn != (size_t)-1 && "ppn shouldn't be -1 here");
-          if(!(mem_obj->getProt() & MmapObject::PROT_WRITE)){
-            currentProcess->getMmapObjectsLock().release();
-            PageManager::instance()->freePPN(ppn);
-            debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
-            mem_obj_lock.~ScopeLock();
-            Syscall::exit(666);
-          } 
           if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
             PageManager::instance()->freePPN(ppn);
             ppn = mem_obj->getPageMap().at(vpn);

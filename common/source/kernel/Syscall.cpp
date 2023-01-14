@@ -1096,11 +1096,13 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
   DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
   if(decryptor == nullptr){
     currentProcess->getLocalFdMapLock().release();
+    debug(SHARED_MEM, "ERROR: fd didn't exist\n");
     return -1;
   }
 
   if(decryptor->getOflag() & O_RDONLY){
     currentProcess->getLocalFdMapLock().release();
+    debug(SHARED_MEM, "ERROR: you can't ftruncate when the fd is opened RDONLY\n");
     return -1;
   }
 
@@ -1112,7 +1114,6 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
     shm_obj->ftruncate(length);
   }
   currentProcess->getLocalFdMapLock().release();
-
 
   return 0;
 }
@@ -1153,6 +1154,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     } else {
       shm_obj = decryptor->getShmObject();
       
+      // TODO: what happens when shm length is smaller then mmap length??? or even 0
       debug(SHARED_MEM, "shm: %ld < %ld\n", shm_obj->getLength(), length + offset);
       if(shm_obj->getLength() < length + offset){
         return -1;
