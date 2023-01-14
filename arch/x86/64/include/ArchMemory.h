@@ -154,6 +154,7 @@ private:
  * @param pde_vpn Index of the PDE (i.e. the page table) in the PD.
  */
   template<typename T> static bool checkAndRemove(pointer map_ptr, uint64 index);
+  static bool checkAndRemovePT(pointer map_ptr, uint64 index);
 
   ArchMemory(ArchMemory const &src);
   ArchMemory &operator=(ArchMemory const &src);

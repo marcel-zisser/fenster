@@ -93,7 +93,7 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
     if(shm_obj_ != nullptr)
         shm_obj->getSharedPPNsLock().release();
     page_map_lock_.release();
-    
+
 }
 
 MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
@@ -109,7 +109,7 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
             shm_obj_ = new SharedMemoryObject();
             shm_obj_->ftruncate(mmap_obj.page_aligned_length_);
             mmap_obj.shm_obj_ = shm_obj_;
-            
+
             shm_obj_->getReferencesLock().acquire();
             shm_obj_->increaseReferenceCount();
             shm_obj_->increaseReferenceCount();
@@ -207,7 +207,7 @@ void MmapObject::setMapped(bool mapped){
 
 ustl::map<size_t, size_t> &MmapObject::getPageMap()
 {
-    assert(page_map_lock_.isHeldBy(currentThread));    
+    assert(page_map_lock_.isHeldBy(currentThread));
     return page_map_;
 }
 
