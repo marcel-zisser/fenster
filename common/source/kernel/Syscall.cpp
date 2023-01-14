@@ -330,6 +330,7 @@ size_t Syscall::open(size_t path, size_t flags)
   if (!fd_pair) {
     return -1;
   }
+  fd_pair->setOflag(flags);
 
   return fd_pair->getLocalFd();
 }

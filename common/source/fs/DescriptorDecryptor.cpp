@@ -125,6 +125,13 @@ size_t DescriptorDecryptor::getMode() const {
   return mode_;
 }
 
+void DescriptorDecryptor::setOflag(size_t oflag){
+  oflag_ = oflag;
+}
+void DescriptorDecryptor::setMode(size_t mode){
+  mode_ = mode;
+}
+
 void DescriptorDecryptor::waitOnNoReferences() {
   assert(currentThread->loader_ && "Only user threads should be able to access GlobalFs");
   assert(((UserThread *) currentThread)->getUserProcess()->getLocalFdMapLock().isHeldBy(currentThread) && "The map of the process must be locked when waiting on the condition");
