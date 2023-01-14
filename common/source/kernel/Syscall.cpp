@@ -1236,11 +1236,9 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       old_start_addr = mem_obj->getStartAddress();
       old_end_addr = mem_obj->getEndAddress();
 
+      // TODO: what if we aren't unmapping the whole mem_obj, but only a section??? should we still write the whole mapping back?
       if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
-        // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
-        size_t ret = mem_obj->getFileObj()->getFile()->write((char*)mem_obj->getStartAddress(), mem_obj->getRealLength(), -mem_obj->getRealLength() + mem_obj->getOffset());
-        mem_obj->getFileObj()->getFile()->flush();
-        debug(SHARED_MEM, "wrote: %ld %s\n", ret, mem_obj->getStartAddress());
+        mem_obj->writeToFile();
       }
 
       debug(SHARED_MEM, "BEFORE COPY AND ERASE\n");
@@ -1396,11 +1394,9 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
       currentProcess->getMmapObjects().remove(mem_obj);
       mem_obj->setMapped(false); // TODO: necessary???
       mem_obj->getPageMapLock().release();
-      debug(SHARED_MEM, "released lock\n");
       delete mem_obj;
     } else {
       mem_obj->getPageMapLock().release();
-      debug(SHARED_MEM, "released lock\n");
     }
 
     shm_obj->getReferencesLock().acquire();
@@ -1427,15 +1423,12 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
         currentProcess->getMmapObjects().remove(mem_obj);
         mem_obj->setMapped(false); // TODO: necessary???
         mem_obj->getPageMapLock().release();
-        debug(SHARED_MEM, "released lock\n");
         delete mem_obj;
       } else {
         mem_obj->getPageMapLock().release();
-        debug(SHARED_MEM, "released lock\n");
       }
   } else {
     mem_obj->getPageMapLock().release();
-    debug(SHARED_MEM, "released lock\n");
   }
   return 0;
 }

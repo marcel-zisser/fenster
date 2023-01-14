@@ -7,6 +7,8 @@
 #include "PageManager.h"
 #include "Mutex.h"
 #include "ArchMemory.h"
+#include "FileDescriptor.h"
+#include "File.h"
 
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) : page_map_lock_("mmapobj::page_map_lock")
@@ -124,6 +126,7 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
 
 MmapObject::~MmapObject(){
     debug(SHARED_MEM, "destructing MmapObject\n");
+
     if(shm_obj_ != nullptr){
         shm_obj_->getMmapObjsLock().acquire();
         shm_obj_->getMmapObjs().remove(this);
@@ -218,4 +221,14 @@ void MmapObject::insertPPNToFree(size_t ppn){
 
 Mutex &MmapObject::getPageMapLock(){
     return page_map_lock_;
+}
+
+void MmapObject::writeToFile(){
+    assert((shm_obj_ == nullptr && file_obj_ != nullptr) && "file object shouldn't be a nullptr!");
+    if(getFlags() & MmapObject::MAP_SHARED){
+        // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
+        size_t ret = file_obj_->getFile()->write((char*)getStartAddress(), getRealLength(), -getRealLength() + getOffset());
+        file_obj_->getFile()->flush();
+        debug(SHARED_MEM, "wrote: %ld %s\n", ret, getStartAddress());
+    }
 }
