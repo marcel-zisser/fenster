@@ -1026,6 +1026,11 @@ int Syscall::brk(void* new_brk){
 size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   // TODO TUTOR [SHM] Watch out for huge strings, syscall may be called directly...
   // TODO TUTOR [SHM] Kernel pointers! Memory leaks (-> local char array)!
+  // TODO: is this enough?
+  if(strlen(path) > 255){
+    debug(SHARED_MEM, "ERROR: path is too long...\n");
+    return -1;
+  }
   ustl::string path_ = path;
   
   SharedMemoryObject *shm_object = nullptr;
@@ -1046,6 +1051,7 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
     }
   } else {
     if(!SharedMemoryManager::instance()->exists(path_)){
+      debug(SHARED_MEM, "ERROR: O_CREAT is no specified AND path is not found\n");
       return -1;
     }
     shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
@@ -1066,6 +1072,9 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
 }
 
 size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
+  if(strlen(path) > 255){
+    return -1;
+  }
   ustl::string path_ = path;
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
@@ -1124,6 +1133,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
   Loader* currentLoader = currentProcess->getLoader();
 
   if(currentLoader->shm_addr_ + length > SHARED_MEMORY_END){
+    debug(SHARED_MEM, "ERROR: trying to map over shared memory bounds\n");
     return -1;
   }
 
@@ -1137,6 +1147,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     ScopeLock lock(currentProcess->getLocalFdMapLock());
     DescriptorDecryptor* decryptor = currentProcess->getDescriptorDecryptor(fd, false);
     if(decryptor == nullptr){
+      debug(SHARED_MEM, "ERROR: no filedescriptor found\n");
       return -1;
     }
     
