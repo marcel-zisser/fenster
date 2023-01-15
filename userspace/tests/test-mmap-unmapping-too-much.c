@@ -11,8 +11,29 @@ void unmapShmObj();
 void unmapAnonymous();
 
 int main(){
-    // unmapShmObj();
-    unmapAnonymous();
+    int pid = fork();
+
+    if(!pid){
+        unmapShmObj();
+        exit(0);
+    } else {
+        int ret;
+        waitpid(pid, &ret, NULL);
+        assert(ret == 0 && "test-mmap-unmapping-too-much returned wrong exit code");
+    }
+    printf("unmapping-too-much shm finished successfully\n");
+
+    pid = fork();
+
+    if(!pid){
+        unmapAnonymous();
+        exit(0);
+    } else {
+        int ret;
+        waitpid(pid, &ret, NULL);
+        assert(ret == 0 && "test-mmap-unmapping-too-much returned wrong exit code");
+    }
+    printf("unmapping-too-much anon finished successfully\n");
 }
 
 void unmapShmObj(){

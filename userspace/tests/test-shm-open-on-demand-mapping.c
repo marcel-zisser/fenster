@@ -6,7 +6,23 @@
 
 #define LENGTH 10000 * 4096
 
+void onDemand();
+
 int main(){
+    int pid = fork();
+
+    if(!pid){
+        onDemand();
+        exit(0);
+    } else {
+        int ret;
+        waitpid(pid, &ret, NULL);
+        assert(ret == 0 && "test-shm-open-on-demand-mapping returned wrong exit code");
+    }
+    printf("on-demand-mapping finished successfully\n");
+}
+
+void onDemand(){
     char *path = "/abcd";
     int pid = fork();
 

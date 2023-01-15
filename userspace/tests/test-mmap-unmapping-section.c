@@ -17,7 +17,11 @@ int main(){
         unmapFrontSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        // should return segfault
+        assert(ret == 666 && "test-mmap-unmapping-section front failed");
+        printf("unmapping front succeeded\n");
     }
 
     pid = fork();
@@ -25,7 +29,11 @@ int main(){
         unmapBackSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        // should return segfault
+        assert(ret == 666 && "test-mmap-unmapping-section back failed");
+        printf("unmapping back succeeded\n");
     }
 
     pid = fork();
@@ -33,7 +41,11 @@ int main(){
         unmapMiddleSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        // should return segfault
+        assert(ret == 666 && "test-mmap-unmapping-section middle failed");
+        printf("unmapping middle succeeded\n");
     }
 }
 

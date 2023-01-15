@@ -6,7 +6,24 @@
 #include "sched.h"
 #include "fcntl.h"
 
+void mapOnSameFD();
+
 int main(){
+    int pid = fork();
+
+    if(!pid){
+        mapOnSameFD();
+        exit(0);
+    } else {
+        int ret;
+        waitpid(pid, &ret, NULL);
+        assert(ret == 0 && "test-mmap-map-on-same-fd returned wrong exit code");
+    }
+    printf("map-on-same-fd finished successfully\n");
+}
+
+void mapOnSameFD(){
+     printf("fork-shared-private finished successfully\n");
     int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
     ASSERT_TRUE(fd != -1, "shm_open failed\n");
     printf("fd: %d\n", fd);
