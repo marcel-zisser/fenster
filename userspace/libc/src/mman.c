@@ -26,7 +26,7 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
     // TODO TUTOR [SHM] You could also just ignore fd and offset in that case
     return (void*)-1;
   }
-
+  return (void*)-1;
   return (void*)__syscall(sc_mmap, length, prot, flags, fd, offset);
 }
 
@@ -39,6 +39,7 @@ int munmap(void* start, size_t length)
   if((size_t)start % 4096 != 0){
     return -1;
   }
+  return -1;
   return __syscall(sc_munmap, (size_t)start, length, 0, 0, 0);
 }
 
@@ -61,7 +62,7 @@ int shm_open(const char* name, int oflag, mode_t mode)
   if(!(oflag & O_RDWR) && (oflag & O_TRUNC)){ // O_RDWR has to be defined when O_TRUNC is defined
     return -1;
   }
-
+  return -1;
   return __syscall(sc_shm_open, (size_t)name, (size_t)oflag, (size_t)mode, 0, 0);
 }
 
@@ -74,6 +75,7 @@ int shm_unlink(const char* name)
   if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
     return -1;
   }
+  return -1;
   return __syscall(sc_shm_unlink, (size_t)name, 0, 0, 0, 0);
 }
 
