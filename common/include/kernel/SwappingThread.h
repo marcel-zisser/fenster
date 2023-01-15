@@ -44,7 +44,7 @@ class SwappingThread : public Thread
   public:
       static SwappingThread *instance();
 
-      void requestSwapOut(uint32* return_ppn, Condition &swapping_done, Mutex &local_swapping_lock);
+      void requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock);
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
