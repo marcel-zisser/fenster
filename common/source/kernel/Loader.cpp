@@ -26,6 +26,8 @@ Loader::Loader(ssize_t fd) :
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
+  brk_addr_(parent_loader.brk_addr_),
+  shm_addr_(parent_loader.shm_addr_),
   fd_(fd),
   hdr_(nullptr),
   phdrs_(),
