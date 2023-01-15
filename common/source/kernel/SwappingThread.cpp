@@ -74,7 +74,11 @@ void SwappingThread::Run()
         if (ppn_to_evict == 0){
           getSwapDeviceMapLock().release();
           getIPTLock().release();
+          request.local_swapping_lock_.acquire();
           request.swapping_done_.signal();
+          request.local_swapping_lock_.release();
+          getSwappingLock().acquire();
+          swap_request_list_.pop_front();
           continue;
         }
 

@@ -5,16 +5,19 @@
 #include "pthread.h"
 #include "stdio.h"
 #include "tests/test-suite.h"
+#include "wait.h"
 
 void swappingTest();
 void swappingTestRecursive();
 void swappingTestMultithread();
+void swappingFork();
 
 int main()
 {
 //   swappingTest();
 //  swappingTestRecursive();
-  swappingTestMultithread();
+  //swappingTestMultithread();
+  swappingFork();
 }
 
 void spamPages()
@@ -113,4 +116,16 @@ void swappingTestMultithread()
 
   for(size_t i = 0; i < thread_count; i++)
     pthread_join(threads[i], NULL);
+}
+
+void swappingFork(){
+  for(int i = 0; i < 10; i++){
+    printf("%d\n\n", i);
+    int pid = fork();
+    if(!pid){
+      swappingTestMultithread();
+    } else {
+      waitpid(pid,0,0);
+    }
+  }
 }
