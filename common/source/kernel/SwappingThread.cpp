@@ -93,7 +93,7 @@ void SwappingThread::Run()
           if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
           {
             pte[mapping.pti_].present = 0;
-            insertIntoSwapDeviceMap(spn, mapping);resolveInverseMapping(mapping);
+            insertIntoSwapDeviceMap(spn, mapping);
             pte[mapping.pti_].page_ppn = spn;
             pte[mapping.pti_].swapped = 1;
             removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
