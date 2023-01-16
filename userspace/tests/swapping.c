@@ -16,7 +16,10 @@ int main()
 {
 //   swappingTest();
 //  swappingTestRecursive();
-  //swappingTestMultithread();
+  //for (int i = 0; i < 10; i++){
+    //swappingTestMultithread();
+  //}
+
   swappingFork();
 }
 
@@ -122,7 +125,7 @@ void swappingFork(){
   for(int i = 0; i < 10; i++){
     printf("%d\n\n", i);
     int pid = fork();
-    if(!pid){
+    if(pid == 0){
       swappingTestMultithread();
     } else {
       waitpid(pid,0,0);

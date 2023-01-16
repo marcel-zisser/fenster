@@ -83,14 +83,15 @@ void SwappingThread::Run()
         }
 
         size_t spn = allocSPN();
-
+        debug(SWAPPING_THREAD, "Started MappingUpdate %zu.\n", ppn_to_evict);
         for(auto mapping: inverted_page_table[ppn_to_evict])
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
+          debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
           if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
           {
-            insertIntoSwapDeviceMap(spn, mapping);
+            insertIntoSwapDeviceMap(spn, mapping);resolveInverseMapping(mapping);
             pte[mapping.pti_].present = 0;
             pte[mapping.pti_].page_ppn = spn;
             pte[mapping.pti_].swapped = 1;
@@ -98,7 +99,8 @@ void SwappingThread::Run()
           }
           mapping.arch_mem_->getArchMemoryLock().release();
         }
-
+        inverted_page_table[ppn_to_evict].clear();
+        debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
         // TODO writing to early -> but moving this causes invalid op code assert
         uint32 written = -1U;
         do {
@@ -111,11 +113,17 @@ void SwappingThread::Run()
         assert(written != -1U);
         debug(SWAPPING_THREAD, "Writing content of PPN %ld to SPN %zu\n", ppn_to_evict, spn);
 
-        if(inverted_page_table[ppn_to_evict].empty())
-        {
-          inverted_page_table.erase(ppn_to_evict);
-          PageManager::instance()->freePPN(ppn_to_evict);
+        if (!inverted_page_table[ppn_to_evict].empty()){
+          for (SwapMemoryMapping map : inverted_page_table[ppn_to_evict]){
+            PageTableEntry* pte = resolveInverseMapping(map);
+
+            debug(SWAPPING_THREAD, "Mapping %d %d\n", pte[map.pti_].page_ppn, map.pml4i_);
+          }
+
         }
+        assert(inverted_page_table[ppn_to_evict].empty());
+
+        eraseAndFreeFromIPT(ppn_to_evict);
 
       } else {
         uint32 read = -1U;
@@ -284,6 +292,8 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
 }
 
 void SwappingThread::insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping) {
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while inserting!");
+  debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %zu with PML4 %zu.\n", ppn, mapping.arch_mem_->page_map_level_4_);
   insertIntoInvertedPageTable(ppn, mapping.arch_mem_, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_);
 }
 
@@ -294,6 +304,7 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
   {
     inverted_page_table[ppn] = ustl::list<SwapMemoryMapping>();
   }
+  //assert(inverted_page_table[ppn].empty());
   inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
 }
 
@@ -311,6 +322,7 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
   {
     if(ipt_entry.arch_mem_ == arch_mem)
     {
+      debug(SWAPPING_THREAD, "Removing Mapping %d\n", ppn);
       mapping_list.remove(ipt_entry);
       break;
     }
@@ -320,6 +332,7 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
 
 void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
   assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
+
   if(inverted_page_table[ppn].empty())
   {
     inverted_page_table.erase(ppn);
@@ -368,6 +381,7 @@ void SwappingThread::removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem) {
   {
     if(mapping.arch_mem_->page_map_level_4_ == arch_mem->page_map_level_4_)
     {
+      debug(SWAPPING_THREAD, "Removing SPN from swap device %ld.\n", spn);
       mapping_list.remove(mapping);
       break;
     }
