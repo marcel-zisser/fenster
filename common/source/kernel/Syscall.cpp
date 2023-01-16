@@ -1418,7 +1418,7 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
       shm_obj->getReferencesLock().release();
     }
 
-  } else if(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS){
+  } else if(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS || mem_obj->getFileObj() != nullptr){
       
       debug(SHARED_MEM, "freeing %d pages from %ld\n", pages_to_free, mem_obj->getPPNsToFree().size());
       for(auto ppn : mem_obj->getPPNsToFree()){
