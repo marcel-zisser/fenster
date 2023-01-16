@@ -89,10 +89,11 @@ void SwappingThread::Run()
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
           debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
+          //assert(pte[mapping.pti_].swapped == 0);
           if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
           {
-            insertIntoSwapDeviceMap(spn, mapping);resolveInverseMapping(mapping);
             pte[mapping.pti_].present = 0;
+            insertIntoSwapDeviceMap(spn, mapping);resolveInverseMapping(mapping);
             pte[mapping.pti_].page_ppn = spn;
             pte[mapping.pti_].swapped = 1;
             removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
@@ -147,12 +148,12 @@ void SwappingThread::Run()
               pte[mapping.pti_].swapped == 1 &&
               pte[mapping.pti_].page_ppn == request.spn)
           {
-            insertIntoInvertedPageTable(request.ppn, mapping);
             pte[mapping.pti_].page_ppn = request.ppn;
             pte[mapping.pti_].swapped = 0;
             pte[mapping.pti_].user_access = 1;
-            pte[mapping.pti_].present = 1;
+            insertIntoInvertedPageTable(request.ppn, mapping);
             removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
+            pte[mapping.pti_].present = 1;
           }
 
           mapping.arch_mem_->getArchMemoryLock().release();
@@ -293,6 +294,8 @@ void SwappingThread::freeSPN(uint32 swap_page_number, uint32 page_size) {
 
 void SwappingThread::insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping) {
   assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while inserting!");
+  PageTableEntry* pte = resolveInverseMapping(mapping);
+  assert(pte[mapping.pti_].swapped==0);
   debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %zu with PML4 %zu.\n", ppn, mapping.arch_mem_->page_map_level_4_);
   insertIntoInvertedPageTable(ppn, mapping.arch_mem_, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_);
 }
@@ -300,6 +303,9 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping m
 void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti) {
   assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while inserting!");
   debug(SWAPPING_THREAD, "Inserting physical memory mapping for PPN %zu with PML4 %zu.\n", ppn, arch_mem->page_map_level_4_);
+  auto mapping = SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti);
+  PageTableEntry* pte = resolveInverseMapping(mapping);
+  assert(pte[mapping.pti_].swapped==0);
   if(inverted_page_table.count(ppn) == 0)
   {
     inverted_page_table[ppn] = ustl::list<SwapMemoryMapping>();
@@ -403,8 +409,11 @@ ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getSwapDeviceM
 }
 
 SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti)
-      : arch_mem_(arch_mem), pml4i_(pml4i), pdpti_(pdpti), pdi_(pdi), pti_(pti)
-{}
+      :  pml4i_(pml4i), pdpti_(pdpti), pdi_(pdi), pti_(pti)
+{
+
+  arch_mem_ = arch_mem;
+}
 
 bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
   return arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
