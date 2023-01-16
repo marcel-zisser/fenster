@@ -83,8 +83,10 @@ void SwappingThread::Run()
         }
 
         size_t spn = allocSPN();
-        debug(SWAPPING_THREAD, "Started MappingUpdate %zu.\n", ppn_to_evict);
-        for(auto mapping: inverted_page_table[ppn_to_evict])
+        debug(SWAPPING_THREAD, "Started MappingUpdate %zu size %lu.\n", ppn_to_evict, inverted_page_table[ppn_to_evict].size());
+
+        auto copy_IPT = inverted_page_table[ppn_to_evict];
+        for(auto mapping: copy_IPT)
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
@@ -98,9 +100,9 @@ void SwappingThread::Run()
             pte[mapping.pti_].swapped = 1;
             removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
           }
+          //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
           mapping.arch_mem_->getArchMemoryLock().release();
         }
-        inverted_page_table[ppn_to_evict].clear();
         debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
         // TODO writing to early -> but moving this causes invalid op code assert
         uint32 written = -1U;
@@ -118,7 +120,8 @@ void SwappingThread::Run()
           for (SwapMemoryMapping map : inverted_page_table[ppn_to_evict]){
             PageTableEntry* pte = resolveInverseMapping(map);
 
-            debug(SWAPPING_THREAD, "Mapping %d %d\n", pte[map.pti_].page_ppn, map.pml4i_);
+            debug(SWAPPING_THREAD, "NFP %p %d %d %ld\n", pte , pte[map.pti_].page_ppn, pte[map.pti_].swapped , map.pml4i_);
+            debug(SWAPPING_THREAD, "NFP COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[map.pti_].cow, map.pml4i_, map.pdpti_, map.pdi_, map.pti_, map.arch_mem_);
           }
 
         }
@@ -139,7 +142,8 @@ void SwappingThread::Run()
 
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
         // This is the swap in case
-        for(auto mapping : swap_device_map_[request.spn]) {
+        auto copy_SwapDevice = swap_device_map_[request.spn];
+        for(auto mapping : copy_SwapDevice) {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry *pte = resolveInverseMapping(mapping);
           // maybe assert this

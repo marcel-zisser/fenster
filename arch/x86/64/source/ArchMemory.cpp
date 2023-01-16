@@ -28,6 +28,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  debug(SWAPPING_THREAD, "CCTor Parent: %p ArchMem %p\n", &parent_arch_memory ,this);
   // TODO TUTOR [SWAP] I recommend the PreAllocator object!
   page_map_level_4_ = PageManager::instance()->allocPPN();
   ustl::list<uint32> reservedPPNs;
