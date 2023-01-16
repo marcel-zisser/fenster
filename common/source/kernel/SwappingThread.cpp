@@ -320,7 +320,13 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
   {
     inverted_page_table[ppn] = ustl::list<SwapMemoryMapping>();
   }
-  //assert(inverted_page_table[ppn].empty());
+  for (auto mapping_list : inverted_page_table[ppn]){
+    if (mapping_list.arch_mem_ == arch_mem){
+      size_t shifted = pti << 12 | pdi << 21 | pdpti << 30 | (size_t)pml4i << 39;
+      debug(SWAPPING_THREAD, "VPN %zx\n", (void*)shifted);
+    }
+    assert(mapping_list.arch_mem_ != arch_mem);
+  }
   inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
 }
 
