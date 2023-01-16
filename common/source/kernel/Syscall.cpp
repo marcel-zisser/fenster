@@ -648,7 +648,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
-  size_t page_for_args = 0;
+  PagePreallocator preallocator(1);
   size_t virtual_page = 0;
   bool vpn_mapped = false;
   void* top_of_virtual_page = nullptr;
@@ -689,8 +689,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(1);
 
-  page_for_args = PageManager::instance()->allocPPN();
-
   current_process->getThreadMapLock().acquire();
   for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
     joiner->signal();
@@ -703,7 +701,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
-  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
+  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(preallocator.peekLastPage());
   //leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
   //copying arguments to the page
@@ -734,7 +732,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   new_loader->arch_memory_.getArchMemoryLock().release();
 
-  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
+  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, &preallocator, 1);
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));

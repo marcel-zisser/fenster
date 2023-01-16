@@ -10,6 +10,7 @@
 #include "UserProcess.h"
 #include "SwappingThread.h"
 #include "VfsSyscall.h"
+#include "PagePreallocator.h"
 
 PageMapLevel4Entry kernel_page_map_level_4[PAGE_MAP_LEVEL_4_ENTRIES] __attribute__((aligned(0x1000)));
 PageDirPointerTableEntry kernel_page_directory_pointer_table[2 * PAGE_DIR_POINTER_TABLE_ENTRIES] __attribute__((aligned(0x1000)));
@@ -270,14 +271,10 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
   return true;
 }
 
-bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, bool shared)
+bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, uint64 user_access, bool shared)
 {
-  debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
+  // debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
-
-  uint32 pdpt_ppn = PageManager::instance()->allocPPN();
-  uint32 pd_ppn = PageManager::instance()->allocPPN();
-  uint32 pt_ppn = PageManager::instance()->allocPPN();
 
   // TODO TUTOR [SWAP] ScopeLocks + It might not even be possible to always acquire the lock here,
   //  consider stacks and the heap (you'll have to release locks guarding the conditions that you are trying to map pages on)
@@ -290,30 +287,25 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
 
   if (m.pdpt_ppn == 0)
   {
-    m.pdpt_ppn = pdpt_ppn;
+    m.pdpt_ppn = preallocator->popPage();
     insert<PageMapLevel4Entry>((pointer) m.pml4, m.pml4i, m.pdpt_ppn, 1, 0, 1, 1);
-  } else {
-    PageManager::instance()->freePPN(pdpt_ppn);
   }
 
   if (m.pd_ppn == 0)
   {
-    m.pd_ppn = pd_ppn;
+    m.pd_ppn = preallocator->popPage();;
     insert<PageDirPointerTablePageDirEntry>(getIdentAddressOfPPN(m.pdpt_ppn), m.pdpti, m.pd_ppn, 1, 0, 1, 1);
-  } else {
-    PageManager::instance()->freePPN(pd_ppn);
   }
 
   if (m.pt_ppn == 0)
   {
-    m.pt_ppn = pt_ppn;
+    m.pt_ppn = preallocator->popPage();
     insert<PageDirPageTableEntry>(getIdentAddressOfPPN(m.pd_ppn), m.pdi, m.pt_ppn, 1, 0, 1, 1);
-  } else {
-    PageManager::instance()->freePPN(pt_ppn);
   }
 
   if (m.page_ppn == 0)
   {
+    size_t physical_page = preallocator->popLastPage();
     if(!shared)
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
     auto inserted = insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
@@ -607,7 +599,7 @@ bool ArchMemory::handleCOW(size_t address) {
 
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)
   {
-    arch_memory_lock_.release();
+    getArchMemoryLock().release();
     SwappingThread::instance()->getSwapDeviceMapLock().release();
     SwappingThread::instance()->getIPTLock().release();
     SwappingThread::instance()->getSwappingLock().release();
@@ -620,7 +612,7 @@ bool ArchMemory::handleCOW(size_t address) {
     mapping.pt[mapping.pti].writeable = 1;
 
     mapping.pt[mapping.pti].present = 1;
-    arch_memory_lock_.release();
+    getArchMemoryLock().release();
     SwappingThread::instance()->getSwapDeviceMapLock().release();
     SwappingThread::instance()->getIPTLock().release();
     SwappingThread::instance()->getSwappingLock().release();

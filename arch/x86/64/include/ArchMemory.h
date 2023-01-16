@@ -5,6 +5,7 @@
 #include "paging-definitions.h"
 #include "Mutex.h"
 #include "ulist.h"
+#include "PagePreallocator.h"
 
 class ArchMemoryMapping
 {
@@ -47,7 +48,7 @@ public:
  * Privilege Mechanism
  */
   __attribute__((warn_unused_result)) bool
-    mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, bool shared = false);
+    mapPage(uint64 virtual_page, PagePreallocator* preallocator, uint64 user_access, bool shared = false);
 
 /**
  * removes the mapping to a virtual_page by marking its PTE Entry as non valid

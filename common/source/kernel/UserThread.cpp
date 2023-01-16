@@ -220,7 +220,8 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
-  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+  PagePreallocator preallocator(4);
+  size_t stack_physical_page = preallocator.peekLastPage();
 
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
@@ -235,9 +236,9 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   }
   loader_->arch_memory_.getArchMemoryLock().release();
 
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), &preallocator, 1);
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-  debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page_);
+  // debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page);
   // Set reserved and guard ranges after vpn has for sure been mapped
   reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
   reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;
@@ -249,7 +250,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
         getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
 
-  size_t* stack_pointer = moveStackForLockAttributes(stack_physical_page_);
+  size_t* stack_pointer = moveStackForLockAttributes(stack_physical_page);
 
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
                                    (void*)stack_pointer, getKernelStackStartPointer());
