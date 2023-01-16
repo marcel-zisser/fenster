@@ -636,7 +636,6 @@ bool ArchMemory::handleCOW(size_t address) {
     if(!(mapping.pt[mapping.pti].shared || mapping.pt[mapping.pti].map_private)){
       SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
       SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
-      SwappingThread::instance()->eraseAndFreeFromIPT(mapping.pt[mapping.pti].page_ppn);
     }
     auto new_entry = getIdentAddressOfPPN(ppn);
     auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
