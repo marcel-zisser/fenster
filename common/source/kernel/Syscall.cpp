@@ -648,7 +648,7 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
-  PagePreallocator preallocator(1);
+  PagePreallocator preallocator(4);
   size_t virtual_page = 0;
   bool vpn_mapped = false;
   void* top_of_virtual_page = nullptr;
