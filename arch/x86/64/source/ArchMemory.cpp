@@ -207,6 +207,7 @@ bool ArchMemory::checkAndRemovePT(pointer map_ptr, uint64 index)
 
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
+  //return true;
   assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when unmapping a page!");
   assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "Swap Device Map should be locked by calling thread when unmapping a page!");
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");

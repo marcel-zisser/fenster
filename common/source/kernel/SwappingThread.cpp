@@ -88,7 +88,7 @@ void SwappingThread::Run()
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
-          debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
+          //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
           //assert(pte[mapping.pti_].swapped == 0);
           if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
           {
