@@ -20,6 +20,8 @@ typedef struct {
     size_t spn;
     size_t ppn;
     Condition& swapping_done_;
+    uint32* return_ppn;
+
 } SwapRequest;
 
 class SwapMemoryMapping
@@ -41,11 +43,12 @@ class SwappingThread : public Thread
   public:
       static SwappingThread *instance();
 
-      void requestSwapOut(Condition &swapping_done);
+      void requestSwapOut(Condition &swapping_done, uint32* return_ppn);
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
+      void removeFromInvertedPageTableInternal(size_t ppn, ArchMemory *arch_mem);
       size_t getRefCountFromIPT(size_t ppn);
       void insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping);
       void insertIntoSwapDeviceMap(size_t spn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
@@ -82,7 +85,7 @@ class SwappingThread : public Thread
 
       BDVirtualDevice* swapping_device_;
       size_t number_of_swap_pages_;
-      ustl::list<SwapRequest> swap_request_list_;
+      ustl::list<SwapRequest>  swap_request_list_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> swap_device_map_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> inverted_page_table;
 

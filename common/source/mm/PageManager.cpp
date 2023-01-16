@@ -229,7 +229,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
       } else {
         Condition swapping_done(&SwappingThread::instance()->getSwappingLock(), "PageManager::swapping_done");
         SwappingThread::instance()->getSwappingLock().acquire();
-        SwappingThread::instance()->requestSwapOut(swapping_done);
+        SwappingThread::instance()->requestSwapOut(swapping_done, &found);
         SwappingThread::instance()->getSwappingActive().signal();
         swapping_done.waitAndRelease();
       }
