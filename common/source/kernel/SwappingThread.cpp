@@ -127,7 +127,13 @@ void SwappingThread::Run()
         }
         assert(inverted_page_table[ppn_to_evict].empty());
 
-        eraseAndFreeFromIPT(ppn_to_evict);
+        if(inverted_page_table[ppn_to_evict].empty())
+        {
+          inverted_page_table.erase(ppn_to_evict);
+        }
+
+        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+        *request.return_ppn = ppn_to_evict;
 
       } else {
         uint32 read = -1U;
@@ -178,9 +184,9 @@ void SwappingThread::Run()
   }
 }
 
-void SwappingThread::requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock) {
+void SwappingThread::requestSwapOut(uint32*return_ppn, Condition &swapping_done, Mutex &local_swapping_lock) {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({-1ULL, -1ULL, nullptr, swapping_done, local_swapping_lock});
+  swap_request_list_.push_back({-1ULL, -1ULL, return_ppn, swapping_done, local_swapping_lock});
   // OOMKiller::instance()->getKeepAliveList().push_back(pid);
 }
 
