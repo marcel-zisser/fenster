@@ -624,6 +624,7 @@ bool ArchMemory::handleCOW(size_t address) {
     SwappingThread::instance()->getSwapDeviceMapLock().release();
     SwappingThread::instance()->getIPTLock().release();
     SwappingThread::instance()->getSwappingLock().release();
+    PageManager::instance()->freePPN(ppn);
     return true;
   }
 
