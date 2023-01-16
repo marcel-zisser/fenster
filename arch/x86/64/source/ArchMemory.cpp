@@ -29,6 +29,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  debug(SWAPPING_THREAD, "CCTor Parent: %p ArchMem %p\n", &parent_arch_memory ,this);
   // TODO TUTOR [SWAP] I recommend the PreAllocator object!
   page_map_level_4_ = PageManager::instance()->allocPPN();
   ustl::list<uint32> reservedPPNs;
@@ -208,6 +209,7 @@ bool ArchMemory::checkAndRemovePT(pointer map_ptr, uint64 index)
 
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
+  //return true;
   assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when unmapping a page!");
   assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "Swap Device Map should be locked by calling thread when unmapping a page!");
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
@@ -626,7 +628,6 @@ bool ArchMemory::handleCOW(size_t address) {
     if(!(mapping.pt[mapping.pti].shared || mapping.pt[mapping.pti].map_private)){
       SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
       SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
-      SwappingThread::instance()->eraseAndFreeFromIPT(mapping.pt[mapping.pti].page_ppn);
     }
     auto new_entry = getIdentAddressOfPPN(ppn);
     auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);

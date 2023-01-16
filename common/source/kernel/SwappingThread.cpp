@@ -83,23 +83,26 @@ void SwappingThread::Run()
         }
 
         size_t spn = allocSPN();
-        debug(SWAPPING_THREAD, "Started MappingUpdate %zu.\n", ppn_to_evict);
-        for(auto mapping: inverted_page_table[ppn_to_evict])
+        debug(SWAPPING_THREAD, "Started MappingUpdate %zu size %lu.\n", ppn_to_evict, inverted_page_table[ppn_to_evict].size());
+
+        auto copy_IPT = inverted_page_table[ppn_to_evict];
+        for(auto mapping: copy_IPT)
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry* pte = resolveInverseMapping(mapping);
-          debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
-
-          assert (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0);
-          pte[mapping.pti_].present = 0;
-          insertIntoSwapDeviceMap(spn, mapping);
-          pte[mapping.pti_].page_ppn = spn;
-          pte[mapping.pti_].swapped = 1;
-          removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
-
+          //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
+          //assert(pte[mapping.pti_].swapped == 0);
+          if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
+          {
+            pte[mapping.pti_].present = 0;
+            insertIntoSwapDeviceMap(spn, mapping);
+            pte[mapping.pti_].page_ppn = spn;
+            pte[mapping.pti_].swapped = 1;
+            removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
+          }
+          //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
           mapping.arch_mem_->getArchMemoryLock().release();
         }
-        inverted_page_table[ppn_to_evict].clear();
         debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
         // TODO writing to early -> but moving this causes invalid op code assert
         uint32 written = -1U;
@@ -117,13 +120,20 @@ void SwappingThread::Run()
           for (SwapMemoryMapping map : inverted_page_table[ppn_to_evict]){
             PageTableEntry* pte = resolveInverseMapping(map);
 
-            debug(SWAPPING_THREAD, "Mapping %d %d\n", pte[map.pti_].page_ppn, map.pml4i_);
+            debug(SWAPPING_THREAD, "NFP %p %d %d %ld\n", pte , pte[map.pti_].page_ppn, pte[map.pti_].swapped , map.pml4i_);
+            debug(SWAPPING_THREAD, "NFP COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[map.pti_].cow, map.pml4i_, map.pdpti_, map.pdi_, map.pti_, map.arch_mem_);
           }
 
         }
         assert(inverted_page_table[ppn_to_evict].empty());
 
-        eraseAndFreeFromIPT(ppn_to_evict);
+        if(inverted_page_table[ppn_to_evict].empty())
+        {
+          inverted_page_table.erase(ppn_to_evict);
+        }
+
+        memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
+        *request.return_ppn = ppn_to_evict;
 
       } else {
         // This is the swap in case
@@ -138,7 +148,8 @@ void SwappingThread::Run()
         assert(read != -1U);
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
 
-        for(auto mapping : swap_device_map_[request.spn]) {
+        auto copy_SwapDevice = swap_device_map_[request.spn];
+        for(auto mapping : copy_SwapDevice) {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry *pte = resolveInverseMapping(mapping);
           // maybe assert this
@@ -171,9 +182,9 @@ void SwappingThread::Run()
   }
 }
 
-void SwappingThread::requestSwapOut(Condition &swapping_done, Mutex &local_swapping_lock) {
+void SwappingThread::requestSwapOut(uint32*return_ppn, Condition &swapping_done, Mutex &local_swapping_lock) {
   assert(getSwappingLock().heldBy() == currentThread);
-  swap_request_list_.push_back({-1ULL, -1ULL, nullptr, swapping_done, local_swapping_lock});
+  swap_request_list_.push_back({-1ULL, -1ULL, return_ppn, swapping_done, local_swapping_lock});
   // OOMKiller::instance()->getKeepAliveList().push_back(pid);
 }
 
