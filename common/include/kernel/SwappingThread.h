@@ -82,6 +82,9 @@ class SwappingThread : public Thread
       PRAMetaData *getPRAMetaData();
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getSwapDeviceMap();
 
+      static size_t SWAP_OUTS;
+      static size_t SWAP_INS;
+
     void printBitmap()
     {
       swap_usage_table_->bmprint();

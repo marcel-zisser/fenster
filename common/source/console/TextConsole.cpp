@@ -45,7 +45,7 @@ TextConsole::TextConsole(uint32 num_terminals) :
 
 uint32 TextConsole::consoleGetNumRows() const
 {
-  return 25;
+  return 24;
 }
 
 uint32 TextConsole::consoleGetNumColumns() const

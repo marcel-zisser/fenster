@@ -13,6 +13,8 @@
 #include "AgingPRA.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
+size_t SwappingThread::SWAP_OUTS = 0;
+size_t SwappingThread::SWAP_INS = 0;
 
 SwappingThread::SwappingThread() :
         Thread(nullptr, "SwappingThread", Thread::KERNEL_THREAD),
@@ -136,7 +138,7 @@ void SwappingThread::Run()
 
         memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
         *request.return_ppn = ppn_to_evict;
-
+        SWAP_OUTS++;
       } else {
         if (swap_device_map_[request.spn].size() == 0){
           PageManager::instance()->freePPN(request.ppn);
@@ -182,6 +184,7 @@ void SwappingThread::Run()
 
           mapping.arch_mem_->getArchMemoryLock().release();
         }
+        SWAP_INS++;
       }
       getSwapDeviceMapLock().release();
       getIPTLock().release();
