@@ -1217,6 +1217,7 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   ScopeLock lock(currentProcess->getMmapObjectsLock());
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
+  // TODO: transform mmapobjects list to a map with key -> startaddr | value -> pointer to mmap obj
   for(auto mem_obj : currentProcess->getMmapObjects()){
     mem_obj->getPageMapLock().acquire();
     debug(SHARED_MEM, "%p <= %p < %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
@@ -1246,11 +1247,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
 
       old_start_addr = mem_obj->getStartAddress();
       old_end_addr = mem_obj->getEndAddress();
-
-      // TODO: what if we aren't unmapping the whole mem_obj, but only a section??? should we still write the whole mapping back?
-      if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
-        mem_obj->writeToFile();
-      }
 
       debug(SHARED_MEM, "BEFORE COPY AND ERASE\n");
       ustl::string shared_ppns_str("");
@@ -1283,12 +1279,21 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
       SwappingThread::instance()->getIPTLock().release();
       SwappingThread::instance()->getSwappingLock().release();
       
+      size_t write_to_file_len = 0;
+
       // copy pages which should get freed from shared_ppns_ into ppns_to_free
       for(auto it = mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE; 
                it < mem_obj->getPageMap().begin() + offset_from_start_addr / PAGE_SIZE + pages_to_unmap; it++){
       
         mem_obj->getPPNsToFree().push_back(it->second);
+        write_to_file_len += PAGE_SIZE;
       }
+
+            // TODO: what if we aren't unmapping the whole mem_obj, but only a section??? should we still write the whole mapping back?
+      if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
+        mem_obj->writeToFile(offset_from_start_addr, write_to_file_len);
+      }
+
 
       if(offset_from_start_addr == 0){ // unmap front section
         unmapping_position = -1;

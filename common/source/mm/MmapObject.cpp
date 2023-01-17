@@ -231,11 +231,18 @@ Mutex &MmapObject::getPageMapLock(){
     return page_map_lock_;
 }
 
-void MmapObject::writeToFile(){
+void MmapObject::writeToFile(size_t offset, size_t length){
     assert((shm_obj_ == nullptr && file_obj_ != nullptr) && "file object shouldn't be a nullptr!");
     if(getFlags() & MmapObject::MAP_SHARED){
+        assert(offset % PAGE_SIZE == 0 && "offset should be page aligned");
+        size_t vpn = (getStartAddress() + offset) / PAGE_SIZE;
+
+        // TOOD: only write back pages which are not -1
+        if(page_map_.at(vpn) == (size_t)-1){
+            return;
+        }
         // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
-        size_t ret = file_obj_->getFile()->write((char*)getStartAddress(), getRealLength(), -getRealLength() + getOffset());
+        size_t ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, length, -getRealLength() + getOffset());
         file_obj_->getFile()->flush();
         debug(SHARED_MEM, "wrote: %ld %s\n", ret, getStartAddress());
     }

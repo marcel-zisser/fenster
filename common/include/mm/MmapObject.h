@@ -53,7 +53,7 @@ public:
 
     ArchMemory* arch_mem_;
 
-    void writeToFile();
+    void writeToFile(size_t offset, size_t length);
 
 private:
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj, DescriptorDecryptor* decriptor);
