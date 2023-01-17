@@ -227,11 +227,12 @@ uint32 PageManager::allocPPN(uint32 page_size)
         OOMKiller::instance()->getOomKillerStart().signal();
         OOMKiller::instance()->getOomKillerDone().waitAndRelease();
       } else {
-        Mutex local_swapping_lock("Local Swapping Lock");
-        local_swapping_lock.acquire();
-        Condition swapping_done(&local_swapping_lock, "PageManager::swapping_done");
+        auto currentUserThread = (UserThread*) currentThread;
+        //Mutex local_swapping_lock("Local Swapping Lock");
+        currentUserThread->userthread_swapping_lock.acquire();
+        Condition swapping_done(&currentUserThread->userthread_swapping_lock, "PageManager::swapping_done");
         SwappingThread::instance()->getSwappingLock().acquire();
-        SwappingThread::instance()->requestSwapOut(&found, swapping_done, local_swapping_lock);
+        SwappingThread::instance()->requestSwapOut(&found, swapping_done, currentUserThread->userthread_swapping_lock);
         SwappingThread::instance()->getSwappingActive().signal();
         SwappingThread::instance()->getSwappingLock().release();
         swapping_done.waitAndRelease();
@@ -248,7 +249,7 @@ uint32 PageManager::allocPPN(uint32 page_size)
   const char* page_modified = (const char*)memnotchr(page_ident_addr, 0xFF, page_size);
   if(page_modified)
   {
-    debug(PM, "Detected use-after-free for PPN %x at offset %zx\n", found, page_modified - page_ident_addr);
+    debug(PM, "Detected use-after-free for PPN %lu at offset %zx\n", found, page_modified - page_ident_addr);
     assert(!page_modified && "Page modified after free");
   }
 

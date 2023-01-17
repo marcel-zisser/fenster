@@ -8,6 +8,7 @@
 #include "Syscall.h"
 #include "ArchThreads.h"
 #include "UserThread.h"
+#include "PageManager.h"
 
 extern "C" void arch_contextSwitch();
 
@@ -64,8 +65,13 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
 
   if (checkPageFaultIsValid(address, user, present, writing, switch_to_us))
   {
-    if (!currentThread->loader_->arch_memory_.handleSwapped(address) &&
-        !currentThread->loader_->arch_memory_.handleCOW(address))
+    uint64 ppn = PageManager::instance()->allocPPN();
+    // MOVE THIS INTO ONE 
+    if (currentThread->loader_->arch_memory_.handleSwapped(address, ppn)){
+      return;
+    }
+    if (//!currentThread->loader_->arch_memory_.handleSwapped(address) &&
+            !currentThread->loader_->arch_memory_.handleCOW(address, ppn))
     {
       currentThread->loader_->loadPage(address, writing);
     }

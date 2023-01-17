@@ -26,6 +26,8 @@ Loader::Loader(ssize_t fd) :
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
+  brk_addr_(parent_loader.brk_addr_),
+  shm_addr_(parent_loader.shm_addr_),
   fd_(fd),
   hdr_(nullptr),
   phdrs_(),
@@ -71,6 +73,7 @@ Loader* Loader::copyLoader(Loader *parent_loader, ssize_t fd)
 
 void Loader::loadPage(pointer virtual_address, bool writing)
 {
+  pointer local_virt_addr = virtual_address;
   const pointer virt_page_start_addr = virtual_address & ~(PAGE_SIZE - 1);
   const pointer virt_page_end_addr = virt_page_start_addr + PAGE_SIZE;
   debug(LOADER, "Loader:loadPage: Request to load the page %ld for address %p.\n", (virt_page_start_addr / PAGE_SIZE), (void*)virtual_address);
@@ -254,6 +257,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   }
 
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
+  assert(local_virt_addr == virtual_address);
 }
 
 bool Loader::readFromBinary (char* buffer, l_off_t position, size_t length)

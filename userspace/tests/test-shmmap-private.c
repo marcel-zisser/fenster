@@ -2,10 +2,26 @@
 #include "mman.h"
 #include "fcntl.h"
 #include "tests/test-suite.h"
+#include "wait.h"
 
+void private();
 
 int main(){
-   int pid = fork();
+     int pid = fork();
+
+     if(!pid){
+          private();
+          exit(0);
+     } else {
+          int ret;
+          waitpid(pid, &ret, NULL);
+          assert(ret == 0 && "test-shmmap-private returned wrong exit code");
+     }
+    printf("private finished successfully\n");
+}
+
+void private(){
+     int pid = fork();
 
    if(!pid){
         sleep(1);

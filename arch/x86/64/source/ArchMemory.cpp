@@ -28,6 +28,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
+  debug(SWAPPING_THREAD, "CCTor Parent: %p ArchMem %p\n", &parent_arch_memory ,this);
   // TODO TUTOR [SWAP] I recommend the PreAllocator object!
   page_map_level_4_ = PageManager::instance()->allocPPN();
   ustl::list<uint32> reservedPPNs;
@@ -207,6 +208,7 @@ bool ArchMemory::checkAndRemovePT(pointer map_ptr, uint64 index)
 
 bool ArchMemory::unmapPage(uint64 virtual_page)
 {
+  //return true;
   assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread) && "IPT should be locked by calling thread when unmapping a page!");
   assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread) && "Swap Device Map should be locked by calling thread when unmapping a page!");
   assert(arch_memory_lock_.isHeldBy(currentThread) && "ArchMemory should be locked by calling thread when unmapping a page!");
@@ -595,14 +597,13 @@ size_t ArchMemory::getMappedPagesCount() {
   return page_counter;
 }
 
-bool ArchMemory::handleCOW(size_t address) {
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
-  uint64 ppn = PageManager::instance()->allocPPN();
+bool ArchMemory::handleCOW(size_t address, uint32 ppn) {
 
-  SwappingThread::instance()->getSwappingLock().acquire();
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  getArchMemoryLock().acquire();
+  assert(SwappingThread::instance()->getSwappingLock().isHeldBy(currentThread));
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread));
+  assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread));
+  assert(getArchMemoryLock().isHeldBy(currentThread));
+
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
   if (mapping.pt == nullptr || mapping.pt[mapping.pti].cow == 0)
@@ -628,14 +629,12 @@ bool ArchMemory::handleCOW(size_t address) {
     return true;
   }
 
-
   size_t number_of_references = SwappingThread::instance()->getRefCountFromIPT(mapping.pt[mapping.pti].page_ppn);
 
   if (number_of_references > 1) {
     if(!(mapping.pt[mapping.pti].shared || mapping.pt[mapping.pti].map_private)){
       SwappingThread::instance()->insertIntoInvertedPageTable(ppn, this, mapping.pml4i, mapping.pdpti, mapping.pdi, mapping.pti);
       SwappingThread::instance()->removeFromInvertedPageTable(mapping.pt[mapping.pti].page_ppn, this);
-      SwappingThread::instance()->eraseAndFreeFromIPT(mapping.pt[mapping.pti].page_ppn);
     }
     auto new_entry = getIdentAddressOfPPN(ppn);
     auto existing_entry = getIdentAddressOfPPN(mapping.page_ppn);
@@ -660,7 +659,7 @@ bool ArchMemory::handleCOW(size_t address) {
 
   mapping.pt[mapping.pti].present = 1;
 
-  arch_memory_lock_.release();
+  getArchMemoryLock().release();
   SwappingThread::instance()->getIPTLock().release();
   SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getSwappingLock().release();
@@ -668,41 +667,34 @@ bool ArchMemory::handleCOW(size_t address) {
 
 }
 
-bool ArchMemory::handleSwapped(size_t address) {
+bool ArchMemory::handleSwapped(size_t address, uint32 ppn) {
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
 
-  uint64 ppn = PageManager::instance()->allocPPN();
+
   SwappingThread::instance()->getSwappingLock().acquire();
-  arch_memory_lock_.acquire();
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  getArchMemoryLock().acquire();
+
   ArchMemoryMapping mapping = resolveMapping(address / PAGE_SIZE);
 
-  if (mapping.pt == nullptr || mapping.pt[mapping.pti].swapped == 0)
-  {
-    PageManager::instance()->freePPN(ppn);
-    arch_memory_lock_.release();
-    SwappingThread::instance()->getSwappingLock().release();
+  if (mapping.pt == nullptr || mapping.pt[mapping.pti].swapped == 0) {
     return false;
   }
 
-  while(mapping.pt[mapping.pti].swapped == 1 && mapping.pt[mapping.pti].present == 0) {
-    Mutex local_swapping_lock("Local Swapping Lock");
-    local_swapping_lock.acquire();
-    Condition swapping_done(&local_swapping_lock, "ArchMemory::swapping_done");
+  auto currentUserThread = (UserThread*) currentThread;
+  currentUserThread->userthread_swapping_lock.acquire();
+  Condition swapping_done(&currentUserThread->userthread_swapping_lock, "ArchMemory::swapping_done");
 
-    SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done, local_swapping_lock);
+  SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done, currentUserThread->userthread_swapping_lock);
 
-    SwappingThread::instance()->getSwappingActive().signal();
-    debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
-    arch_memory_lock_.release();
-    SwappingThread::instance()->getSwappingLock().release();
-    // TODO TUTOR [SWAP] move mutex to stack (change of swapping logic required?)
-    swapping_done.waitAndRelease();
-    SwappingThread::instance()->getSwappingLock().acquire();
-    arch_memory_lock_.acquire();
-    mapping = resolveMapping(address / PAGE_SIZE);
-  }
+  SwappingThread::instance()->getSwappingActive().signal();
+  debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());
   arch_memory_lock_.release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
   SwappingThread::instance()->getSwappingLock().release();
+  swapping_done.waitAndRelease();
 
   return true;
 }

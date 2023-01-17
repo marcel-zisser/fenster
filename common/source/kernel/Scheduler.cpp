@@ -17,6 +17,10 @@
 #include "Syscall.h"
 #include "ProcessRegistry.h"
 #include "Loader.h"
+#include "SwappingThread.h"
+#include "AgingPRA.h"
+#include "ArchMemory.h"
+#include "paging-definitions.h"
 
 ArchThreadRegisters *currentThreadRegisters;
 Thread *currentThread;
@@ -25,8 +29,11 @@ Scheduler *Scheduler::instance_ = 0;
 
 Scheduler *Scheduler::instance()
 {
-  if (unlikely(!instance_))
+  if (unlikely(!instance_)){
     instance_ = new Scheduler();
+    debug(SWAPPING_THREAD, "CREATED SCHEDULER\n");
+  }
+
   return instance_;
 }
 
@@ -58,14 +65,17 @@ uint32 Scheduler::schedule()
       if (user_thread_delay_rounds)
         continue;
 
-      if (((UserThread*)*it)->schedulable())
+      if (((UserThread*)*it)->schedulable()){
+        currentThread = *it;
+        age();
         break;
+      }
 
     } else if ((*it)->schedulable()) {
+      currentThread = *it;
       break;
     }
   }
-  currentThread = *it;
 
   if (user_threads_in_scheduler_ && user_thread_delay_rounds) {
     user_thread_delay_rounds--;
@@ -268,4 +278,58 @@ void Scheduler::printLockingInformation()
   }
   debug(LOCK, "Scheduler::printLockingInformation finished\n");
   unlockScheduling();
+}
+
+void Scheduler::age(){
+  for(size_t ppn = 1008; ppn < 2016; ppn++){
+    PRAMetaData data = SwappingThread::instance()->getPRAMetaData()[ppn];
+    if(!data.in_page_table_)
+      continue;
+    data.age_ = data.age_ >> 1;
+
+    SwappingThread::instance()->getPRAMetaData()[ppn] = data;
+  }
+
+  ArchMemory *am = &((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_;
+  auto *a_mem_pml4 = (PageMapLevel4Entry *) ArchMemory::getIdentAddressOfPPN(am->page_map_level_4_);
+  for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES / 2; pml4_counter++)
+  {
+
+    if (a_mem_pml4[pml4_counter].present && a_mem_pml4[pml4_counter].accessed == 1)
+    {
+      auto *a_mem_pdpt = (PageDirPointerTableEntry *) am->getIdentAddressOfPPN(a_mem_pml4[pml4_counter].page_ppn);
+      for (uint64 pdpt_counter = 0; pdpt_counter < PAGE_DIR_POINTER_TABLE_ENTRIES; pdpt_counter++)
+      {
+        if (a_mem_pdpt[pdpt_counter].pd.present && a_mem_pdpt[pdpt_counter].pd.accessed == 1)
+        {
+          auto *parent_pd = (PageDirEntry *) am->getIdentAddressOfPPN(a_mem_pdpt[pdpt_counter].pd.page_ppn);
+          for (uint64 pd_counter = 0; pd_counter < PAGE_DIR_ENTRIES; pd_counter++)
+          {
+
+            if (parent_pd[pd_counter].pt.present && parent_pd[pd_counter].pt.accessed == 1)
+            {
+              auto *parent_pt = (PageTableEntry *) am->getIdentAddressOfPPN(parent_pd[pd_counter].pt.page_ppn);
+              for (uint64 pt_counter = 0; pt_counter < PAGE_DIR_ENTRIES; pt_counter++)
+              {
+                if (parent_pt[pt_counter].present && parent_pt[pt_counter].accessed == 1)
+                {
+
+                  size_t ppn = parent_pt[pt_counter].page_ppn;
+                  PRAMetaData data = SwappingThread::instance()->getPRAMetaData()[ppn];
+                  // assert(data.in_page_table_ && "This shouldnt happen");
+
+                  data.age_ |= 0b10000000000;
+                  SwappingThread::instance()->getPRAMetaData()[ppn] = data;
+                  parent_pt[pt_counter].accessed = 0;
+                }
+              }
+              parent_pd[pd_counter].pt.accessed = 0;
+            }
+          }
+          a_mem_pdpt[pdpt_counter].pd.accessed = 0;
+        }
+      }
+      a_mem_pml4[pml4_counter].accessed = 0;
+    }
+  }
 }
