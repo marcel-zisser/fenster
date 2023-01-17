@@ -469,3 +469,34 @@ bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
 PRAMetaData *SwappingThread::getPRAMetaData(){
   return inverted_page_table_copy_;
 }
+
+void SwappingThread::resetSwapStats(){
+  SWAP_INS = 0;
+  SWAP_OUTS = 0;
+}
+
+void SwappingThread::swapPRA(){
+  getSwappingLock().acquire();
+  getIPTLock().acquire();
+  getSwapDeviceMapLock().acquire();
+  auto old_pra = current_pra_;
+
+  switch(old_pra->getPRA()){
+    case PageReplacementAlgorithm::PRAs::Random:
+      current_pra_ = new AgingPRA();
+      break;
+    case PageReplacementAlgorithm::PRAs::Aging:
+      current_pra_ = new RandomPRA();
+      break;
+
+    default:
+      break;
+  }
+
+  debug(SWAPPING_THREAD, "SWAPPED PRA TO %lu\n", current_pra_->getPRA());
+
+  delete old_pra;
+  getSwapDeviceMapLock().release();
+  getIPTLock().release();
+  getSwappingLock().release();
+}
