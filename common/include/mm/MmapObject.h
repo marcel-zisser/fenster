@@ -32,6 +32,7 @@ public:
     size_t getEndAddress();
     void setStartAddress(size_t addr);
     void setEndAddress(size_t addr);
+    void setLength(size_t len);
 
     int getProt();
     int getFlags();

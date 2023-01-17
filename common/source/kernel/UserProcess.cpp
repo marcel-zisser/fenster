@@ -200,7 +200,8 @@ void UserProcess::processExit(size_t exit_code) {
     if(map_obj->getProt() & MmapObject::PROT_WRITE && 
        map_obj->getDescriptor() != nullptr && 
        !(map_obj->getDescriptor()->getOflag() & O_RDONLY)){
-      map_obj->writeToFile(0, map_obj->getRealLength());
+      size_t length = map_obj->getRealLength();
+      map_obj->writeToFile(0, length);
     }
   }
   getMmapObjectsLock().release();

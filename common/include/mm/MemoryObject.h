@@ -11,7 +11,7 @@ public:
     virtual ~MemoryObject() = 0;
 
     size_t getLength();
-    void setLength(size_t length);
+    virtual void setLength(size_t length);
     virtual void ftruncate(size_t length);
 
     Mutex &getSharedPPNsLock();

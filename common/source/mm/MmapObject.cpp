@@ -177,6 +177,14 @@ void MmapObject::setEndAddress(size_t end_addr){
     addr_end_ = end_addr;
 }
 
+void MmapObject::setLength(size_t len){
+    page_aligned_length_ = len;
+
+    size_t remainder = len % PAGE_SIZE;
+    real_length_ = len + remainder;
+    // size_t pages_to_map = len / PAGE_SIZE + (remainder ? 1 : 0);
+}
+
 int MmapObject::getProt(){
     return prot_;
 }
@@ -237,13 +245,30 @@ void MmapObject::writeToFile(size_t offset, size_t length){
         assert(offset % PAGE_SIZE == 0 && "offset should be page aligned");
         size_t vpn = (getStartAddress() + offset) / PAGE_SIZE;
 
-        // TOOD: only write back pages which are not -1
-        if(page_map_.at(vpn) == (size_t)-1){
-            return;
-        }
         // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
-        size_t ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, length, -getRealLength() + getOffset());
-        file_obj_->getFile()->flush();
-        debug(SHARED_MEM, "wrote: %ld %s\n", ret, getStartAddress());
+        if(length > file_obj_->getFile()->getSize()){
+            length = file_obj_->getFile()->getSize();
+        }
+
+        while((int)length > 0){
+            debug(SHARED_MEM, "vpn: %ld ppn: %ld len: %ld\n", vpn, page_map_.at(vpn), length);
+            if(page_map_.at(vpn) == (size_t)-1)
+            {
+                vpn++;
+                length -= PAGE_SIZE;
+                offset += PAGE_SIZE;
+                continue;
+            }
+            debug(SHARED_MEM, "writing %p, %ld, %ld\n", getStartAddress() + offset, length, -length + getOffset());
+            size_t actual_writing_bytes = length;
+            if(length >= PAGE_SIZE){
+                actual_writing_bytes = PAGE_SIZE;
+            }
+            int32 ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, actual_writing_bytes, -actual_writing_bytes + getOffset()); 
+            length -= PAGE_SIZE;
+            offset += PAGE_SIZE;
+            debug(SHARED_MEM, "remaining: %ld, written: %d\n", length, ret);
+            vpn++;
+        }
     }
 }
