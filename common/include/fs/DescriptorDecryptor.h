@@ -10,6 +10,7 @@
 #define SWEB_LOCALFD_H
 
 class UserProcess;
+class SharedMemoryObject;
 
 class DescriptorDecryptor {
 public:

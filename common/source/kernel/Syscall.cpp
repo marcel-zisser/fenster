@@ -1161,7 +1161,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
       debug(SHARED_MEM, "global fd: %d\n", decryptor->getGlobalFd());
       FileDescriptor* fdesc = VfsSyscall::getFileDescriptor(decryptor->getGlobalFd());
       // fdesc->getFile()->getSize()
-      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, fdesc);
+      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, fdesc, decryptor);
     } else {
       shm_obj = decryptor->getShmObject();
       
@@ -1174,7 +1174,7 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
       shm_obj->getReferencesLock().acquire();
       shm_obj->increaseReferenceCount();
       shm_obj->getReferencesLock().release();
-      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj);
+      mmap_obj = new MmapObject(currentLoader->shm_addr_, length, prot, flags, fd, offset, shm_obj, decryptor);
     }
   }
 

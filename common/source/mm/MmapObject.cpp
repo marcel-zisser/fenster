@@ -9,32 +9,35 @@
 #include "ArchMemory.h"
 #include "FileDescriptor.h"
 #include "File.h"
+#include "DescriptorDecryptor.h"
 
 
 MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset) : page_map_lock_("mmapobj::page_map_lock")
 {
     assert(flags & MAP_ANONYMOUS && "dont call this constructor if you don't have an anonymous object");
     debug(SHARED_MEM, "Creating anonymous map\n");
-    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, nullptr);
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, nullptr, nullptr);
 }
 
-MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj)
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, DescriptorDecryptor *descriptor)
                       : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), page_map_lock_("MmapObj::page_map_lock_")
 {
     assert(!(flags & MAP_ANONYMOUS) && shm_obj != nullptr && "dont call this constructor if you don't have an shm_obj object");
     debug(SHARED_MEM, "Creating shm_obj map\n");
-    new (this) MmapObject(addr, length, prot, flags, -1, offset, shm_obj, nullptr);
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, shm_obj, nullptr, descriptor);
 }
 
-MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset, FileDescriptor* file_obj) : page_map_lock_("mmapobj::page_map_lock")
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd __attribute__((unused)), size_t offset, FileDescriptor* file_obj, DescriptorDecryptor *descriptor) : page_map_lock_("mmapobj::page_map_lock")
 {
     assert(!(flags & MAP_ANONYMOUS) && file_obj != nullptr && "dont call this constructor if you don't have an file_obj object");
     debug(SHARED_MEM, "Creating file_obj map %p\n", file_obj);
-    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, file_obj);
+    new (this) MmapObject(addr, length, prot, flags, -1, offset, nullptr, file_obj, descriptor);
 }
 
-MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj)
-                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), shm_obj_(shm_obj), file_obj_(file_obj), real_length_(length), page_map_lock_("MmapObj::page_map_lock_")
+MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj, DescriptorDecryptor *descriptor)
+                      : addr_start_(addr), prot_(prot), flags_(flags), fd_(fd), offset_(offset), 
+                        shm_obj_(shm_obj), file_obj_(file_obj), real_length_(length), 
+                        page_map_lock_("MmapObj::page_map_lock_"), descriptor_(descriptor)
 {
     assert(!((file_obj_ != nullptr) && (shm_obj_ != nullptr)));
     UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
@@ -99,7 +102,8 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       addr_start_(mmap_obj.addr_start_), prot_(mmap_obj.prot_), flags_(mmap_obj.flags_), 
                       fd_(mmap_obj.fd_), offset_(mmap_obj.offset_), shm_obj_(mmap_obj.shm_obj_), addr_end_(mmap_obj.addr_end_),
-                      page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName())
+                      page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName()),
+                      descriptor_(mmap_obj.descriptor_)
  {    
     // TODO: copy archmemory pointer, bzw. point to the right one!
     debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
@@ -195,6 +199,10 @@ SharedMemoryObject* MmapObject::getShmObj(){
 
 FileDescriptor* MmapObject::getFileObj(){
     return file_obj_;
+}
+
+DescriptorDecryptor* MmapObject::getDescriptor(){
+    return descriptor_;
 }
 
 bool MmapObject::isMapped(){

@@ -7,6 +7,7 @@
 #include "Mutex.h"
 #include "FileDescriptor.h"
 #include "ArchMemory.h"
+#include "DescriptorDecryptor.h"
 
 class SharedMemoryObject;
 
@@ -22,8 +23,8 @@ public:
     static const size_t MAP_ANONYMOUS = 0x80000000;  // 1000..
 
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset);
-    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
-    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, FileDescriptor* file_obj);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, DescriptorDecryptor* decriptor);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, FileDescriptor* file_obj, DescriptorDecryptor* decriptor);
     MmapObject(MmapObject &mmap_obj);
     ~MmapObject();
 
@@ -39,6 +40,7 @@ public:
 
     SharedMemoryObject* getShmObj();
     FileDescriptor* getFileObj();
+    DescriptorDecryptor* getDescriptor();
 
     bool isMapped();
     void setMapped(bool mapped);
@@ -54,7 +56,7 @@ public:
     void writeToFile();
 
 private:
-    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj, DescriptorDecryptor* decriptor);
     size_t addr_start_;
     int prot_;
     int flags_;
@@ -72,4 +74,6 @@ private:
 
     ustl::map<size_t, size_t> page_map_;
     Mutex page_map_lock_;
+
+    DescriptorDecryptor* descriptor_;
 };
