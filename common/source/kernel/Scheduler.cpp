@@ -25,8 +25,11 @@ Scheduler *Scheduler::instance_ = 0;
 
 Scheduler *Scheduler::instance()
 {
-  if (unlikely(!instance_))
+  if (unlikely(!instance_)){
     instance_ = new Scheduler();
+    debug(SWAPPING_THREAD, "CREATED SCHEDULER\n");
+  }
+
   return instance_;
 }
 

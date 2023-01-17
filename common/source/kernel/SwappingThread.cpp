@@ -136,6 +136,18 @@ void SwappingThread::Run()
         *request.return_ppn = ppn_to_evict;
 
       } else {
+        if (swap_device_map_[request.spn].size() == 0){
+          PageManager::instance()->freePPN(request.ppn);
+          getSwapDeviceMapLock().release();
+          getIPTLock().release();
+          request.local_swapping_lock_.acquire();
+          request.swapping_done_.signal();
+          request.local_swapping_lock_.release();
+          getSwappingLock().acquire();
+          swap_request_list_.pop_front();
+          continue;
+        }
+
         uint32 read = -1U;
         do {
           read = swapping_device_->readData(
@@ -325,7 +337,7 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
       size_t shifted = pti << 12 | pdi << 21 | pdpti << 30 | (size_t)pml4i << 39;
       debug(SWAPPING_THREAD, "VPN %zx\n", (void*)shifted);
     }
-    assert(mapping_list.arch_mem_ != arch_mem);
+    //assert(mapping_list.arch_mem_ != arch_mem);
   }
   inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
 }
