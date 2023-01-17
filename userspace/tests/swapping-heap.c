@@ -121,7 +121,7 @@ void swappingHeapFork(){
   for(int i = 0; i < 10; i++){
     printf("%d\n\n", i);
     int pid = fork();
-    if(!pid){
+    if(pid == 0){
       swappingHeapTestMultithread();
     } else {
       waitpid(pid,0,0);
