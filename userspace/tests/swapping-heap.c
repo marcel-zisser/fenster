@@ -65,6 +65,24 @@ int spamPagesMultiThread()
   return 0;
 }
 
+int spamPagesMultiThreadReverse()
+{
+  char* ptr = sbrk(150*4096);
+
+  for(int i = 0; i < 150; i++)
+  {
+    char c = 'a' + (i % 26);
+    ptr[i*4096] = c;
+  }
+
+  for(int i = 150; i > 0; i--)
+  {
+    printf("%c", ptr[i*4096]);
+  }
+
+  return 0;
+}
+
 int spamPagesMultiThreadA()
 {
   printf("A STARTED\n");
@@ -109,7 +127,7 @@ void swappingHeapTestMultithread()
   pthread_t threads[thread_count];
 
   for(size_t i = 0; i < thread_count; i++)
-    pthread_create(&threads[i], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThread), NULL);
+    pthread_create(&threads[i], 0, PTHREAD_FUNCTION_CAST(&spamPagesMultiThreadReverse), NULL);
 
 
 
