@@ -270,8 +270,8 @@ void ArchCommon::idle()
 #define FREE_PAGES_OFFSET STATS_OFFSET + 11*2
 
 void ArchCommon::drawStat() {
-    const char* text  = "Free pages      F9 MemInfo   F10 Locks   F11 Stacktrace   F12 Threads           SwapOuts";
-    const char* color = "xxxxxxxxxx      xx           xxx         xxx              xxx                   xxxxxxxx";
+    const char* text  = "Free pages      F9 MemInfo   F10 Locks   F11 Stacktrace   F12 Threads           SwapOuts        SwapIns        ";
+    const char* color = "xxxxxxxxxx      xx           xxx         xxx              xxx                   xxxxxxxx        xxxxxxx        ";
 
     char* fb = (char*)getFBPtr();
     size_t i = 0;
@@ -287,8 +287,12 @@ void ArchCommon::drawStat() {
     char swap_out_buffer[33];
     memset(swap_out_buffer, '\0', sizeof(swap_out_buffer));
 
+    char swap_in_buffer[33];
+    memset(swap_in_buffer, '\0', sizeof(swap_in_buffer));
+
     itoa(PageManager::instance()->getNumFreePages(), itoa_buffer, 10);
     itoa(PageManager::instance()->getNumFreePages(), swap_out_buffer, 10);
+    itoa(PageManager::instance()->getNumFreePages(), swap_in_buffer, 10);
 
     for(size_t i = 0; (i < sizeof(itoa_buffer)) && (itoa_buffer[i] != '\0'); ++i)
     {
@@ -298,6 +302,11 @@ void ArchCommon::drawStat() {
     for(size_t i = 0; (i < sizeof(swap_out_buffer)) && (swap_out_buffer[i] != '\0'); ++i)
     {
       fb[160 + i * 2 + FREE_PAGES_OFFSET] = swap_out_buffer[i];
+    }
+
+    for(size_t i = 0; (i < sizeof(swap_out_buffer)) && (swap_out_buffer[i] != '\0'); ++i)
+    {
+      fb[190 + i * 2 + FREE_PAGES_OFFSET] = swap_out_buffer[i];
     }
 }
 
