@@ -69,7 +69,7 @@ uint32 Scheduler::schedule()
         currentThread = *it;
 
         currentThread->aging_counter++;
-        if (currentThread->aging_counter == 15){
+        if (currentThread->aging_counter == 1){
           currentThread->aging_counter = 0;
           age();
         }
