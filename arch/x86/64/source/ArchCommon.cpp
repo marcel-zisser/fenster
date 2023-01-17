@@ -11,6 +11,7 @@
 #include "SWEBDebugInfo.h"
 #include "PageManager.h"
 #include "KernelMemoryManager.h"
+#include "SwappingThread.h"
 
 extern void* kernel_end_address;
 
@@ -291,8 +292,8 @@ void ArchCommon::drawStat() {
     memset(swap_in_buffer, '\0', sizeof(swap_in_buffer));
 
     itoa(PageManager::instance()->getNumFreePages(), itoa_buffer, 10);
-    itoa(PageManager::instance()->getNumFreePages(), swap_out_buffer, 10);
-    itoa(PageManager::instance()->getNumFreePages(), swap_in_buffer, 10);
+    itoa(SwappingThread::SWAP_OUTS, swap_out_buffer, 10);
+    itoa(SwappingThread::SWAP_INS, swap_in_buffer, 10);
 
     for(size_t i = 0; (i < sizeof(itoa_buffer)) && (itoa_buffer[i] != '\0'); ++i)
     {
@@ -304,9 +305,9 @@ void ArchCommon::drawStat() {
       fb[160 + i * 2 + FREE_PAGES_OFFSET] = swap_out_buffer[i];
     }
 
-    for(size_t i = 0; (i < sizeof(swap_out_buffer)) && (swap_out_buffer[i] != '\0'); ++i)
+    for(size_t i = 0; (i < sizeof(swap_in_buffer)) && (swap_in_buffer[i] != '\0'); ++i)
     {
-      fb[190 + i * 2 + FREE_PAGES_OFFSET] = swap_out_buffer[i];
+      fb[190 + i * 2 + FREE_PAGES_OFFSET] = swap_in_buffer[i];
     }
 }
 
