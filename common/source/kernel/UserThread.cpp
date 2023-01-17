@@ -227,6 +227,8 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   if (stack_addr && (pointer)stack_addr < USER_BREAK) {
@@ -234,9 +236,11 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
-  loader_->arch_memory_.getArchMemoryLock().release();
 
   bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), &preallocator, 1);
+  loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
   // debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page);
   // Set reserved and guard ranges after vpn has for sure been mapped

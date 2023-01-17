@@ -20,6 +20,7 @@ class PagePreallocator
     size_t peekLastPage();
     size_t popLastPage();
     void pushBack(size_t ppn);
+    void freeAllPages();
 
   private:
     ustl::list<size_t> prealloced_ppn_list_;

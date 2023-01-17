@@ -276,14 +276,12 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
 bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, uint64 user_access, bool shared)
 {
   // debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
-  assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
+  assert(SwappingThread::instance()->getIPTLock().isHeldBy(currentThread));
+  assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread));
+  assert(arch_memory_lock_.isHeldBy(currentThread));
 
   // TODO TUTOR [SWAP] ScopeLocks + It might not even be possible to always acquire the lock here,
   //  consider stacks and the heap (you'll have to release locks guarding the conditions that you are trying to map pages on)
-  SwappingThread::instance()->getSwappingLock().acquire();
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  getArchMemoryLock().acquire();
   ArchMemoryMapping m = resolveMapping(page_map_level_4_, virtual_page);
   assert((m.page_size == 0) || (m.page_size == PAGE_SIZE));
 
@@ -308,22 +306,13 @@ bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, ui
   if (m.page_ppn == 0)
   {
     size_t physical_page = preallocator->popLastPage();
+
     if(!shared)
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
-    auto inserted = insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
 
-    getArchMemoryLock().release();
-    SwappingThread::instance()->getSwapDeviceMapLock().release();
-    SwappingThread::instance()->getIPTLock().release();
-    SwappingThread::instance()->getSwappingLock().release();
-
-    return inserted;
+    return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
 
-  getArchMemoryLock().release();
-  SwappingThread::instance()->getSwapDeviceMapLock().release();
-  SwappingThread::instance()->getIPTLock().release();
-  SwappingThread::instance()->getSwappingLock().release();
   return false;
 }
 

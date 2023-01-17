@@ -99,6 +99,7 @@ void Loader::loadPage(pointer virtual_address)
         {
           program_binary_lock_.release();
           debug(LOADER, "ERROR! Some parts of the content could not be loaded from the binary.\n");
+          preallocator.freeAllPages();
           Syscall::exit(999);
         }
         found_page_content = true;
@@ -122,6 +123,7 @@ void Loader::loadPage(pointer virtual_address)
       if (!found_page_content && !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
         debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
         ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
+        preallocator.freeAllPages();
         Syscall::exit(666);
       }
     }
@@ -193,7 +195,15 @@ void Loader::loadPage(pointer virtual_address)
 
     if(found_page){
        debug(LOADER, "mapping %ld -> %ld\n", vpn, preallocator.peekLastPage());
+
+        SwappingThread::instance()->getIPTLock().acquire();
+        SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+        arch_memory_.getArchMemoryLock().acquire();
         bool page_mapped = arch_memory_.mapPage(vpn, &preallocator, true, true);
+        arch_memory_.getArchMemoryLock().release();
+        SwappingThread::instance()->getSwapDeviceMapLock().release();
+        SwappingThread::instance()->getIPTLock().release();
+
         if (!page_mapped)
         {
           debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
@@ -215,6 +225,7 @@ void Loader::loadPage(pointer virtual_address)
         return;
     } else {
       debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
+      preallocator.freeAllPages();
       Syscall::exit(666);
     }
   }
@@ -222,7 +233,14 @@ void Loader::loadPage(pointer virtual_address)
   
 
   //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  arch_memory_.getArchMemoryLock().acquire();
   bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, &preallocator, true);
+  arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
   if (!page_mapped)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");

@@ -75,4 +75,13 @@ void PagePreallocator::pushBack(size_t ppn) {
   prealloced_ppn_list_lock_.release();
 }
 
+void PagePreallocator::freeAllPages() {
+  prealloced_ppn_list_lock_.acquire();
+  for(size_t ppn : prealloced_ppn_list_)
+  {
+    PageManager::instance()->freePPN(ppn);
+  }
+  prealloced_ppn_list_lock_.release();
+}
+
 
