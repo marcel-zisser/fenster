@@ -16,8 +16,8 @@ void swappingHeapFork();
 int main()
 {
   //swappingHeapTest();
-  swappingHeapTestMultithread();
-  //swappingHeapFork();
+  //swappingHeapTestMultithread();
+  swappingHeapFork();
 }
 
 void spamPages()
