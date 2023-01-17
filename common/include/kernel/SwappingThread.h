@@ -84,6 +84,8 @@ class SwappingThread : public Thread
 
       static size_t SWAP_OUTS;
       static size_t SWAP_INS;
+      void resetSwapStats();
+      void swapPRA();
 
     void printBitmap()
     {
@@ -118,4 +120,7 @@ class SwappingThread : public Thread
       Mutex swap_device_map_lock_;
       Mutex swapping_lock_;
       Condition swapping_start_;
+
+
+
 };
