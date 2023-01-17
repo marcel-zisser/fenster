@@ -13,12 +13,12 @@ size_t AgingPRA::findPageToEvict(){
   size_t oldest_ppn = 3000;
   size_t oldest_age = 3000;
 
-  for(size_t i = 0; i < 2016; i++){
+  for(size_t i = 1008; i < 2016; i++){
     PRAMetaData pra = SwappingThread::instance()->getPRAMetaData()[i];
     if(pra.in_page_table_ && pra.age_ < oldest_age){
       oldest_ppn = i;
       oldest_age = pra.age_;
-      debug(SWAPPING_THREAD, "%p < %p = %ld\n", pra.age_, oldest_age, pra.age_ < oldest_age);
+      debug(SWAPPING_THREAD, "%ld %p < %p = %ld\n", oldest_ppn, pra.age_, oldest_age, pra.age_ < oldest_age);
       if(oldest_age == 0){
         break;
       }

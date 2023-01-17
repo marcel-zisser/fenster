@@ -281,7 +281,7 @@ void Scheduler::printLockingInformation()
 }
 
 void Scheduler::age(){
-  for(size_t ppn = 0; ppn < 2016; ppn++){
+  for(size_t ppn = 1008; ppn < 2016; ppn++){
     PRAMetaData data = SwappingThread::instance()->getPRAMetaData()[ppn];
     if(!data.in_page_table_)
       continue;
@@ -320,13 +320,16 @@ void Scheduler::age(){
 
                   data.age_ |= (1 << 4);
                   SwappingThread::instance()->getPRAMetaData()[ppn] = data;
-                  // debug(SWAPPING_THREAD, "aged: %ld %p\n", ppn, data.age_);
+                  parent_pt[pt_counter].accessed = 0;
                 }
               }
+              parent_pd[pd_counter].pt.accessed = 0;
             }
           }
+          a_mem_pdpt[pdpt_counter].pd.accessed = 0;
         }
       }
+      a_mem_pml4[pml4_counter].accessed = 0;
     }
   }
 }
