@@ -318,7 +318,7 @@ void Scheduler::age(){
                   PRAMetaData data = SwappingThread::instance()->getPRAMetaData()[ppn];
                   // assert(data.in_page_table_ && "This shouldnt happen");
 
-                  data.age_ |= (1 << 4);
+                  data.age_ |= 0b10000000000;
                   SwappingThread::instance()->getPRAMetaData()[ppn] = data;
                   parent_pt[pt_counter].accessed = 0;
                 }
