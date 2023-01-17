@@ -15,6 +15,7 @@ class PageReplacementAlgorithm
 
     virtual size_t findPageToEvict() = 0;
     virtual size_t getPRA() = 0;
+    virtual const char* getName() = 0;
     virtual ~PageReplacementAlgorithm(){};
 
 };

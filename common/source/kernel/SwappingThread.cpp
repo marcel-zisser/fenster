@@ -31,8 +31,8 @@ SwappingThread::SwappingThread() :
   swap_usage_table_ = new Bitmap(number_of_swap_pages_);
   lowest_unreserved_swap_page_ = 0;
 
-  current_pra_ = new RandomPRA();
-  //current_pra_ = new AgingPRA();
+  //current_pra_ = new RandomPRA();
+  current_pra_ = new AgingPRA();
 //  current_pra_ = nullptr;
   debug(SWAPPING_THREAD, "Swapping Thread Created\n");
 }

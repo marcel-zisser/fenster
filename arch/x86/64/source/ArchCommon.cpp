@@ -281,6 +281,13 @@ void ArchCommon::drawStat() {
         fb[i * 2 + STATS_OFFSET + 1] = (char)(color[i] == 'x' ? 0x80 : 0x08);
         i++;
     }
+    i = i - 3;
+    fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[0];
+    i++;
+    fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[1];
+    i++;
+    fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[2];
+
 
     char itoa_buffer[33];
     memset(itoa_buffer, '\0', sizeof(itoa_buffer));
