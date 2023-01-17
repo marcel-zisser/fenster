@@ -39,6 +39,17 @@ class SwapMemoryMapping
     uint16 pti_;
 };
 
+class PRAMetaData
+{
+  public:
+    // PRAMetaData(SwapMemoryMapping mapping, size_t age) : mapping_(mapping), age_(age){}
+    // SwapMemoryMapping mapping_;
+    PRAMetaData(size_t age, bool in_page_table) : age_(age), in_page_table_(in_page_table){}
+    PRAMetaData() : age_(0), in_page_table_(false){}
+    size_t age_;
+    bool in_page_table_;
+};
+
 class SwappingThread : public Thread
 {
   public:
@@ -67,6 +78,8 @@ class SwappingThread : public Thread
       Condition &getSwappingActive();
       PageReplacementAlgorithm *getCurrentPra() const;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getInvertedPageTable();
+      ustl::map<size_t, ustl::list<SwapMemoryMapping>>* getInvertedPageTablePointer();
+      PRAMetaData *getPRAMetaData();
       ustl::map<size_t, ustl::list<SwapMemoryMapping>>& getSwapDeviceMap();
 
     void printBitmap()
@@ -81,6 +94,8 @@ class SwappingThread : public Thread
       virtual void Run();
 
       bool reserveSwapPages(uint32 spn, uint32 num);
+      void copyInvertedPageTable();
+
 
       static SwappingThread *instance_;
 
@@ -89,6 +104,7 @@ class SwappingThread : public Thread
       ustl::list<SwapRequest> swap_request_list_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> swap_device_map_;
       ustl::map<size_t, ustl::list<SwapMemoryMapping>> inverted_page_table;
+      PRAMetaData inverted_page_table_copy_[2016];
 
       Bitmap* swap_usage_table_;
       size_t lowest_unreserved_swap_page_;

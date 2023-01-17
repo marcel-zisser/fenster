@@ -10,6 +10,7 @@
 #include "Loader.h"
 #include "OOMKiller.h"
 #include "ArchThreads.h"
+#include "AgingPRA.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
 
@@ -28,7 +29,8 @@ SwappingThread::SwappingThread() :
   swap_usage_table_ = new Bitmap(number_of_swap_pages_);
   lowest_unreserved_swap_page_ = 0;
 
-  current_pra_ = new RandomPRA();
+  // current_pra_ = new RandomPRA();
+  current_pra_ = new AgingPRA();
 //  current_pra_ = nullptr;
   debug(SWAPPING_THREAD, "Swapping Thread Created\n");
 }
@@ -339,7 +341,10 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
     }
     assert(mapping_list.arch_mem_ != arch_mem);
   }
-  inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
+
+  SwapMemoryMapping new_mapping = SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti);
+  inverted_page_table[ppn].push_back(new_mapping);
+  inverted_page_table_copy_[ppn] = PRAMetaData(0b10000, true);
 }
 
 void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
@@ -361,7 +366,9 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
       break;
     }
   }
-
+  inverted_page_table_copy_[ppn].in_page_table_ = false;
+  inverted_page_table_copy_[ppn].age_ = 0;
+  // copyInvertedPageTable();
 }
 
 void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
@@ -432,6 +439,10 @@ ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getInvertedPag
   return inverted_page_table;
 }
 
+ustl::map<size_t, ustl::list<SwapMemoryMapping>> *SwappingThread::getInvertedPageTablePointer() {
+  return &inverted_page_table;
+}
+
 ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getSwapDeviceMap() {
   return swap_device_map_;
 }
@@ -451,3 +462,7 @@ bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
          pti_ == rhs.pti_;
 }
 
+
+PRAMetaData *SwappingThread::getPRAMetaData(){
+  return inverted_page_table_copy_;
+}

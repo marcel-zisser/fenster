@@ -40,6 +40,8 @@ class Scheduler
      */
     uint32 schedule();
 
+    void age();
+
   protected:
     friend class IdleThread;
     friend class CleanupThread;

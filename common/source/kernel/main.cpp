@@ -124,7 +124,6 @@ extern "C" void startup()
   Scheduler::instance()->addNewThread(SwappingThread::instance());
   Scheduler::instance()->addNewThread(main_console);
   Scheduler::instance()->addNewThread(new ProcessRegistry(new FileSystemInfo(*default_working_dir), user_progs /*see user_progs.h*/));
-
   Scheduler::instance()->addNewThread(OOMKiller::instance());
   debug(MAIN, "Added Kernel threads\n");
   Scheduler::instance()->printThreadList();

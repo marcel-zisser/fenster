@@ -17,3 +17,7 @@ size_t RandomPRA::findPageToEvict() {
   size_t idx = RandomGenerator::getInstance()->get64BitRandomNumber() % size;
   return (SwappingThread::instance()->getInvertedPageTable().begin() + idx)->first;
 }
+
+size_t RandomPRA::getPRA(){
+  return Random;
+}

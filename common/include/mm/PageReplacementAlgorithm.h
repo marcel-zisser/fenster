@@ -8,6 +8,12 @@
 class PageReplacementAlgorithm
 {
   public:
+    enum{
+      Random,
+      Aging
+    };
+
     virtual size_t findPageToEvict() = 0;
+    virtual size_t getPRA() = 0;
 
 };
