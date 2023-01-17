@@ -15,8 +15,8 @@ void swappingHeapFork();
 
 int main()
 {
-  //swappingHeapTest();
-  swappingHeapTestMultithread();
+  swappingHeapTest();
+  //swappingHeapTestMultithread();
   //swappingHeapFork();
 }
 
@@ -30,7 +30,7 @@ void spamPages()
     ptr[i*4096] = c;
   }
 
-  for(int i = 0; i < 1500; i++)
+  for(int i = 1500; i > 0; i--)
   {
     printf("%c", ptr[i*4096]);
   }

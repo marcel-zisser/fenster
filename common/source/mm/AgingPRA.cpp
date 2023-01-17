@@ -11,7 +11,9 @@ size_t AgingPRA::findPageToEvict(){
   }
 
   size_t oldest_ppn = 1008;
-  size_t oldest_age = 0b10000000000;
+  size_t oldest_age = 0;
+
+  oldest_age--;
 
   for(size_t i = 1008; i < 2016; i++){
     PRAMetaData pra = SwappingThread::instance()->getPRAMetaData()[i];
@@ -20,7 +22,7 @@ size_t AgingPRA::findPageToEvict(){
       oldest_ppn = i;
       oldest_age = pra.age_;
       if(oldest_age == 0){
-        debug(SWAPPING_THREAD, "brk\n");
+        debug(SWAPPING_THREAD, "Age 0 found\n");
         break;
       }
     }

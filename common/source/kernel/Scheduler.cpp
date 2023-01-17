@@ -67,7 +67,13 @@ uint32 Scheduler::schedule()
 
       if (((UserThread*)*it)->schedulable()){
         currentThread = *it;
-        age();
+
+        currentThread->aging_counter++;
+        if (currentThread->aging_counter == 15){
+          currentThread->aging_counter = 0;
+          age();
+        }
+
         break;
       }
 
@@ -290,6 +296,8 @@ void Scheduler::age(){
     SwappingThread::instance()->getPRAMetaData()[ppn] = data;
   }
 
+  size_t mask = 1 << 31;
+
   ArchMemory *am = &((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_;
   auto *a_mem_pml4 = (PageMapLevel4Entry *) ArchMemory::getIdentAddressOfPPN(am->page_map_level_4_);
   for (uint64 pml4_counter = 0; pml4_counter < PAGE_MAP_LEVEL_4_ENTRIES / 2; pml4_counter++)
@@ -318,7 +326,7 @@ void Scheduler::age(){
                   PRAMetaData data = SwappingThread::instance()->getPRAMetaData()[ppn];
                   // assert(data.in_page_table_ && "This shouldnt happen");
 
-                  data.age_ |= 0b10000000000;
+                  data.age_ |= mask;
                   SwappingThread::instance()->getPRAMetaData()[ppn] = data;
                   parent_pt[pt_counter].accessed = 0;
                 }

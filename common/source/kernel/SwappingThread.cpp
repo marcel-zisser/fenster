@@ -347,7 +347,8 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
 
   SwapMemoryMapping new_mapping = SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti);
   inverted_page_table[ppn].push_back(new_mapping);
-  inverted_page_table_copy_[ppn] = PRAMetaData(0b10000000000, true);
+  size_t age = 1 << 31;
+  inverted_page_table_copy_[ppn] = PRAMetaData(age, true);
 }
 
 void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
