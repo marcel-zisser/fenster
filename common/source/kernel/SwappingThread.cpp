@@ -90,22 +90,31 @@ void SwappingThread::Run()
         debug(SWAPPING_THREAD, "Started MappingUpdate %zu size %lu.\n", ppn_to_evict, inverted_page_table[ppn_to_evict].size());
 
         auto copy_IPT = inverted_page_table[ppn_to_evict];
+        
         for(auto mapping: copy_IPT)
         {
-          mapping.arch_mem_->getArchMemoryLock().acquire();
-          PageTableEntry* pte = resolveInverseMapping(mapping);
-          //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
-          //assert(pte[mapping.pti_].swapped == 0);
-          if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
-          {
-            pte[mapping.pti_].present = 0;
-            insertIntoSwapDeviceMap(spn, mapping);
-            pte[mapping.pti_].page_ppn = spn;
-            pte[mapping.pti_].swapped = 1;
-            removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
+          if(mapping.arch_mem_ != nullptr){
+            assert(mapping.shm_obj_ == nullptr);
+            mapping.arch_mem_->getArchMemoryLock().acquire();
+            PageTableEntry* pte = resolveInverseMapping(mapping);
+            //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
+            //assert(pte[mapping.pti_].swapped == 0);
+            if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
+            {
+              pte[mapping.pti_].present = 0;
+              insertIntoSwapDeviceMap(spn, mapping);
+              pte[mapping.pti_].page_ppn = spn;
+              pte[mapping.pti_].swapped = 1;
+              removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
+            }
+            //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
+            mapping.arch_mem_->getArchMemoryLock().release();
+          } else {
+            assert(mapping.shm_obj_ != nullptr);
+            mapping.shm_obj_->getSharedPPNsLock().acquire();
+            
+            mapping.shm_obj_->getSharedPPNsLock().release();
           }
-          //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
-          mapping.arch_mem_->getArchMemoryLock().release();
         }
         debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
         // TODO writing to early -> but moving this causes invalid op code assert
@@ -350,6 +359,16 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
   inverted_page_table_copy_[ppn] = PRAMetaData(age, true);
 }
 
+void SwappingThread::insertIntoInvertedPageTable(size_t ppn, SharedMemoryObject* shm_obj, size_t shm_index){
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while inserting!");
+  debug(SWAPPING_THREAD, "Inserting shared physical memory mapping for PPN %zu with shm_obj %p.\n", ppn, shm_obj);
+  SwapMemoryMapping new_mapping = SwapMemoryMapping(shm_obj, shm_index);
+  inverted_page_table[ppn].push_back(new_mapping);
+  size_t age = 1 << 31;
+  inverted_page_table_copy_[ppn] = PRAMetaData(age, true);
+}
+
+
 void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
   assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
 //  debug(SWAPPING_THREAD, "Removing mapping for PPN %zu\n", ppn);
@@ -459,12 +478,19 @@ SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 
   arch_mem_ = arch_mem;
 }
 
+SwapMemoryMapping::SwapMemoryMapping(SharedMemoryObject* shm_obj, size_t index) 
+      : arch_mem_(nullptr), pml4i_(0), pdpti_(0), pdi_(0), pti_(0), shm_obj_(shm_obj), shm_index_(index){
+
+}
+
 bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
-  return arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
+  return (arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
          pml4i_ == rhs.pml4i_ &&
          pdpti_ == rhs.pdpti_ &&
          pdi_ == rhs.pdi_ &&
-         pti_ == rhs.pti_;
+         pti_ == rhs.pti_) ||
+         (shm_obj_ == rhs.shm_obj_ &&
+         shm_index_ == rhs.shm_index_);
 }
 
 
