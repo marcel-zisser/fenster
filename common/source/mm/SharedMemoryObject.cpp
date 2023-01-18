@@ -25,8 +25,21 @@ SharedMemoryObject::~SharedMemoryObject(){
   getSharedPPNsLock().acquire();
   debug(SHARED_MEM, "free all %d ppns\n", getSharedPPNs().size());
   for(auto ppn : getSharedPPNs()){
-    if(ppn.ppn_ != (size_t)-1)
+
+    if(ppn.present_ == 1 && ppn.ppn_ != (size_t)-1){
+      //remove from inv page table
+      /*SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->removeFromInvertedPageTable(ppn.ppn_, this);
+      SwappingThread::instance()->getIPTLock().release();*/
       PageManager::instance()->freePPN(ppn.ppn_);
+    }
+
+    if(ppn.swapped_ == 1 && ppn.ppn_ != (size_t)-1){
+      /*SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+      SwappingThread::instance()->removeFromSwapDeviceMap(ppn.ppn_, this);
+      SwappingThread::instance()->getSwapDeviceMapLock().release();*/
+    }
+
   }
   getSharedPPNsLock().release();
 }
