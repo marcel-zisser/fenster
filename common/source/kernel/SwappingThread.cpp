@@ -412,7 +412,7 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, SharedMemoryObject*
     if(ipt_entry.shm_obj_ == shm_obj)
     {
       debug(SWAPPING_THREAD, "Removing shm Mapping %d %p %p\n", ppn, ipt_entry.shm_obj_, mapping_list);
-      debug(SWAPPING_THREAD, "%ld\n", mapping_list.at(0).shm_obj_);
+      debug(SWAPPING_THREAD, "%p\n", mapping_list.at(0).shm_obj_);
       debug(SHARED_MEM, "sess\n");
       mapping_list.remove(ipt_entry);
       break;
@@ -511,13 +511,13 @@ SwapMemoryMapping::SwapMemoryMapping(SharedMemoryObject* shm_obj, size_t index)
 }
 
 bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
-  return (arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
+  return arch_mem_->page_map_level_4_ == rhs.arch_mem_->page_map_level_4_ &&
          pml4i_ == rhs.pml4i_ &&
          pdpti_ == rhs.pdpti_ &&
          pdi_ == rhs.pdi_ &&
-         pti_ == rhs.pti_) ||
-         (shm_obj_ == rhs.shm_obj_ &&
-         shm_index_ == rhs.shm_index_);
+         pti_ == rhs.pti_ &&
+         shm_obj_ == rhs.shm_obj_ &&
+         shm_index_ == rhs.shm_index_;
 }
 
 
