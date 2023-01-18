@@ -227,16 +227,15 @@ uint32 PageManager::allocPPN(uint32 page_size)
         OOMKiller::instance()->getOomKillerStart().signal();
         OOMKiller::instance()->getOomKillerDone().waitAndRelease();
       } else {
-        auto currentUserThread = (UserThread*) currentThread;
-        //Mutex local_swapping_lock("Local Swapping Lock");
-        currentUserThread->userthread_swapping_lock.acquire();
-        Condition swapping_done(&currentUserThread->userthread_swapping_lock, "PageManager::swapping_done");
+        Mutex local_swapping_lock("PageManager::local_swapping_lock");
+        Condition swapping_done(&local_swapping_lock, "PageManager::swapping_done");
+
+        local_swapping_lock.acquire();
         SwappingThread::instance()->getSwappingLock().acquire();
-        SwappingThread::instance()->requestSwapOut(&found, swapping_done, currentUserThread->userthread_swapping_lock);
+        SwappingThread::instance()->requestSwapOut(&found, swapping_done, local_swapping_lock);
         SwappingThread::instance()->getSwappingActive().signal();
         SwappingThread::instance()->getSwappingLock().release();
         swapping_done.waitAndRelease();
-        //TODO TUTOR maybe let swapping thread return valid ppn
       }
     }
 
