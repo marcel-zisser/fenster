@@ -68,7 +68,6 @@ public:
     UserProcess* getProcessToWaitOn();
     void setProcessToWaitOn(UserProcess* process);
     Condition &getRetvalConditionWaitPid();
-    Mutex userthread_swapping_lock;
 
 private:
     UserProcess* user_process_;
