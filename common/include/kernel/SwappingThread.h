@@ -31,7 +31,8 @@ class SwapMemoryMapping
 {
   public:
     SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
-    SwapMemoryMapping(SharedMemoryObject* shm_obj, size_t shm_index);
+    SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti, SharedMemoryObject* shm_obj, size_t index);
+    SwapMemoryMapping(){}
     bool operator==(const SwapMemoryMapping &rhs) const;
 
     ArchMemory* arch_mem_;
@@ -63,9 +64,8 @@ class SwappingThread : public Thread
 
       void requestSwapOut(uint32* return_ppn, Condition &swapping_done, Mutex &local_swapping_lock);
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock);
-      void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+      void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti, SharedMemoryObject* shm_obj = nullptr, size_t shm_index = -1);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
-      void insertIntoInvertedPageTable(size_t ppn, SharedMemoryObject* shm_obj, size_t shm_index);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
       void removeFromInvertedPageTable(size_t ppn, SharedMemoryObject* shm_obj);
       void eraseAndFreeFromIPT(size_t ppn);
