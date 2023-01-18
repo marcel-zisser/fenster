@@ -293,7 +293,7 @@ bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, ui
 
   if (m.pd_ppn == 0)
   {
-    m.pd_ppn = preallocator->popPage();;
+    m.pd_ppn = preallocator->popPage();
     insert<PageDirPointerTablePageDirEntry>(getIdentAddressOfPPN(m.pdpt_ppn), m.pdpti, m.pd_ppn, 1, 0, 1, 1);
   }
 
