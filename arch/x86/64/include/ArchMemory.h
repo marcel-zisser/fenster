@@ -129,8 +129,8 @@ public:
   size_t getMappedPagesCount();
   static ustl::list<uint64> preallocatePages(size_t page_count);
 
-  bool handleCOW(size_t address);
-  bool handleSwapped(size_t address);
+  bool handleCOW(size_t address, uint32 ppn);
+  bool handleSwapped(size_t address, uint32 ppn);
 
 private:
     Mutex arch_memory_lock_;
@@ -161,6 +161,7 @@ private:
   ArchMemory &operator=(ArchMemory const &src);
 
   size_t findNumberOfRequiredPPNs(ArchMemory &a_mem);
+
 
 };
 

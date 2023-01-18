@@ -128,6 +128,8 @@ class Thread
      */
     Lock* holding_lock_list_;
 
+    size_t aging_counter = 0;
+
   private:
     Thread(Thread const &src);
     Thread &operator=(Thread const &src);

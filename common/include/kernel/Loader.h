@@ -28,14 +28,16 @@ class Loader
      * loads one page by its virtual address: gets a free page, copies the page, maps it
      * @param virtual_address virtual address where to find the page to load
      */
-    void loadPage(pointer virtual_address);
+    void loadPage(pointer virtual_address, bool writing);
 
     Stabs2DebugInfo const* getDebugInfos() const;
 
     void* getEntryFunction() const;
 
     ArchMemory arch_memory_;
-    pointer brk_addr_ = HEAP_START;
+    pointer brk_addr_;
+    pointer heap_start;
+
     pointer shm_addr_ = SHARED_MEMORY_START;
 
     static Loader* copyLoader(Loader* parent_loader, ssize_t fd);

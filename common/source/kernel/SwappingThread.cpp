@@ -10,8 +10,11 @@
 #include "Loader.h"
 #include "OOMKiller.h"
 #include "ArchThreads.h"
+#include "AgingPRA.h"
 
 SwappingThread *SwappingThread::instance_ = nullptr;
+size_t SwappingThread::SWAP_OUTS = 0;
+size_t SwappingThread::SWAP_INS = 0;
 
 SwappingThread::SwappingThread() :
         Thread(nullptr, "SwappingThread", Thread::KERNEL_THREAD),
@@ -28,7 +31,8 @@ SwappingThread::SwappingThread() :
   swap_usage_table_ = new Bitmap(number_of_swap_pages_);
   lowest_unreserved_swap_page_ = 0;
 
-  current_pra_ = new RandomPRA();
+  //current_pra_ = new RandomPRA();
+  current_pra_ = new AgingPRA();
 //  current_pra_ = nullptr;
   debug(SWAPPING_THREAD, "Swapping Thread Created\n");
 }
@@ -134,9 +138,21 @@ void SwappingThread::Run()
 
         memset((void*)ArchMemory::getIdentAddressOfPPN(ppn_to_evict), 0xFF, PAGE_SIZE);
         *request.return_ppn = ppn_to_evict;
-
+        SWAP_OUTS++;
       } else {
         // This is the swap in case
+
+        if (swap_device_map_[request.spn].size() == 0){
+          PageManager::instance()->freePPN(request.ppn);
+          getSwapDeviceMapLock().release();
+          getIPTLock().release();
+          request.local_swapping_lock_.acquire();
+          request.swapping_done_.signal();
+          request.local_swapping_lock_.release();
+          getSwappingLock().acquire();
+          swap_request_list_.pop_front();
+          continue;
+        }
 
         uint32 read = -1U;
         do {
@@ -145,6 +161,7 @@ void SwappingThread::Run()
                   PAGE_SIZE,
                   (char *) ArchMemory::getIdentAddressOfPPN(request.ppn));
         } while(read == -1U);
+
         assert(read != -1U);
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
 
@@ -166,6 +183,7 @@ void SwappingThread::Run()
 
           mapping.arch_mem_->getArchMemoryLock().release();
         }
+        SWAP_INS++;
       }
       getSwapDeviceMapLock().release();
       getIPTLock().release();
@@ -318,8 +336,18 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
   {
     inverted_page_table[ppn] = ustl::list<SwapMemoryMapping>();
   }
-  //assert(inverted_page_table[ppn].empty());
-  inverted_page_table[ppn].push_back(SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti));
+  for (auto mapping_list : inverted_page_table[ppn]){
+    if (mapping_list.arch_mem_ == arch_mem){
+      size_t shifted = pti << 12 | pdi << 21 | pdpti << 30 | (size_t)pml4i << 39;
+      debug(SWAPPING_THREAD, "VPN %zx\n", (void*)shifted);
+    }
+    assert(mapping_list.arch_mem_ != arch_mem);
+  }
+
+  SwapMemoryMapping new_mapping = SwapMemoryMapping(arch_mem, pml4i, pdpti, pdi, pti);
+  inverted_page_table[ppn].push_back(new_mapping);
+  size_t age = 1 << 31;
+  inverted_page_table_copy_[ppn] = PRAMetaData(age, true);
 }
 
 void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem) {
@@ -341,7 +369,9 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_me
       break;
     }
   }
-
+  inverted_page_table_copy_[ppn].in_page_table_ = false;
+  inverted_page_table_copy_[ppn].age_ = 0;
+  // copyInvertedPageTable();
 }
 
 void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
@@ -414,6 +444,10 @@ ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getInvertedPag
   return inverted_page_table;
 }
 
+ustl::map<size_t, ustl::list<SwapMemoryMapping>> *SwappingThread::getInvertedPageTablePointer() {
+  return &inverted_page_table;
+}
+
 ustl::map<size_t, ustl::list<SwapMemoryMapping>> &SwappingThread::getSwapDeviceMap() {
   return swap_device_map_;
 }
@@ -433,3 +467,38 @@ bool SwapMemoryMapping::operator==(const SwapMemoryMapping &rhs) const {
          pti_ == rhs.pti_;
 }
 
+
+PRAMetaData *SwappingThread::getPRAMetaData(){
+  return inverted_page_table_copy_;
+}
+
+void SwappingThread::resetSwapStats(){
+  SWAP_INS = 0;
+  SWAP_OUTS = 0;
+}
+
+void SwappingThread::swapPRA(){
+  getSwappingLock().acquire();
+  getIPTLock().acquire();
+  getSwapDeviceMapLock().acquire();
+  auto old_pra = current_pra_;
+
+  switch(old_pra->getPRA()){
+    case PageReplacementAlgorithm::PRAs::Random:
+      current_pra_ = new AgingPRA();
+      break;
+    case PageReplacementAlgorithm::PRAs::Aging:
+      current_pra_ = new RandomPRA();
+      break;
+
+    default:
+      break;
+  }
+
+  debug(SWAPPING_THREAD, "SWAPPED PRA TO %lu\n", current_pra_->getPRA());
+
+  delete old_pra;
+  getSwapDeviceMapLock().release();
+  getIPTLock().release();
+  getSwappingLock().release();
+}

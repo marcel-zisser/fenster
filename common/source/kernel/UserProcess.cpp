@@ -193,6 +193,19 @@ void UserProcess::processExit(size_t exit_code) {
   ProcessRegistry::instance()->deleteFromProcessMap(pid_);
   ProcessRegistry::instance()->getProcessMapLock().release();
 
+  getMmapObjectsLock().acquire();
+  for(auto map_obj : getMmapObjects()){
+    if(map_obj->getFileObj() == nullptr)
+      continue;
+    if(map_obj->getProt() & MmapObject::PROT_WRITE && 
+       map_obj->getDescriptor() != nullptr && 
+       !(map_obj->getDescriptor()->getOflag() & O_RDONLY)){
+      size_t length = map_obj->getRealLength();
+      map_obj->writeToFile(0, length);
+    }
+  }
+  getMmapObjectsLock().release();
+
   setExiting();
 }
 

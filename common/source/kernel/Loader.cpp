@@ -22,10 +22,21 @@ Loader::Loader(ssize_t fd) :
   hdr_(nullptr),
   phdrs_(),
   program_binary_lock_("Loader::program_binary_lock_"),
-  userspace_debug_info_(nullptr) {}
+  userspace_debug_info_(nullptr) {
+
+  heap_start = HEAP_START;
+  //debug(LOADER, "brk address %p\n", brk_addr_);
+  //char add = PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
+  heap_start += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 1000);
+  brk_addr_ = heap_start;
+  //debug(LOADER, "new brk address %p\n", brk_addr_);
+}
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
+  brk_addr_(parent_loader.brk_addr_),
+  heap_start(parent_loader.heap_start),
+  shm_addr_(parent_loader.shm_addr_),
   fd_(fd),
   hdr_(nullptr),
   phdrs_(),
@@ -69,8 +80,9 @@ Loader* Loader::copyLoader(Loader *parent_loader, ssize_t fd)
   return loader;
 }
 
-void Loader::loadPage(pointer virtual_address)
+void Loader::loadPage(pointer virtual_address, bool writing)
 {
+  pointer local_virt_addr = virtual_address;
   const pointer virt_page_start_addr = virtual_address & ~(PAGE_SIZE - 1);
   const pointer virt_page_end_addr = virt_page_start_addr + PAGE_SIZE;
   debug(LOADER, "Loader:loadPage: Request to load the page %ld for address %p.\n", (virt_page_start_addr / PAGE_SIZE), (void*)virtual_address);
@@ -114,7 +126,7 @@ void Loader::loadPage(pointer virtual_address)
 
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  bool valid_heap_addr = HEAP_START <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
+  bool valid_heap_addr = currentProcess->getLoader()->heap_start <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
   bool valid_shm_addr = SHARED_MEMORY_START <= virtual_address && virtual_address < SHARED_MEMORY_END;
 
   debug(LOADER, "heap: %d\t shm: %d\n", valid_heap_addr, valid_shm_addr);
@@ -139,8 +151,15 @@ void Loader::loadPage(pointer virtual_address)
 //    size_t found_ppn = -1;
     bool private_ = 0;
     bool shared_ = 0;
+    bool writeable_ = 0;
+    MmapObject *mem_obj_found = nullptr;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
-
+      if(!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing){
+        currentProcess->getMmapObjectsLock().release();
+        PageManager::instance()->freePPN(ppn);
+        debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
+        Syscall::exit(666);
+      }
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
       if(mem_obj->getPageMap().count(vpn) == 1){
@@ -184,8 +203,10 @@ void Loader::loadPage(pointer virtual_address)
           }
         }
 //        found_ppn = preallocator.peekLastPage();
+        mem_obj_found = mem_obj;
         private_ = mem_obj->getFlags() & MmapObject::MAP_PRIVATE;
         shared_ = mem_obj->getFlags() & MmapObject::MAP_SHARED;
+        writeable_ = mem_obj->getProt() & MmapObject::PROT_WRITE;
         break;
       } else {
         debug(SHARED_MEM, "didn't find vpn %ld\n", vpn);
@@ -215,6 +236,17 @@ void Loader::loadPage(pointer virtual_address)
           }
           currentProcess->getThreadMapLock().release();
         }      
+        if(mem_obj_found->getFileObj() != nullptr){
+          // TODO: watch offset and if mapping second page
+          void* buffer = (void*)(vpn * PAGE_SIZE);
+          size_t read_size = PAGE_SIZE;
+          size_t remaining_bytes = mem_obj_found->getRealLength() % 4096;
+          if(remaining_bytes != 0 && mem_obj_found->getEndAddress() - (size_t)buffer == PAGE_SIZE){
+            read_size = remaining_bytes;
+          }
+          debug(SHARED_MEM, "readsize: %ld %ld %d\n", read_size, mem_obj_found->getRealLength(), mem_obj_found->getFileObj()->getFile()->getSize());
+          mem_obj_found->getFileObj()->getFile()->read((char*)buffer, read_size, mem_obj_found->getOffset());
+        }
 
         debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
         ArchMemoryMapping m = currentProcess->getLoader()->arch_memory_.resolveMapping(vpn);
@@ -222,6 +254,8 @@ void Loader::loadPage(pointer virtual_address)
           m.pt[m.pti].shared = 1;
         else if(private_)
           m.pt[m.pti].map_private = 1;
+
+        m.pt[m.pti].writeable = writeable_;
         return;
     } else {
       debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
@@ -254,6 +288,7 @@ void Loader::loadPage(pointer virtual_address)
   }
 
   debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
+  assert(local_virt_addr == virtual_address);
 }
 
 bool Loader::readFromBinary (char* buffer, l_off_t position, size_t length)

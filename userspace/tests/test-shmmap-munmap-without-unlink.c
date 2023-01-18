@@ -5,6 +5,7 @@
 
 
 int main(){
+     
      size_t map_size = 4096 * 800;
 
      int pid = fork();

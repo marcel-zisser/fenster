@@ -90,11 +90,11 @@ for test in all_tests:
     qemu_in.close()
 
     print(f"Ran {test}...")
-    if("KERNEL PANIC" in full_log or "Assertion failed" in full_log or "dereferencing a null-pointer" in full_log):
+    if("KERNEL PANIC" in full_log or "Assertion failed" in full_log or "dereferencing a null-pointer" in full_log or "exit_code: -1" in full_log):
         passed[index] = "{0} \t-> {1}\n".format("NOT passed", test.replace('"',"").replace("/usr/", ""),)
         discord_str += passed[index]
         for item in full_log.split("\n"):
-            if "KERNEL PANIC" in item or "Assertion failed" in item or "dereferencing a null-pointer" in item:
+            if "KERNEL PANIC" in item or "Assertion failed" in item or "dereferencing a null-pointer" in item or "exit_code: -1" in item:
                 discord_str += item + "\n"
         discord_str +="\n\n"
         passed_job = False

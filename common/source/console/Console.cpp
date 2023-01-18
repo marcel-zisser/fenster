@@ -47,6 +47,14 @@ void Console::handleKey(uint32 key)
 // else...
   switch (key)
   {
+    case KEY_F7:
+      SwappingThread::instance()->resetSwapStats();
+      break;
+
+    case KEY_F8:
+      SwappingThread::instance()->swapPRA();
+      break;
+
     case KEY_F9:
       PageManager::instance()->printBitmap();
       kprintfd("Used kernel memory: %zu\n", KernelMemoryManager::instance()->getUsedKernelMemory(true));

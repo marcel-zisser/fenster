@@ -10,6 +10,7 @@
 #define SWEB_LOCALFD_H
 
 class UserProcess;
+class SharedMemoryObject;
 
 class DescriptorDecryptor {
 public:
@@ -28,6 +29,9 @@ public:
 
   size_t getOflag() const;
   size_t getMode() const;
+
+  void setOflag(size_t oflag);
+  void setMode(size_t mode);
 
   void waitOnNoReferences();
 

@@ -5,6 +5,11 @@
 #include "ustl/ulist.h"
 #include "ustl/umap.h"
 #include "Mutex.h"
+#include "FileDescriptor.h"
+#include "ArchMemory.h"
+#include "DescriptorDecryptor.h"
+
+class SharedMemoryObject;
 
 class MmapObject : public MemoryObject{
 public:
@@ -18,7 +23,8 @@ public:
     static const size_t MAP_ANONYMOUS = 0x80000000;  // 1000..
 
     MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset);
-    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, DescriptorDecryptor* decriptor);
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, FileDescriptor* file_obj, DescriptorDecryptor* decriptor);
     MmapObject(MmapObject &mmap_obj);
     ~MmapObject();
 
@@ -26,12 +32,16 @@ public:
     size_t getEndAddress();
     void setStartAddress(size_t addr);
     void setEndAddress(size_t addr);
+    void setLength(size_t len);
 
     int getProt();
     int getFlags();
+    size_t getRealLength();
     size_t getOffset();
 
     SharedMemoryObject* getShmObj();
+    FileDescriptor* getFileObj();
+    DescriptorDecryptor* getDescriptor();
 
     bool isMapped();
     void setMapped(bool mapped);
@@ -42,16 +52,22 @@ public:
 
     Mutex &getPageMapLock();
 
+    ArchMemory* arch_mem_;
+
+    void writeToFile(size_t offset, size_t length);
 
 private:
+    MmapObject(size_t addr, size_t length, int prot, int flags, int fd, size_t offset, SharedMemoryObject* shm_obj, FileDescriptor* file_obj, DescriptorDecryptor* decriptor);
     size_t addr_start_;
     int prot_;
     int flags_;
     int fd_;
     size_t offset_;
     SharedMemoryObject* shm_obj_;
+    FileDescriptor* file_obj_;
 
     size_t addr_end_;
+    size_t real_length_;
 
     size_t mapped_ = 1;
 
@@ -59,4 +75,6 @@ private:
 
     ustl::map<size_t, size_t> page_map_;
     Mutex page_map_lock_;
+
+    DescriptorDecryptor* descriptor_;
 };

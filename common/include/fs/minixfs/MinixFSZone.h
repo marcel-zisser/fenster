@@ -24,6 +24,7 @@ class MinixFSZone
     }
     void flush(uint32 inode_num);
     void freeZones();
+    void removeZone(uint32 zone);
 
   private:
 

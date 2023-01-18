@@ -4,11 +4,27 @@
 #include "tests/test-suite.h"
 #include "assert.h"
 #include "string.h"
+#include "wait.h"
 // #include "errno.h"
 
+void offset();
 
 int main(){
-   int pid = fork();
+    int pid = fork();
+
+    if(!pid){
+        offset();
+        exit(0);
+    } else {
+        int ret;
+        waitpid(pid, &ret, NULL);
+        assert(ret == 0 && "test-shmmap-offset returned wrong exit code");
+    }
+    printf("offset finished successfully\n");
+}
+
+void offset(){
+    int pid = fork();
 
    if(!pid){
         sleep(1);
@@ -35,6 +51,7 @@ int main(){
 
         ok = munmap(map, 4096);
         ASSERT_TRUE(ok != -1, "munmap failed\n");
+        exit(0);
    } else {
         int fd = shm_open("/sess", O_CREAT | O_RDWR, 0666);
         ASSERT_TRUE(fd != -1, "shm_open failed\n");

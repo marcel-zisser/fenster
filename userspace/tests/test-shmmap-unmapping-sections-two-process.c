@@ -24,7 +24,10 @@ int main(){
         unmapFrontSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "test-shmmap-unmapping-sections-two-process front returned wrong error code");
+        printf("unmapping-sections-two-process front succeeded\n");
     }
 
     pid = fork();
@@ -32,7 +35,10 @@ int main(){
         unmapBackSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "test-shmmap-unmapping-sections-two-process back returned wrong error code");
+        printf("unmapping-sections-two-process back succeeded\n");
     }
 
     pid = fork();
@@ -40,8 +46,13 @@ int main(){
         unmapMiddleSection();
         exit(0);
     } else {
-        waitpid(pid, 0, 0);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "test-shmmap-unmapping-sections-two-process middle returned wrong error code");
+        printf("unmapping-sections-two-process middle succeeded\n");
     }
+    printf("\nunmapping-sections-two-process succeeded\n");
+
 }
 
 void unmapFrontSection(){
@@ -66,6 +77,7 @@ void unmapFrontSection(){
 
         shm_unlink("/sess");
         close(fd);
+        exit(0);
     } else {
         printf("unmapFrontSection()\n");
         int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
@@ -93,7 +105,9 @@ void unmapFrontSection(){
         ASSERT_TRUE(unmap1 != -1, "unmap1 failed");
         printf("unmapped addr1\n");
 
-        sleep(2);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "unmapping front section failed");
 
         int unmap2 = munmap(addr2, 2 * 4096);
         ASSERT_TRUE(unmap2 != -1, "unmapping failed");
@@ -122,6 +136,7 @@ void unmapBackSection(){
 
         shm_unlink("/sess");
         close(fd);
+        exit(0);
     } else {
         printf("unmapBackSection()\n");
         int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
@@ -149,7 +164,9 @@ void unmapBackSection(){
         ASSERT_TRUE(unmap1 != -1, "unmap1 failed");
         printf("unmapped addr3\n");
 
-        sleep(2);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "unmapping back section failed");
 
         int unmap2 = munmap(addr1, 2 * 4096);
         ASSERT_TRUE(unmap2 != -1, "unmapping failed");
@@ -178,6 +195,7 @@ void unmapMiddleSection(){
         ASSERT_TRUE(addr3[0] == THIRD_NUM, "value3 not right!\n");
         shm_unlink("/sess");
         close(fd);
+        exit(0);
     } else {
         printf("unmapMiddleSection()\n");
         int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
@@ -204,7 +222,9 @@ void unmapMiddleSection(){
         ASSERT_TRUE(unmap1 != -1, "unmap1 failed");
         printf("unmapped addr3\n");
 
-        sleep(2);
+        int ret;
+        waitpid(pid, &ret, 0);
+        assert(ret == 0 && "unmapping middle section failed");
 
         int unmap2 = munmap(addr1, 1 * 4096);
         ASSERT_TRUE(unmap2 != -1, "unmapping failed");

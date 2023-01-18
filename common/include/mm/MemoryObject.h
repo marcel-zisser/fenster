@@ -11,8 +11,8 @@ public:
     virtual ~MemoryObject() = 0;
 
     size_t getLength();
-    void setLength(size_t length);
-    void ftruncate(size_t length);
+    virtual void setLength(size_t length);
+    virtual void ftruncate(size_t length);
 
     Mutex &getSharedPPNsLock();
     ustl::list<size_t> &getSharedPPNs();
@@ -22,7 +22,7 @@ public:
     
 protected:
 
-    size_t length_;
+    size_t page_aligned_length_;
 
     Mutex shared_ppns_lock_;
     ustl::list<size_t> shared_ppns_;

@@ -10,7 +10,9 @@
 class RandomPRA: public PageReplacementAlgorithm
 {
   public:
+    size_t getPRA();
     virtual size_t findPageToEvict();
+    const char* getName(){return "RDM";}
   private:
 
 };
