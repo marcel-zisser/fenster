@@ -22,7 +22,14 @@ Loader::Loader(ssize_t fd) :
   hdr_(nullptr),
   phdrs_(),
   program_binary_lock_("Loader::program_binary_lock_"),
-  userspace_debug_info_(nullptr) {}
+  userspace_debug_info_(nullptr) {
+
+  brk_addr_ = HEAP_START;
+  //debug(LOADER, "brk address %p\n", brk_addr_);
+  //char add = PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
+  brk_addr_ += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
+  //debug(LOADER, "new brk address %p\n", brk_addr_);
+}
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
