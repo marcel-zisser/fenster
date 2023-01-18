@@ -4,6 +4,7 @@
 #include "ustl/ustring.h"
 #include "MmapObject.h"
 #include "ustl/ulist.h"
+#include "ArchMemory.h"
 
 class MmapObject;
 
@@ -15,6 +16,8 @@ public:
     bool operator==(const SharedPPN &rhs) const;
     SharedPPN &operator=(const SharedPPN &rhs);
     SharedPPN(const SharedPPN &ppn);
+
+    ustl::list<ArchMemory*> arch_memories_;
 
     size_t ppn_;
     size_t spn_;

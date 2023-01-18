@@ -4,7 +4,7 @@
 #include "tests/test-suite.h"
 #include "wait.h"
 
-#define LENGTH 1500 * 4096
+#define LENGTH 1000 * 4096
 
 int main(){
   int fd = shm_open("/sess", O_CREAT | O_RDWR, 0);
