@@ -156,7 +156,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     for(auto mem_obj : currentProcess->getMmapObjects()) {
       if(!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing){
         currentProcess->getMmapObjectsLock().release();
-        PageManager::instance()->freePPN(ppn);
+        preallocator.freeAllPages();
         debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
         Syscall::exit(666);
       }
