@@ -220,7 +220,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
         }      
         if(mem_obj_found->getFileObj() != nullptr){
           // TODO: watch offset and if mapping second page
-          mem_obj_found->getFileObj()->getFile()->read((char*)mem_obj_found->getStartAddress(), mem_obj_found->getLength(), mem_obj_found->getOffset());
+          mem_obj_found->getFileObj()->getFile()->read((char*)(vpn * PAGE_SIZE), PAGE_SIZE, mem_obj_found->getOffset());
         }
 
         debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);

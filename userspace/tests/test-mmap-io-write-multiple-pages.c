@@ -10,7 +10,7 @@
 // #define PATH "test.txt"
 #define PATH "/usr/write.txt"
 
-#define LENGTH (2*4096 + 100)
+#define LENGTH (100*4096 + 100)
 char check_buffer[LENGTH];
 char buffer[LENGTH];
 
@@ -22,6 +22,7 @@ void fillArr(char write_buffer[LENGTH]){
 }
 
 int main(){
+  fillArr(check_buffer);
   int pid = fork();
 
   if(!pid){
@@ -39,23 +40,23 @@ int main(){
     munmap(map, LENGTH);
 
   } else {
-    sleep(1);
+    int ret;
+    waitpid(pid, &ret, NULL);
+    assert(ret == 0 && "wrong exit value\n");
+
     fillArr(check_buffer);
     check_buffer[LENGTH - 1] = 0;
     int fd = open(PATH, O_RDWR, 0666);
     assert(fd != -1);
     printf("parent opened %d\n", fd);
 
-    int ret = read(fd, buffer, LENGTH);
+    ret = read(fd, buffer, LENGTH);
     printf("parent read: %d\n", ret);
 
     printf("\nlen check: %ld read: %ld\n", strlen(check_buffer), strlen(buffer));
     printf("parent: %s\n", buffer);
     printf("\nstrcmp: %d\n", strcmp(check_buffer, buffer));
     assert(strcmp(check_buffer, buffer) == 0 && "strings do not match");
- 
-    waitpid(pid, &ret, NULL);
-    assert(ret == 0 && "wrong exit value\n");
   }
 
 }
