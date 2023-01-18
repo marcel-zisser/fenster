@@ -21,7 +21,7 @@ int main(){
     } else {
         int ret;
         waitpid(pid, &ret, 0);
-        assert(ret == 0 && "unmapping section one process front failed");
+        assert(ret == 666 && "unmapping section one process front failed");
         printf("unmapping section front succeed\n");
     }
 
@@ -32,7 +32,7 @@ int main(){
     } else {
         int ret;
         waitpid(pid, &ret, 0);
-        assert(ret == 0 && "unmapping section one process back failed");
+        assert(ret == 666 && "unmapping section one process back failed");
         printf("unmapping section back succeed\n");
     }
 
@@ -43,7 +43,7 @@ int main(){
     } else {
         int ret;
         waitpid(pid, &ret, 0);
-        assert(ret == 0 && "unmapping section one process middle failed");
+        assert(ret == 666 && "unmapping section one process middle failed");
         printf("unmapping section middle succeed\n");
     }
 }

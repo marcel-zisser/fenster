@@ -73,7 +73,7 @@ inline void PageFaultHandler::handlePageFault(size_t address, bool user,
     if (//!currentThread->loader_->arch_memory_.handleSwapped(address) &&
             !currentThread->loader_->arch_memory_.handleCOW(address, ppn))
     {
-      currentThread->loader_->loadPage(address);
+      currentThread->loader_->loadPage(address, writing);
     }
   }
   else

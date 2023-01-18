@@ -121,6 +121,26 @@ uint32 MinixFSZone::getZone(uint32 index)
   return double_indirect_zones_[index / NUM_ZONE_ADDRESSES][index % NUM_ZONE_ADDRESSES];
 }
 
+void MinixFSZone::removeZone(uint32 index)
+{
+  assert(index < num_zones_);
+  if (index < 7){
+    direct_zones_[index] = 0;
+    num_zones_--;
+    return;
+  }
+  index -= 7;
+  if (index < NUM_ZONE_ADDRESSES){
+    indirect_zones_[index] = 0;
+    num_zones_--;
+
+    return;
+  }
+  index -= NUM_ZONE_ADDRESSES;
+  double_indirect_zones_[index / NUM_ZONE_ADDRESSES][index % NUM_ZONE_ADDRESSES] = 0;
+  num_zones_--;
+}
+
 void MinixFSZone::setZone(uint32 index, uint32 zone)
 {
   debug(M_ZONE, "MinixFSZone::setZone> index: %d, zone: %d\n", index, zone);

@@ -138,4 +138,6 @@ class MinixFSInode : public Inode
      * true if the inodes children are allready loaded
      */
     bool children_loaded_;
+
+    void setSize(uint32 size);
 };

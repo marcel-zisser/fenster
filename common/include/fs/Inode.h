@@ -271,6 +271,8 @@ class Inode
       return i_size_;
     }
 
+    virtual void setSize(uint32 size __attribute__((unused))){}
+
     uint32 getMode()
     {
       return i_mode_;
