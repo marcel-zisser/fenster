@@ -320,8 +320,8 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
   {
     if(shm_obj == nullptr)
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
-//    else
-//      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, shm_obj, shm_index);
+   else
+     SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, shm_obj, shm_index);
     auto inserted = insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
 
     getArchMemoryLock().release();
