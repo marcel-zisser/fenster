@@ -964,7 +964,7 @@ int Syscall::brk(void* new_brk){
 
   pointer prev_brk = currentLoader->brk_addr_;
 
-  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < HEAP_START){
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < currentLoader->heap_start){
     return -1;
   }
 
@@ -978,14 +978,14 @@ int Syscall::brk(void* new_brk){
 
   // check if unmapping/mapping/nothing has to be done
 
-  new_page_amount = (currentLoader->brk_addr_ - HEAP_START) / PAGE_SIZE;
-  remainder = (currentLoader->brk_addr_ - HEAP_START) % PAGE_SIZE;
+  new_page_amount = (currentLoader->brk_addr_ - currentLoader->heap_start) / PAGE_SIZE;
+  remainder = (currentLoader->brk_addr_ - currentLoader->heap_start) % PAGE_SIZE;
 
   if (remainder > 0)
     new_page_amount++;
 
-  old_page_amount = (prev_brk - HEAP_START) / PAGE_SIZE;
-  remainder = (prev_brk - HEAP_START) % PAGE_SIZE;
+  old_page_amount = (prev_brk - currentLoader->heap_start) / PAGE_SIZE;
+  remainder = (prev_brk - currentLoader->heap_start) % PAGE_SIZE;
 
   if (remainder > 0)
     old_page_amount++;

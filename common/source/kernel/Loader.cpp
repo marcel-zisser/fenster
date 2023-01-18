@@ -24,16 +24,18 @@ Loader::Loader(ssize_t fd) :
   program_binary_lock_("Loader::program_binary_lock_"),
   userspace_debug_info_(nullptr) {
 
-  brk_addr_ = HEAP_START;
+  heap_start = HEAP_START;
   //debug(LOADER, "brk address %p\n", brk_addr_);
   //char add = PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
-  brk_addr_ += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
+  heap_start += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 1000);
+  brk_addr_ = heap_start;
   //debug(LOADER, "new brk address %p\n", brk_addr_);
 }
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
   brk_addr_(parent_loader.brk_addr_),
+  heap_start(parent_loader.heap_start),
   shm_addr_(parent_loader.shm_addr_),
   fd_(fd),
   hdr_(nullptr),
@@ -122,7 +124,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   program_binary_lock_.release();
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  bool valid_heap_addr = HEAP_START <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
+  bool valid_heap_addr = currentProcess->getLoader()->heap_start <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
   bool valid_shm_addr = SHARED_MEMORY_START <= virtual_address && virtual_address < SHARED_MEMORY_END;
 
   debug(LOADER, "heap: %d\t shm: %d\n", valid_heap_addr, valid_shm_addr);
