@@ -220,7 +220,14 @@ void Loader::loadPage(pointer virtual_address, bool writing)
         }      
         if(mem_obj_found->getFileObj() != nullptr){
           // TODO: watch offset and if mapping second page
-          mem_obj_found->getFileObj()->getFile()->read((char*)(vpn * PAGE_SIZE), PAGE_SIZE, mem_obj_found->getOffset());
+          void* buffer = (void*)(vpn * PAGE_SIZE);
+          size_t read_size = PAGE_SIZE;
+          size_t remaining_bytes = mem_obj_found->getRealLength() % 4096;
+          if(remaining_bytes != 0 && mem_obj_found->getEndAddress() - (size_t)buffer == PAGE_SIZE){
+            read_size = remaining_bytes;
+          }
+          debug(SHARED_MEM, "readsize: %ld %ld %d\n", read_size, mem_obj_found->getRealLength(), mem_obj_found->getFileObj()->getFile()->getSize());
+          mem_obj_found->getFileObj()->getFile()->read((char*)buffer, read_size, mem_obj_found->getOffset());
         }
 
         debug(LOADER, "Loader::loadPage: Load request for address %p has been successfully finished.\n", (void*)virtual_address);
