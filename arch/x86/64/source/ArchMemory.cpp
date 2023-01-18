@@ -222,14 +222,17 @@ bool ArchMemory::unmapPage(uint64 virtual_page)
   assert(m.pt[m.pti].present || m.pt[m.pti].swapped);
   m.pt[m.pti].present = 0;
 
-  if(!(m.pt[m.pti].shared || m.pt[m.pti].map_private)){
-    if(m.pt[m.pti].swapped == 0) {
-      SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
-      SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn);
+  if(m.pt[m.pti].swapped == 0) {
+    SwappingThread::instance()->removeFromInvertedPageTable(m.page_ppn, this);
+    if(!(m.pt[m.pti].shared || m.pt[m.pti].map_private)){
+      SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn, false);
     } else {
-      m.pt[m.pti].swapped = 0;
-      SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
+      SwappingThread::instance()->eraseAndFreeFromIPT(m.page_ppn, true);
     }
+
+  } else {
+    m.pt[m.pti].swapped = 0;
+    SwappingThread::instance()->removeFromSwapDeviceMap(m.page_ppn, this);
   }
 
   ((uint64*)m.pt)[m.pti] = 0; // for easier debugging
@@ -377,14 +380,17 @@ ArchMemory::~ArchMemory()
                 }
                 pt[pti].present = 0;
 
-                if(!(pt[pti].shared || pt[pti].map_private)){
-                  if (pt[pti].swapped == 0) {
-                    SwappingThread::instance()->removeFromInvertedPageTable(pt[pti].page_ppn, this);
-                    SwappingThread::instance()->eraseAndFreeFromIPT(pt[pti].page_ppn);
+                if(pt[pti].swapped == 0) {
+                  SwappingThread::instance()->removeFromInvertedPageTable(pt[pti].page_ppn, this);
+                  if(!(pt[pti].shared || pt[pti].map_private)){
+                    SwappingThread::instance()->eraseAndFreeFromIPT(pt[pti].page_ppn, false);
                   } else {
-                    SwappingThread::instance()->removeFromSwapDeviceMap(pt[pti].page_ppn, this);
-                    pt[pti].swapped = 0;
+                    SwappingThread::instance()->eraseAndFreeFromIPT(pt[pti].page_ppn, true);
                   }
+
+                } else {
+                  pt[pti].swapped = 0;
+                  SwappingThread::instance()->removeFromSwapDeviceMap(pt[pti].page_ppn, this);
                 }
               }
               pd[pdi].pt.present = 0;

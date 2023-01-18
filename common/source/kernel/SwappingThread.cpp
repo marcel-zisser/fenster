@@ -93,36 +93,30 @@ void SwappingThread::Run()
         
         for(auto mapping: copy_IPT)
         {
-          if(mapping.arch_mem_ != nullptr){
-            assert(mapping.shm_obj_ == nullptr);
-            mapping.arch_mem_->getArchMemoryLock().acquire();
-            PageTableEntry* pte = resolveInverseMapping(mapping);
-            //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
-            //assert(pte[mapping.pti_].swapped == 0);
-            if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
-            {
-              pte[mapping.pti_].present = 0;
-              insertIntoSwapDeviceMap(spn, mapping);
-              pte[mapping.pti_].page_ppn = spn;
-              pte[mapping.pti_].swapped = 1;
-              removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
-            }
-            //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
-            mapping.arch_mem_->getArchMemoryLock().release();
-          } else {
-            assert(mapping.shm_obj_ != nullptr);
+          mapping.arch_mem_->getArchMemoryLock().acquire();
+          PageTableEntry* pte = resolveInverseMapping(mapping);
+          //debug(SWAPPING_THREAD, "Found Mapping %zu PTE: %p present: %zu swapped: %zu.\n", ppn_to_evict , pte, pte[mapping.pti_].present, pte[mapping.pti_].swapped);
+          //assert(pte[mapping.pti_].swapped == 0);
+          if (pte != nullptr && pte[mapping.pti_].present == 1 && pte[mapping.pti_].swapped == 0)
+          {
+            pte[mapping.pti_].present = 0;
+            insertIntoSwapDeviceMap(spn, mapping);
+            pte[mapping.pti_].page_ppn = spn;
+            pte[mapping.pti_].swapped = 1;
+            removeFromInvertedPageTable(ppn_to_evict, mapping.arch_mem_);
+          }
+          //debug(SWAPPING_THREAD, "COW %ld PML4i %ld PDPTi %ld PD %ld PTi %ld AM %p\n",  pte[mapping.pti_].cow, mapping.pml4i_, mapping.pdpti_, mapping.pdi_, mapping.pti_, mapping.arch_mem_);
+          mapping.arch_mem_->getArchMemoryLock().release();
+          if (mapping.shm_obj_ != nullptr) {
             mapping.shm_obj_->getSharedPPNsLock().acquire();
-            if(mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ == 1 && 
+            if(mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ == 1 &&
                mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).swapped_ == 0){
 
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ = 0;
-              insertIntoSwapDeviceMap(spn, mapping);
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).ppn_ = spn;
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).swapped_ = true;
-              removeFromInvertedPageTable(ppn_to_evict, mapping.shm_obj_);
-              mapping.shm_obj_->getSharedPPNsLock().release();
-
             }
+            mapping.shm_obj_->getSharedPPNsLock().release();
           }
         }
         debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
@@ -185,37 +179,34 @@ void SwappingThread::Run()
 
         auto copy_SwapDevice = swap_device_map_[request.spn];
         for(auto mapping : copy_SwapDevice) {
-          if(mapping.arch_mem_ != nullptr){
-            assert(mapping.shm_obj_ == nullptr);
-            mapping.arch_mem_->getArchMemoryLock().acquire();
-            PageTableEntry *pte = resolveInverseMapping(mapping);
-            // maybe assert this
-            if (pte != nullptr &&
-                pte[mapping.pti_].present == 0 &&
-                pte[mapping.pti_].swapped == 1 &&
-                pte[mapping.pti_].page_ppn == request.spn)
-            {
-              pte[mapping.pti_].page_ppn = request.ppn;
-              pte[mapping.pti_].swapped = 0;
-              pte[mapping.pti_].user_access = 1;
-              insertIntoInvertedPageTable(request.ppn, mapping);
-              removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
-              pte[mapping.pti_].present = 1;
-            }
+          mapping.arch_mem_->getArchMemoryLock().acquire();
+          PageTableEntry *pte = resolveInverseMapping(mapping);
+          // maybe assert this
+          if (pte != nullptr &&
+              pte[mapping.pti_].present == 0 &&
+              pte[mapping.pti_].swapped == 1 &&
+              pte[mapping.pti_].page_ppn == request.spn)
+          {
+            pte[mapping.pti_].page_ppn = request.ppn;
+            pte[mapping.pti_].swapped = 0;
+            pte[mapping.pti_].user_access = 1;
+            insertIntoInvertedPageTable(request.ppn, mapping);
+            removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
+            pte[mapping.pti_].present = 1;
+          }
+          mapping.arch_mem_->getArchMemoryLock().release();
 
-            mapping.arch_mem_->getArchMemoryLock().release();
-          } else {
-            assert(mapping.shm_obj_ != nullptr);
+          if (mapping.shm_obj_ != nullptr){
+            mapping.shm_obj_->getSharedPPNsLock().acquire();
             if(mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ == 0 && 
                mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).swapped_ == 1 &&
                mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).ppn_ == request.spn) {
 
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).ppn_ = request.ppn;
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).swapped_ = 0;
-              insertIntoInvertedPageTable(request.ppn, mapping);
-              removeFromSwapDeviceMap(request.spn, mapping.shm_obj_);
               mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ = 1;
             }
+            mapping.shm_obj_->getSharedPPNsLock().release();
           }
         }
         SWAP_INS++;
@@ -441,7 +432,7 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, SharedMemoryObject*
   {
     if(ipt_entry.shm_obj_ == shm_obj)
     {
-      debug(SWAPPING_THREAD, "Removing shm Mapping %d %p %p\n", ppn, ipt_entry.shm_obj_, mapping_list);
+      //debug(SWAPPING_THREAD, "Removing shm Mapping %d %p %p\n", ppn, ipt_entry.shm_obj_, mapping_list);
       debug(SWAPPING_THREAD, "%p\n", mapping_list.at(0).shm_obj_);
       debug(SHARED_MEM, "sess\n");
       mapping_list.remove(ipt_entry);
@@ -452,13 +443,15 @@ void SwappingThread::removeFromInvertedPageTable(size_t ppn, SharedMemoryObject*
   inverted_page_table_copy_[ppn].age_ = 0;
 }
 
-void SwappingThread::eraseAndFreeFromIPT(size_t ppn){
+void SwappingThread::eraseAndFreeFromIPT(size_t ppn, bool shared){
   assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
 
   if(inverted_page_table[ppn].empty())
   {
     inverted_page_table.erase(ppn);
-    PageManager::instance()->freePPN(ppn);
+    if (shared == false){
+      PageManager::instance()->freePPN(ppn);
+    }
   }
 }
 

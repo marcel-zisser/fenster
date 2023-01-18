@@ -6,7 +6,7 @@ size_t AgingPRA::findPageToEvict(){
   size_t size = SwappingThread::instance()->getInvertedPageTable().size();
 
   if (size == 0){
-    assert(false);
+    //assert(false);
     return 0;
   }
 

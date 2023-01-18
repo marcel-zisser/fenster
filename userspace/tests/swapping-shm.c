@@ -27,5 +27,7 @@ int main(){
   {
     map[i * 4096] = 11;
   }
+
+ // shm_unlink("/sess");
   printf("done \n");   
 }
