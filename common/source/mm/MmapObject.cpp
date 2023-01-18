@@ -263,10 +263,11 @@ void MmapObject::writeToFile(size_t offset, size_t length){
             if(length >= PAGE_SIZE){
                 actual_writing_bytes = PAGE_SIZE;
             }
-            debug(SHARED_MEM, "writing addr: %p, len: %ld, off: %ld\n", getStartAddress() + offset, actual_writing_bytes, file_offset);
             file_obj_->getFile()->lseek(file_offset, SEEK_SET);
-            offset += file_offset;
-            int32 ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, actual_writing_bytes, 0); 
+            // offset += file_offset;
+            debug(SHARED_MEM, "writing addr: %p, len: %ld, off: %ld\n", getStartAddress() + offset + file_offset, actual_writing_bytes, file_offset);
+            debug(SHARED_MEM, "start addr: %p, off: %ld\n", getStartAddress(), offset + file_offset);
+            int32 ret = file_obj_->getFile()->write((char*)getStartAddress() + offset + file_offset, actual_writing_bytes, 0); 
             ((char*)(getStartAddress() + offset))[20] = 0;
             debug(SHARED_MEM, "%s\n", getStartAddress() + offset);
             length -= PAGE_SIZE;
