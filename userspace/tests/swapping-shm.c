@@ -22,5 +22,10 @@ int main(){
   {
     map[i * 4096] = 10;
   }
+
+  for (size_t i = 0; i < LENGTH / 4096; i++)
+  {
+    map[i * 4096] = 11;
+  }
   printf("done\n");   
 }

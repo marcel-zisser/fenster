@@ -73,6 +73,7 @@ class SwappingThread : public Thread
       void insertIntoSwapDeviceMap(size_t spn, SwapMemoryMapping mapping);
       void insertIntoSwapDeviceMap(size_t spn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void removeFromSwapDeviceMap(size_t spn, ArchMemory *arch_mem);
+      void removeFromSwapDeviceMap(size_t spn, SharedMemoryObject *shm_obj);
 
       PageTableEntry* resolveInverseMapping(SwapMemoryMapping mapping);
 
