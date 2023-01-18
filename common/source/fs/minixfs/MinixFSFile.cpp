@@ -32,8 +32,10 @@ int32 MinixFSFile::write(const char *buffer, size_t count, l_off_t offset)
 {
   if (((flag_ & O_WRONLY) || (flag_ & O_RDWR)) && (f_inode_->getMode() & A_WRITABLE))
   {
+    debug(USERPROCESS, "buff: %p count: %ld, offset: %ld\n", buffer, count, offset_ + offset);
     int32 written = f_inode_->writeData(offset_ + offset, count, buffer);
     offset_ += written;
+    debug(USERPROCESS, "written: %d new offset: %ld\n", written, offset_);
     return written;
   }
   else

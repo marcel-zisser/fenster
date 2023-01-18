@@ -249,25 +249,29 @@ void MmapObject::writeToFile(size_t offset, size_t length){
         if(length > file_obj_->getFile()->getSize()){
             length = file_obj_->getFile()->getSize();
         }
-
+        size_t file_offset = 0;
         while((int)length > 0){
             debug(SHARED_MEM, "vpn: %ld ppn: %ld len: %ld\n", vpn, page_map_.at(vpn), length);
             if(page_map_.at(vpn) == (size_t)-1)
             {
                 vpn++;
                 length -= PAGE_SIZE;
-                offset += PAGE_SIZE;
+                file_offset += PAGE_SIZE;
                 continue;
             }
-            debug(SHARED_MEM, "writing %p, %ld, %ld\n", getStartAddress() + offset, length, -length + getOffset());
             size_t actual_writing_bytes = length;
             if(length >= PAGE_SIZE){
                 actual_writing_bytes = PAGE_SIZE;
             }
-            int32 ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, actual_writing_bytes, -actual_writing_bytes + getOffset()); 
+            debug(SHARED_MEM, "writing addr: %p, len: %ld, off: %ld\n", getStartAddress() + offset, actual_writing_bytes, file_offset);
+            file_obj_->getFile()->lseek(file_offset, SEEK_SET);
+            offset += file_offset;
+            int32 ret = file_obj_->getFile()->write((char*)getStartAddress() + offset, actual_writing_bytes, 0); 
+            ((char*)(getStartAddress() + offset))[20] = 0;
+            debug(SHARED_MEM, "%s\n", getStartAddress() + offset);
             length -= PAGE_SIZE;
-            offset += PAGE_SIZE;
-            debug(SHARED_MEM, "remaining: %ld, written: %d\n", length, ret);
+            file_offset += PAGE_SIZE;
+            debug(SHARED_MEM, "remaining: %ld, written: %d, offset: %ld\n", length, ret, file_offset);
             vpn++;
         }
     }
