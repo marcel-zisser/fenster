@@ -13,7 +13,9 @@
 #include "PageReplacementAlgorithm.h"
 #include "umap.h"
 #include "ArchMemory.h"
+#include "SharedMemoryObject.h"
 
+class SharedMemoryObject;
 class PageReplacementAlgorithm;
 
 typedef struct {
@@ -29,6 +31,7 @@ class SwapMemoryMapping
 {
   public:
     SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
+    SwapMemoryMapping(SharedMemoryObject* shm_obj, size_t shm_index);
     bool operator==(const SwapMemoryMapping &rhs) const;
 
     ArchMemory* arch_mem_;
@@ -37,6 +40,9 @@ class SwapMemoryMapping
     uint16 pdpti_;
     uint16 pdi_;
     uint16 pti_;
+
+    SharedMemoryObject* shm_obj_;
+    size_t shm_index_;
 };
 
 class PRAMetaData
@@ -59,6 +65,7 @@ class SwappingThread : public Thread
       void requestSwapIn(size_t spn, size_t ppn, Condition &swapping_done, Mutex &local_swapping_lock);
       void insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti);
       void insertIntoInvertedPageTable(size_t ppn, SwapMemoryMapping mapping);
+      void insertIntoInvertedPageTable(size_t ppn, SharedMemoryObject* shm_obj, size_t shm_index);
       void removeFromInvertedPageTable(size_t ppn, ArchMemory *arch_mem);
       void eraseAndFreeFromIPT(size_t ppn);
       size_t getRefCountFromIPT(size_t ppn);

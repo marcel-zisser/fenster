@@ -10,6 +10,8 @@
 #include "UserProcess.h"
 #include "SwappingThread.h"
 #include "VfsSyscall.h"
+#include "SharedMemoryObject.h"
+
 
 PageMapLevel4Entry kernel_page_map_level_4[PAGE_MAP_LEVEL_4_ENTRIES] __attribute__((aligned(0x1000)));
 PageDirPointerTableEntry kernel_page_directory_pointer_table[2 * PAGE_DIR_POINTER_TABLE_ENTRIES] __attribute__((aligned(0x1000)));
@@ -272,7 +274,7 @@ bool ArchMemory::insert(pointer map_ptr, uint64 index, uint64 ppn, uint64 bzero,
   return true;
 }
 
-bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, bool shared)
+bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, SharedMemoryObject* shm_obj __attribute__((unused)), size_t shm_index __attribute__((unused)))
 {
   debug(A_MEMORY, "%zx %zx %zx %zx\n", page_map_level_4_, virtual_page, physical_page, user_access);
   // assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in mapPage!\n");
@@ -316,8 +318,10 @@ bool ArchMemory::mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_
 
   if (m.page_ppn == 0)
   {
-    if(!shared)
+    if(shm_obj == nullptr)
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
+//    else
+//      SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, shm_obj, shm_index);
     auto inserted = insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
 
     getArchMemoryLock().release();

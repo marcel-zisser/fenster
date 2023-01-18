@@ -10,6 +10,7 @@
 #include "DescriptorDecryptor.h"
 
 class SharedMemoryObject;
+class ArchMemory;   
 
 class MmapObject : public MemoryObject{
 public:

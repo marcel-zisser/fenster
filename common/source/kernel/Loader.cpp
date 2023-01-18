@@ -141,6 +141,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     bool private_ = 0;
     bool shared_ = 0;
     bool writeable_ = 0;
+    size_t shm_page_index_ = 0;
     MmapObject *mem_obj_found = nullptr;
     for(auto mem_obj : currentProcess->getMmapObjects()) {
       if(!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing){
@@ -158,17 +159,18 @@ void Loader::loadPage(pointer virtual_address, bool writing)
           if(mem_obj->getShmObj() != nullptr){
             debug(SHARED_MEM, "shm obj exists\n");
             size_t shared_ppns_index = vpn - mem_obj->getStartAddress() / PAGE_SIZE + mem_obj->getOffset() / PAGE_SIZE;
+            shm_page_index_ = shared_ppns_index;
             debug(SHARED_MEM, "index: %ld\n", shared_ppns_index);
             ScopeLock shm_lock(mem_obj->getShmObj()->getSharedPPNsLock());
-            if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) == (size_t)-1){
+            if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ == (size_t)-1){
               if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
                 debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
-                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) = ppn;
+                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ = ppn;
               }
               mem_obj->getPageMap().at(vpn) = ppn;
             } else {
               PageManager::instance()->freePPN(ppn);
-              ppn = mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index);
+              ppn = mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_;
               debug(SHARED_MEM, "found existing ppn in shm_obj %d\n", ppn);
             }
           } else {
@@ -205,7 +207,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
 
     if(found_page){
        debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
-        bool page_mapped = arch_memory_.mapPage(vpn, found_ppn, true, true);
+        bool page_mapped = arch_memory_.mapPage(vpn, found_ppn, true, mem_obj_found->getShmObj(), shm_page_index_);
         if (!page_mapped)
         {
           debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
