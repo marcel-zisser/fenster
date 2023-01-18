@@ -271,8 +271,8 @@ void ArchCommon::idle()
 #define FREE_PAGES_OFFSET STATS_OFFSET + 11*2
 
 void ArchCommon::drawStat() {
-    const char* text  = "Free pages      F9 MemInfo   F10 Locks   F11 Stacktrace   F12 Threads           SwapOuts        SwapIns                  F7  Reset Stats  F8  PRA";
-    const char* color = "xxxxxxxxxx      xx           xxx         xxx              xxx                   xxxxxxxx        xxxxxxx                  xx               xx     ";
+    const char* text  = "Free pages      F9 MemInfo   F10 Locks   F11 Stacktrace   F12 Threads           SwapOuts        SwapIns                  F7  Reset Stats  F8  PRA    ";
+    const char* color = "xxxxxxxxxx      xx           xxx         xxx              xxx                   xxxxxxxx        xxxxxxx                  xx               xx         ";
 
     char* fb = (char*)getFBPtr();
     size_t i = 0;
@@ -281,12 +281,20 @@ void ArchCommon::drawStat() {
         fb[i * 2 + STATS_OFFSET + 1] = (char)(color[i] == 'x' ? 0x80 : 0x08);
         i++;
     }
-    i = i - 3;
+    i = i - 7;
     fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[0];
     i++;
     fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[1];
     i++;
     fb[i * 2 + STATS_OFFSET] = SwappingThread::instance()->getCurrentPra()->getName()[2];
+    i++;
+    fb[i * 2 + STATS_OFFSET] = ' ';
+    i++;
+    fb[i * 2 + STATS_OFFSET] = ' ';
+    i++;
+    fb[i * 2 + STATS_OFFSET] = ' ';
+    i++;
+    fb[i * 2 + STATS_OFFSET] = ' ';
 
 
     char itoa_buffer[33];
