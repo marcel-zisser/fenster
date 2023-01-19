@@ -1036,7 +1036,9 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   size_t i = 0;
   for (; i < 255 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
-    if(i != 0 && path[i] == '/')
+    if(path_copy[0] != '/')
+      return -1;
+    if(i != 0 && path_copy[i] == '/')
       return -1;
   }
   if (path_copy[i-1] != '\0')
@@ -1097,7 +1099,9 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
   size_t i = 0;
   for (; i < 255 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
-    if(i != 0 && path[i] == '/')
+    if(path_copy[0] != '/')
+      return -1;
+    if(i != 0 && path_copy[i] == '/')
       return -1;
   }
   if (path_copy[i-1] != '\0')
