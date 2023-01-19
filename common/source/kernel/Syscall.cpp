@@ -132,7 +132,7 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
     case sc_brk:
       ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.acquire();
       return_value = brk((void*)arg1);
-      ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.acquire();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.release();
       break;
     case sc_shm_open:
       return_value = shm_open((const char*)arg1, (int)arg2, arg3);
