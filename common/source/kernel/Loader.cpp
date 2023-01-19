@@ -176,7 +176,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
             if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ == (size_t)-1){
               if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
                 debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, preallocator.peekLastPage());
-                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_.ppn_ = preallocator.peekLastPage();
+                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ = preallocator.peekLastPage();
               }
               mem_obj->getPageMap().at(vpn) = preallocator.peekLastPage();
             } else {
