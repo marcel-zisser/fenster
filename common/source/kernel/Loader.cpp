@@ -128,6 +128,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   }
   program_binary_lock_.release();
 
+  preallocator.addPages(3);
   brk_addr_lock_.acquire();
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
@@ -148,7 +149,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
 
-  preallocator.addPages(3);
   if(valid_shm_addr){
     brk_addr_lock_.release();
     bool found_page = false;
