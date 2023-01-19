@@ -130,16 +130,9 @@ size_t Syscall::syscallException(size_t syscall_number, size_t arg1, size_t arg2
       return_value = (size_t)sbrk(arg1);
       break;
     case sc_brk:
-      //TODO remove overlocking (lock brk with own lock)
-      SwappingThread::instance()->getSwappingLock().acquire();
-      SwappingThread::instance()->getIPTLock().acquire();
-      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.acquire();
       return_value = brk((void*)arg1);
-      current_user_thread->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
-      SwappingThread::instance()->getSwapDeviceMapLock().release();
-      SwappingThread::instance()->getIPTLock().release();
-      SwappingThread::instance()->getSwappingLock().release();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.acquire();
       break;
     case sc_shm_open:
       return_value = shm_open((const char*)arg1, (int)arg2, arg3);
@@ -928,10 +921,7 @@ bool Syscall::creationAttributesValid(thread_creation_attr attr) {
 }
 
 void* Syscall::sbrk(size_t increment){
-  SwappingThread::instance()->getSwappingLock().acquire();
-  SwappingThread::instance()->getIPTLock().acquire();
-  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
-  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.acquire();
   int64_t signed_increment = (int64_t) increment;
   debug(HEAP, "SBRK Called with signed value %li\n", signed_increment);
 
@@ -941,16 +931,10 @@ void* Syscall::sbrk(size_t increment){
   pointer prev_addr = currentLoader->brk_addr_;
 
   if (brk((void*)(prev_addr + signed_increment)) == -1){
-    ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
-    SwappingThread::instance()->getIPTLock().release();
-    SwappingThread::instance()->getSwappingLock().release();
+    ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.release();
     return (void*)-1;
   }
-
-  ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
-  SwappingThread::instance()->getSwapDeviceMapLock().release();
-  SwappingThread::instance()->getIPTLock().release();
-  SwappingThread::instance()->getSwappingLock().release();
+  ((UserThread*)currentThread)->getUserProcess()->getLoader()->brk_addr_lock_.release();
   return (void*)prev_addr;
 }
 
@@ -1014,10 +998,19 @@ int Syscall::brk(void* new_brk){
 
     for (int64 i = 0; diff - i < 0 ; i--){
       start_vpn--;
+
+      SwappingThread::instance()->getSwappingLock().acquire();
+      SwappingThread::instance()->getIPTLock().acquire();
+      SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
       if (currentLoader->arch_memory_.isPageMapped(start_vpn)){
         debug(HEAP, "UNMPAPPING VPN: %lu\n", start_vpn);
         currentLoader->arch_memory_.unmapPage(start_vpn);
       }
+      ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
+      SwappingThread::instance()->getSwapDeviceMapLock().release();
+      SwappingThread::instance()->getIPTLock().release();
+      SwappingThread::instance()->getSwappingLock().release();
     }
   }
 

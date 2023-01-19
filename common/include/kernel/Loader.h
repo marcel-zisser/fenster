@@ -37,6 +37,7 @@ class Loader
     ArchMemory arch_memory_;
     pointer brk_addr_;
     pointer heap_start;
+    Mutex brk_addr_lock_;
 
     pointer shm_addr_;
     pointer shm_start_;
