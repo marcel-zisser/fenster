@@ -18,11 +18,12 @@
 #include "UserProcess.h"
 
 Loader::Loader(ssize_t fd) :
+  brk_addr_lock_("Loader::brk_addr_lock_"),
   fd_(fd),
   hdr_(nullptr),
   phdrs_(),
   program_binary_lock_("Loader::program_binary_lock_"),
-  userspace_debug_info_(nullptr) {
+  userspace_debug_info_(nullptr){
 
   heap_start = HEAP_START;
   heap_start += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 1000);
@@ -37,6 +38,7 @@ Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
   brk_addr_(parent_loader.brk_addr_),
   heap_start(parent_loader.heap_start),
+  brk_addr_lock_(parent_loader.brk_addr_lock_.getName()),
   shm_addr_(parent_loader.shm_addr_),
   shm_start_(parent_loader.shm_start_),
   fd_(fd),
@@ -126,6 +128,8 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   }
   program_binary_lock_.release();
 
+  preallocator.addPages(3);
+  brk_addr_lock_.acquire();
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
   bool valid_heap_addr = heap_start <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
@@ -138,14 +142,15 @@ void Loader::loadPage(pointer virtual_address, bool writing)
         debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
         ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
         preallocator.freeAllPages();
+        brk_addr_lock_.release();
         Syscall::exit(666);
       }
     }
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
 
-  preallocator.addPages(3);
   if(valid_shm_addr){
+    brk_addr_lock_.release();
     bool found_page = false;
     currentProcess->getMmapObjectsLock().acquire();
     debug(SHARED_MEM, "searching in %d objs\n", currentProcess->getMmapObjects().size());
@@ -156,6 +161,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     bool writeable_ = 0;
     size_t shm_page_index_ = 0;
     MmapObject *mem_obj_found = nullptr;
+
     for(auto mem_obj : currentProcess->getMmapObjects()) {
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
@@ -190,7 +196,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
             }
           } else {
             debug(SHARED_MEM, "shm obj not exists\n");
-
             mem_obj->getPageMap().at(vpn) = preallocator.peekLastPage();
           }
         } else {
@@ -270,8 +275,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     }
   }
 
-  
-
   //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
   SwappingThread::instance()->getIPTLock().acquire();
   SwappingThread::instance()->getSwapDeviceMapLock().acquire();
@@ -280,6 +283,7 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   arch_memory_.getArchMemoryLock().release();
   SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getIPTLock().release();
+  brk_addr_lock_.release();
 
   if (!page_mapped)
   {
