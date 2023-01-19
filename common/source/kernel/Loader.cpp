@@ -18,11 +18,12 @@
 #include "UserProcess.h"
 
 Loader::Loader(ssize_t fd) :
+  brk_addr_lock_("Loader::brk_addr_lock_"),
   fd_(fd),
   hdr_(nullptr),
   phdrs_(),
   program_binary_lock_("Loader::program_binary_lock_"),
-  userspace_debug_info_(nullptr) {
+  userspace_debug_info_(nullptr){
 
   heap_start = HEAP_START;
   heap_start += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 1000);
@@ -37,6 +38,7 @@ Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
   brk_addr_(parent_loader.brk_addr_),
   heap_start(parent_loader.heap_start),
+  brk_addr_lock_(parent_loader.brk_addr_lock_.getName()),
   shm_addr_(parent_loader.shm_addr_),
   shm_start_(parent_loader.shm_start_),
   fd_(fd),
