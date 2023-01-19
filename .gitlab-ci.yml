@@ -56,20 +56,6 @@ test-fork:
     - cd ..
     - python3 utils/start_all_tests.py --prefix test-fork
 
-test-brk:
-  cache:
-    key: build-cache-$CI_COMMIT_SHORT_SHA
-    paths:
-      - build
-  stage: test
-  image: bene2929/swebtester
-  script:
-    - mkdir -p build && cd build
-    - cmake ..
-    - make -j
-    - cd ..
-    - python3 utils/start_all_tests.py --prefix test-brk
-
 test-sbrk:
   cache:
     key: build-cache-$CI_COMMIT_SHORT_SHA
