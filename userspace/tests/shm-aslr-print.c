@@ -3,5 +3,5 @@
 #include "sys/mman.h"
 
 int main(){
-  printf("%p\n", mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
+  printf("SHM ADDRESS: %p\n", mmap(0, 4096, PROT_WRITE | PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 }
