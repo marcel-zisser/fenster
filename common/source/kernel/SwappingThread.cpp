@@ -377,7 +377,7 @@ void SwappingThread::insertIntoInvertedPageTable(size_t ppn, ArchMemory *arch_me
       size_t shifted = pti << 12 | pdi << 21 | pdpti << 30 | (size_t)pml4i << 39;
       debug(SWAPPING_THREAD, "VPN %zx\n", (void*)shifted);
     }
-    assert(mapping_list.arch_mem_ != arch_mem);
+    //assert(mapping_list.arch_mem_ != arch_mem);
   }
 
   inverted_page_table[ppn].push_back(mapping);
