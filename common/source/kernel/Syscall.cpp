@@ -999,7 +999,6 @@ int Syscall::brk(void* new_brk){
     for (int64 i = 0; diff - i < 0 ; i--){
       start_vpn--;
 
-      SwappingThread::instance()->getSwappingLock().acquire();
       SwappingThread::instance()->getIPTLock().acquire();
       SwappingThread::instance()->getSwapDeviceMapLock().acquire();
       ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().acquire();
@@ -1010,7 +1009,6 @@ int Syscall::brk(void* new_brk){
       ((UserThread*)currentThread)->getUserProcess()->getLoader()->arch_memory_.getArchMemoryLock().release();
       SwappingThread::instance()->getSwapDeviceMapLock().release();
       SwappingThread::instance()->getIPTLock().release();
-      SwappingThread::instance()->getSwappingLock().release();
     }
   }
 
@@ -1036,13 +1034,13 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   char path_copy[256];
 
   size_t i = 0;
-  for (; i < 256 && i < strlen(path) ; i++){
+  for (; i < 255 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
     if(i != 0 && path[i] == '/')
       return -1;
   }
-  if (path_copy[i] != '\0')
-    path_copy[i] = '\0';
+  if (path_copy[i-1] != '\0')
+    path_copy[i-1] = '\0';
 
 
   ustl::string path_ = path_copy;
@@ -1097,13 +1095,13 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
   char path_copy[256];
 
   size_t i = 0;
-  for (; i < 256 && i < strlen(path) ; i++){
+  for (; i < 255 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
     if(i != 0 && path[i] == '/')
       return -1;
   }
-  if (path_copy[i] != '\0')
-    path_copy[i] = '\0';
+  if (path_copy[i-1] != '\0')
+    path_copy[i-1] = '\0';
 
 
   ustl::string path_ = path_copy;

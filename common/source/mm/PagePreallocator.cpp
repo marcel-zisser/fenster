@@ -28,6 +28,7 @@ PagePreallocator::~PagePreallocator() {
   {
     PageManager::instance()->freePPN(ppn);
   }
+  prealloced_ppn_list_.clear();
   prealloced_ppn_list_lock_.release();
 }
 
