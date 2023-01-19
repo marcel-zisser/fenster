@@ -316,20 +316,9 @@ bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, ui
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti);
    else
       SwappingThread::instance()->insertIntoInvertedPageTable(physical_page, this, m.pml4i, m.pdpti, m.pdi, m.pti, shm_obj, shm_index);
-    auto inserted = insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
-
-    getArchMemoryLock().release();
-    SwappingThread::instance()->getSwapDeviceMapLock().release();
-    SwappingThread::instance()->getIPTLock().release();
-    SwappingThread::instance()->getSwappingLock().release();
-
-    return inserted;
+    return insert<PageTableEntry>(getIdentAddressOfPPN(m.pt_ppn), m.pti, physical_page, 0, 0, user_access, 1);
   }
 
-  getArchMemoryLock().release();
-  SwappingThread::instance()->getSwapDeviceMapLock().release();
-  SwappingThread::instance()->getIPTLock().release();
-  SwappingThread::instance()->getSwappingLock().release();
   return false;
 }
 
