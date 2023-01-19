@@ -1030,14 +1030,16 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
     return -1;
   }
 
-  if(strlen(path) > 255){
+  if(strlen(path) > 256){
     return -1;
   }
-  char path_copy[255];
+  char path_copy[256];
 
   size_t i = 0;
-  for (; i < 255 && i < strlen(path) ; i++){
+  for (; i < 256 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
+    if(i != 0 && path[i] == '/')
+      return -1;
   }
   if (path_copy[i] != '\0')
     path_copy[i] = '\0';
@@ -1089,14 +1091,16 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
     return -1;
   }
 
-  if(strlen(path) > 255){
+  if(strlen(path) > 256){
     return -1;
   }
-  char path_copy[255];
+  char path_copy[256];
 
   size_t i = 0;
-  for (; i < 255 && i < strlen(path) ; i++){
+  for (; i < 256 && i < strlen(path) ; i++){
     path_copy[i] = path[i];
+    if(i != 0 && path[i] == '/')
+      return -1;
   }
   if (path_copy[i] != '\0')
     path_copy[i] = '\0';
@@ -1155,7 +1159,7 @@ size_t Syscall::ftruncate(int fd __attribute__((unused)), size_t length ){
 }
 
 size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t offset){
-  debug(SHARED_MEM, "mmap\n");
+  debug(SHARED_MEM, "mmap %ld\n", prot);
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
