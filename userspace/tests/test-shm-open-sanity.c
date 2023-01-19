@@ -12,11 +12,13 @@
 void shmPathLen();
 void shmMultipleSlashes();
 void flagCheck();
+void shmOpenKernelAddress();
 
 int main(){
   shmPathLen();
   shmMultipleSlashes();
   flagCheck();
+  shmOpenKernelAddress();
 }
 
 void shmPathLen(){
@@ -67,5 +69,15 @@ void flagCheck(){
 
   ret = shm_open("/shmabc", O_CREAT, 0666);
   printf("assigned none: %d\n", ret);
+  assert(ret == -1);
+}
+
+void shmOpenKernelAddress()
+{
+  printf("\nshmOpenKernelAddress\n");
+  int ret = shm_open((char*)0x8000000000000005, O_RDWR | O_CREAT, 0666);
+  assert(ret == -1);
+
+  ret = shm_unlink((char*)0xffffffff801e7200);
   assert(ret == -1);
 }
