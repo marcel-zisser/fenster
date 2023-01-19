@@ -1032,11 +1032,24 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
   // TODO TUTOR [SHM] Watch out for huge strings, syscall may be called directly...
   // TODO TUTOR [SHM] Kernel pointers! Memory leaks (-> local char array)!
   // TODO: is this enough?
-  if(strlen(path) > 255){
-    debug(SHARED_MEM, "ERROR: path is too long...\n");
+
+  if(path == nullptr || (void*)path >= (void*)USER_BREAK){
     return -1;
   }
-  ustl::string path_ = path;
+
+  if(strlen(path) > 255){
+    return -1;
+  }
+  char path_copy[255];
+
+  for (size_t i = 0; i < 255 && i < strlen(path) ; i++){
+    path_copy[i] = path[i];
+  }
+  if (path_copy[254] != '\0')
+    path_copy[254] = '\0';
+
+
+  ustl::string path_ = path_copy;
   
   SharedMemoryObject *shm_object = nullptr;
 
@@ -1077,10 +1090,24 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
 }
 
 size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
+
+  if(path == nullptr || (void*)path >= (void*)USER_BREAK){
+    return -1;
+  }
+
   if(strlen(path) > 255){
     return -1;
   }
-  ustl::string path_ = path;
+  char path_copy[255];
+
+  for (size_t i = 0; i < 255 && i < strlen(path) ; i++){
+    path_copy[i] = path[i];
+  }
+  if (path_copy[254] != '\0')
+    path_copy[254] = '\0';
+
+
+  ustl::string path_ = path_copy;
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
 
@@ -1192,6 +1219,15 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
 }
 
 size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attribute__((unused))){
+
+  if((void*)addr >= (void*)USER_BREAK) {
+    return -1;
+  }
+
+  if((void*)addr == nullptr) {
+    return 0;
+  }
+
   debug(SHARED_MEM, "munmap\n");
   size_t remainder = length % PAGE_SIZE;
 
