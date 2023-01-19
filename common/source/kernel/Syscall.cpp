@@ -1050,7 +1050,7 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
     path_copy[i] = '\0';
 
 
-  ustl::string path_ = path;
+  ustl::string path_ = path_copy;
   
   SharedMemoryObject *shm_object = nullptr;
 
@@ -1109,7 +1109,7 @@ size_t Syscall::shm_unlink(const char* path __attribute__((unused))){
     path_copy[i] = '\0';
 
 
-  ustl::string path_ = path;
+  ustl::string path_ = path_copy;
   size_t retval = 0;
   SharedMemoryManager::instance()->getShmMapLock().acquire();
 
