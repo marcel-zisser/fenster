@@ -90,7 +90,7 @@ void SwappingThread::Run()
         debug(SWAPPING_THREAD, "Started MappingUpdate %zu size %lu.\n", ppn_to_evict, inverted_page_table[ppn_to_evict].size());
 
         auto copy_IPT = inverted_page_table[ppn_to_evict];
-        
+
         for(auto mapping: copy_IPT)
         {
           mapping.arch_mem_->getArchMemoryLock().acquire();
@@ -152,6 +152,8 @@ void SwappingThread::Run()
         *request.return_ppn = ppn_to_evict;
         SWAP_OUTS++;
       } else {
+        // This is the swap in case
+
         if (swap_device_map_[request.spn].size() == 0){
           PageManager::instance()->freePPN(request.ppn);
           getSwapDeviceMapLock().release();
@@ -173,31 +175,29 @@ void SwappingThread::Run()
         } while(read == -1U);
 
         assert(read != -1U);
-
         debug(SWAPPING_THREAD, "Writing content of SPN %ld to PPN %zu\n", request.spn, request.ppn);
-        // This is the swap in case
+
         auto copy_SwapDevice = swap_device_map_[request.spn];
         for(auto mapping : copy_SwapDevice) {
           mapping.arch_mem_->getArchMemoryLock().acquire();
           PageTableEntry *pte = resolveInverseMapping(mapping);
           // maybe assert this
-          if (pte != nullptr &&
+          assert(pte != nullptr &&
               pte[mapping.pti_].present == 0 &&
               pte[mapping.pti_].swapped == 1 &&
-              pte[mapping.pti_].page_ppn == request.spn)
-          {
+              pte[mapping.pti_].page_ppn == request.spn);
+
             pte[mapping.pti_].page_ppn = request.ppn;
             pte[mapping.pti_].swapped = 0;
-            pte[mapping.pti_].user_access = 1;
             insertIntoInvertedPageTable(request.ppn, mapping);
             removeFromSwapDeviceMap(request.spn, mapping.arch_mem_);
             pte[mapping.pti_].present = 1;
-          }
+
           mapping.arch_mem_->getArchMemoryLock().release();
 
           if (mapping.shm_obj_ != nullptr){
             mapping.shm_obj_->getSharedPPNsLock().acquire();
-            if(mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ == 0 && 
+            if(mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).present_ == 0 &&
                mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).swapped_ == 1 &&
                mapping.shm_obj_->getSharedPPNs().at(mapping.shm_index_).ppn_ == request.spn) {
 
@@ -455,6 +455,8 @@ void SwappingThread::eraseAndFreeFromIPT(size_t ppn, bool shared){
 }
 
 size_t SwappingThread::getRefCountFromIPT(size_t ppn) {
+  assert(getIPTLock().isHeldBy(currentThread) && "IPT Lock must be held while removing!");
+
   if(inverted_page_table.count(ppn) != 0)
   {
     return inverted_page_table[ppn].size();
@@ -551,7 +553,7 @@ SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 
   arch_mem_ = arch_mem;
 }
 
-SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti, SharedMemoryObject* shm_obj, size_t index) 
+SwapMemoryMapping::SwapMemoryMapping(ArchMemory* arch_mem, uint16 pml4i, uint16 pdpti, uint16 pdi, uint16 pti, SharedMemoryObject* shm_obj, size_t index)
       : arch_mem_(arch_mem), pml4i_(pml4i), pdpti_(pdpti), pdi_(pdi), pti_(pti), shm_obj_(shm_obj), shm_index_(index){
 
 }

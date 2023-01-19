@@ -6,8 +6,10 @@
 #include "Mutex.h"
 #include "ulist.h"
 #include "SharedMemoryObject.h"
+#include "PagePreallocator.h"
 
 class SharedMemoryObject;
+
 
 class ArchMemoryMapping
 {
@@ -50,7 +52,7 @@ public:
  * Privilege Mechanism
  */
   __attribute__((warn_unused_result)) bool
-    mapPage(uint64 virtual_page, uint64 physical_page, uint64 user_access, SharedMemoryObject* shared = nullptr, size_t shm_index = 0);
+    mapPage(uint64 virtual_page, PagePreallocator* preallocator, uint64 user_access, SharedMemoryObject* shared = nullptr, size_t shm_index = 0);
 
 /**
  * removes the mapping to a virtual_page by marking its PTE Entry as non valid

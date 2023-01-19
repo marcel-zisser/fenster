@@ -22,11 +22,20 @@ Loader::Loader(ssize_t fd) :
   hdr_(nullptr),
   phdrs_(),
   program_binary_lock_("Loader::program_binary_lock_"),
-  userspace_debug_info_(nullptr) {}
+  userspace_debug_info_(nullptr) {
+
+  heap_start = HEAP_START;
+  //debug(LOADER, "brk address %p\n", brk_addr_);
+  //char add = PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 100);
+  heap_start += PAGE_SIZE * (RandomGenerator::getInstance()->get64BitRandomNumber() % 1000);
+  brk_addr_ = heap_start;
+  //debug(LOADER, "new brk address %p\n", brk_addr_);
+}
 
 Loader::Loader(Loader &parent_loader, ssize_t fd) :
   arch_memory_(parent_loader.arch_memory_),
   brk_addr_(parent_loader.brk_addr_),
+  heap_start(parent_loader.heap_start),
   shm_addr_(parent_loader.shm_addr_),
   fd_(fd),
   hdr_(nullptr),
@@ -79,9 +88,10 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   debug(LOADER, "Loader:loadPage: Request to load the page %ld for address %p.\n", (virt_page_start_addr / PAGE_SIZE), (void*)virtual_address);
   bool found_page_content = false;
   // get a new page for the mapping
-  size_t ppn = PageManager::instance()->allocPPN();
-  debug(LOADER, "alloced %ld\n", ppn);
+//  size_t ppn = PageManager::instance()->allocPPN();
+//  debug(LOADER, "alloced %ld\n", ppn);
 
+  PagePreallocator preallocator(1);
   program_binary_lock_.acquire();
 
   // Iterate through all sections and load the ones intersecting into the page.
@@ -97,11 +107,11 @@ void Loader::loadPage(pointer virtual_address, bool writing)
         const size_t   bytes_to_load = ustl::min(virt_page_end_addr, (*it).p_vaddr + (*it).p_filesz) - virt_start_addr;
         //debug(LOADER, "Loader::loadPage: Loading %d bytes from binary address %p to virtual address %p\n",
         //      bytes_to_load, bin_start_addr, virt_start_addr);
-        if(readFromBinary((char *)ArchMemory::getIdentAddressOfPPN(ppn) + virt_offs_on_page, bin_start_addr, bytes_to_load))
+        if(readFromBinary((char *)ArchMemory::getIdentAddressOfPPN(preallocator.peekLastPage()) + virt_offs_on_page, bin_start_addr, bytes_to_load))
         {
           program_binary_lock_.release();
-          PageManager::instance()->freePPN(ppn);
           debug(LOADER, "ERROR! Some parts of the content could not be loaded from the binary.\n");
+          preallocator.freeAllPages();
           Syscall::exit(999);
         }
         found_page_content = true;
@@ -113,31 +123,32 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     }
   }
   program_binary_lock_.release();
+
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
   UserProcess *currentProcess = ((UserThread*)currentThread)->getUserProcess();
-  bool valid_heap_addr = HEAP_START <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
+  bool valid_heap_addr = currentProcess->getLoader()->heap_start <= virtual_address && virtual_address < HEAP_END && virtual_address < this->brk_addr_;
   bool valid_shm_addr = SHARED_MEMORY_START <= virtual_address && virtual_address < SHARED_MEMORY_END;
 
   debug(LOADER, "heap: %d\t shm: %d\n", valid_heap_addr, valid_shm_addr);
   if(!valid_heap_addr && !valid_shm_addr){
     if(!valid_heap_addr){
       if (!found_page_content && !((UserThread *) currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE)) {
-        PageManager::instance()->freePPN(ppn);
         debug(LOADER, "Loader::loadPage: ERROR! No section refers to the given address.\n");
         ((UserThread *) currentThread)->getUserProcess()->getThreadMapLock().release();
+        preallocator.freeAllPages();
         Syscall::exit(666);
       }
     }
   }
   ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().release();
 
-
+  preallocator.addPages(3);
   if(valid_shm_addr){
     bool found_page = false;
     currentProcess->getMmapObjectsLock().acquire();
     debug(SHARED_MEM, "searching in %d objs\n", currentProcess->getMmapObjects().size());
     size_t vpn = virtual_address / PAGE_SIZE;
-    size_t found_ppn = -1; 
+//    size_t found_ppn = -1;
     bool private_ = 0;
     bool shared_ = 0;
     bool writeable_ = 0;
@@ -146,10 +157,10 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     for(auto mem_obj : currentProcess->getMmapObjects()) {
       if(!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing){
         currentProcess->getMmapObjectsLock().release();
-        PageManager::instance()->freePPN(ppn);
+        preallocator.freeAllPages();
         debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
         Syscall::exit(666);
-      } 
+      }
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
       if(mem_obj->getPageMap().count(vpn) == 1){
@@ -164,28 +175,28 @@ void Loader::loadPage(pointer virtual_address, bool writing)
             ScopeLock shm_lock(mem_obj->getShmObj()->getSharedPPNsLock());
             if(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ == (size_t)-1){
               if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
-                debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, ppn);
-                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_ = ppn;
+                debug(LOADER, "mapping i %ld -> %ld -> %ld\n", vpn - mem_obj->getStartAddress() / PAGE_SIZE, vpn, preallocator.peekLastPage());
+                mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index) = preallocator.peekLastPage();
               }
-              mem_obj->getPageMap().at(vpn) = ppn;
+              mem_obj->getPageMap().at(vpn) = preallocator.peekLastPage();
             } else {
-              PageManager::instance()->freePPN(ppn);
-              ppn = mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index).ppn_;
-              debug(SHARED_MEM, "found existing ppn in shm_obj %d\n", ppn);
+              PageManager::instance()->freePPN(preallocator.popLastPage());
+              preallocator.pushBack(mem_obj->getShmObj()->getSharedPPNs().at(shared_ppns_index));
+              debug(SHARED_MEM, "found existing ppn in shm_obj %d\n", preallocator.peekLastPage());
             }
           } else {
             debug(SHARED_MEM, "shm obj not exists\n");
 
-            mem_obj->getPageMap().at(vpn) = ppn;
+            mem_obj->getPageMap().at(vpn) = preallocator.peekLastPage();
           }
         } else {
-          debug(SHARED_MEM, "found existing ppn in mmap obj %d -> free %d\n", mem_obj->getPageMap().at(vpn), ppn);
-          assert(ppn != (size_t)-1 && "ppn shouldn't be -1 here");
+          debug(SHARED_MEM, "found existing ppn in mmap obj %d -> free %d\n", mem_obj->getPageMap().at(vpn), preallocator.peekLastPage());
+          assert(preallocator.peekLastPage() != (size_t)-1 && "ppn shouldn't be -1 here");
           if(mem_obj->getFlags() & MmapObject::MAP_SHARED){
-            PageManager::instance()->freePPN(ppn);
-            ppn = mem_obj->getPageMap().at(vpn);
+            PageManager::instance()->freePPN(preallocator.popLastPage());
+            preallocator.pushBack(mem_obj->getPageMap().at(vpn));
           } else if(mem_obj->getFlags() & MmapObject::MAP_PRIVATE){
-            size_t new_ppn = ppn;
+            size_t new_ppn = preallocator.peekLastPage();
             size_t old_ppn = mem_obj->getPageMap().at(vpn);
 
             auto *new_page = (uint64_t *)this->arch_memory_.getIdentAddressOfPPN(new_ppn);
@@ -193,8 +204,8 @@ void Loader::loadPage(pointer virtual_address, bool writing)
             memcpy(new_page, old_page, PAGE_SIZE);
           }
         }
+//        found_ppn = preallocator.peekLastPage();
         mem_obj_found = mem_obj;
-        found_ppn = ppn;
         private_ = mem_obj->getFlags() & MmapObject::MAP_PRIVATE;
         shared_ = mem_obj->getFlags() & MmapObject::MAP_SHARED;
         writeable_ = mem_obj->getProt() & MmapObject::PROT_WRITE;
@@ -206,12 +217,19 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     currentProcess->getMmapObjectsLock().release();
 
     if(found_page){
-       debug(LOADER, "mapping %ld -> %ld\n", vpn, ppn);
-        bool page_mapped = arch_memory_.mapPage(vpn, found_ppn, true, mem_obj_found->getShmObj(), shm_page_index_);
+       debug(LOADER, "mapping %ld -> %ld\n", vpn, preallocator.peekLastPage());
+
+        SwappingThread::instance()->getIPTLock().acquire();
+        SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+        arch_memory_.getArchMemoryLock().acquire();
+        bool page_mapped = arch_memory_.mapPage(vpn, &preallocator, true, mem_obj_found->getShmObj(), shm_page_index_);
+        arch_memory_.getArchMemoryLock().release();
+        SwappingThread::instance()->getSwapDeviceMapLock().release();
+        SwappingThread::instance()->getIPTLock().release();
+
         if (!page_mapped)
         {
           debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
-          PageManager::instance()->freePPN(ppn);
         } else {
           currentProcess->getThreadMapLock().acquire();
           if (currentProcess->isReservedVPN(vpn))
@@ -242,8 +260,8 @@ void Loader::loadPage(pointer virtual_address, bool writing)
         m.pt[m.pti].writeable = writeable_;
         return;
     } else {
-      PageManager::instance()->freePPN(ppn);
       debug(LOADER, "Loader::loadPage: ERROR! No shared memory section refers to the given address.\n");
+      preallocator.freeAllPages();
       Syscall::exit(666);
     }
   }
@@ -251,11 +269,17 @@ void Loader::loadPage(pointer virtual_address, bool writing)
   
 
   //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
-  bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, ppn, true);
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  arch_memory_.getArchMemoryLock().acquire();
+  bool page_mapped = arch_memory_.mapPage(virt_page_start_addr / PAGE_SIZE, &preallocator, true);
+  arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
   if (!page_mapped)
   {
     debug(LOADER, "Loader::loadPage: The page has been mapped by someone else.\n");
-    PageManager::instance()->freePPN(ppn);
   } else {
     ((UserThread*)currentThread)->getUserProcess()->getThreadMapLock().acquire();
     if (((UserThread*)currentThread)->getUserProcess()->isReservedVPN(virt_page_start_addr / PAGE_SIZE))

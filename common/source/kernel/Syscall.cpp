@@ -651,7 +651,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "EXECV starting\n");
   auto current_process = ((UserThread*)currentThread)->getUserProcess();
   size_t bytecount = 0;
-  size_t page_for_args = 0;
   size_t virtual_page = 0;
   bool vpn_mapped = false;
   void* top_of_virtual_page = nullptr;
@@ -692,8 +691,6 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(1);
 
-  page_for_args = PageManager::instance()->allocPPN();
-
   current_process->getThreadMapLock().acquire();
   for (auto & joiner : ((UserThread*)currentThread)->getJoinerCondList())
     joiner->signal();
@@ -706,7 +703,8 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
 
   current_process->setExiting(0);
   //accessing the ident address of the page we will map in the new loader
-  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(page_for_args);
+  PagePreallocator preallocator(4);
+  pointer_array_addr = (char**)ArchMemory::getIdentAddressOfPPN(preallocator.peekLastPage());
   //leaving space for the pointers to the strings + 1 Null pointer
   string_addr = (char*)pointer_array_addr +  sizeof(char*) * (argc + 1);
   //copying arguments to the page
@@ -737,7 +735,14 @@ int Syscall::execv(const char* path, char * argv __attribute__((unused)), size_t
   debug(EXECV, "GOT VIRTUAL PAGE %lu\n", virtual_page);
   new_loader->arch_memory_.getArchMemoryLock().release();
 
-  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, page_for_args, 1);
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
+  currentThread->loader_->arch_memory_.getArchMemoryLock().acquire();
+  vpn_mapped = new_loader->arch_memory_.mapPage(virtual_page, &preallocator, 1);
+  currentThread->loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
+
   assert(vpn_mapped && "Virtual page was already mapped!");
 
   top_of_virtual_page = (void*) (USER_BREAK - PAGE_SIZE * ((USER_BREAK / PAGE_SIZE) - virtual_page - 1));
@@ -964,7 +969,7 @@ int Syscall::brk(void* new_brk){
 
   pointer prev_brk = currentLoader->brk_addr_;
 
-  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < HEAP_START){
+  if (currentLoader->brk_addr_ + (signed_increment * sizeof(char)) < currentLoader->heap_start){
     return -1;
   }
 
@@ -978,14 +983,14 @@ int Syscall::brk(void* new_brk){
 
   // check if unmapping/mapping/nothing has to be done
 
-  new_page_amount = (currentLoader->brk_addr_ - HEAP_START) / PAGE_SIZE;
-  remainder = (currentLoader->brk_addr_ - HEAP_START) % PAGE_SIZE;
+  new_page_amount = (currentLoader->brk_addr_ - currentLoader->heap_start) / PAGE_SIZE;
+  remainder = (currentLoader->brk_addr_ - currentLoader->heap_start) % PAGE_SIZE;
 
   if (remainder > 0)
     new_page_amount++;
 
-  old_page_amount = (prev_brk - HEAP_START) / PAGE_SIZE;
-  remainder = (prev_brk - HEAP_START) % PAGE_SIZE;
+  old_page_amount = (prev_brk - currentLoader->heap_start) / PAGE_SIZE;
+  remainder = (prev_brk - currentLoader->heap_start) % PAGE_SIZE;
 
   if (remainder > 0)
     old_page_amount++;

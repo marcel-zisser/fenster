@@ -15,7 +15,7 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
                         uint32 terminal_number) :
         Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD,
                    user_process->generateNextTid(), user_process->getLoader()),
-        userthread_swapping_lock("UserThread::userthread_swapping_lock"), user_process_(user_process), cancel_queued_(false),
+        user_process_(user_process), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),
         cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
@@ -43,7 +43,7 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
 
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         Thread(parent_thread, child_process),
-        userthread_swapping_lock("UserThread::userthread_swapping_lock"), user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
+        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
         reserved_virtual_pages_range_(parent_thread.reserved_virtual_pages_range_),
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_(0),cancel_type_(0),
@@ -220,12 +220,15 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   size_t num_reserved_pages = (stacksize % PAGE_SIZE == 0) ? (stacksize / PAGE_SIZE) - 1 : ((stacksize / PAGE_SIZE));
   size_t num_guard_pages = (guardsize % PAGE_SIZE == 0) ? (guardsize / PAGE_SIZE) : ((guardsize / PAGE_SIZE) + 1);
 
-  size_t stack_physical_page_ = PageManager::instance()->allocPPN();
+  PagePreallocator preallocator(4);
+  size_t stack_physical_page = preallocator.peekLastPage();
 
   virtual_pages_list_.clear();
   reserved_virtual_pages_range_.first = reserved_virtual_pages_range_.second = -1;
   guard_virtual_pages_range_.first = guard_virtual_pages_range_.second = -1;
 
+  SwappingThread::instance()->getIPTLock().acquire();
+  SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   loader_->arch_memory_.getArchMemoryLock().acquire();
 
   if (stack_addr && (pointer)stack_addr < USER_BREAK) {
@@ -233,11 +236,13 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   } else {
     virtual_pages_list_.push_back(user_process_->getRandomVPN(num_reserved_pages, num_guard_pages));
   }
-  loader_->arch_memory_.getArchMemoryLock().release();
 
-  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), stack_physical_page_, 1);
+  bool vpn_mapped = loader_->arch_memory_.mapPage(virtual_pages_list_.back(), &preallocator, 1);
+  loader_->arch_memory_.getArchMemoryLock().release();
+  SwappingThread::instance()->getSwapDeviceMapLock().release();
+  SwappingThread::instance()->getIPTLock().release();
   assert(vpn_mapped && "Virtual page for stack was already mapped - this should never happen");
-  debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page_);
+  // debug(USERTHREAD, "Mapped VPN %ld to PPN %ld\n", virtual_pages_list_.back(), stack_physical_page);
   // Set reserved and guard ranges after vpn has for sure been mapped
   reserved_virtual_pages_range_.first = virtual_pages_list_.back() - 1;
   reserved_virtual_pages_range_.second = virtual_pages_list_.back() - num_reserved_pages;
@@ -249,7 +254,7 @@ void UserThread::createUserRegistersAndStack(size_t stacksize, size_t guardsize,
   debug(USERTHREAD, "Guard Range for thread %ld with VPN %ld: %ld-%ld\n",
         getTID(), virtual_pages_list_.back(), guard_virtual_pages_range_.first, guard_virtual_pages_range_.second);
 
-  size_t* stack_pointer = moveStackForLockAttributes(stack_physical_page_);
+  size_t* stack_pointer = moveStackForLockAttributes(stack_physical_page);
 
   ArchThreads::createUserRegisters(user_registers_, loader_->getEntryFunction(),
                                    (void*)stack_pointer, getKernelStackStartPointer());
