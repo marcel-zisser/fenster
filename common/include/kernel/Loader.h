@@ -38,7 +38,8 @@ class Loader
     pointer brk_addr_;
     pointer heap_start;
 
-    pointer shm_addr_ = SHARED_MEMORY_START;
+    pointer shm_addr_;
+    pointer shm_start_;
 
     static Loader* copyLoader(Loader* parent_loader, ssize_t fd);
 

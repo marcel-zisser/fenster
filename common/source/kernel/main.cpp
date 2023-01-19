@@ -59,6 +59,19 @@ extern "C" void startup()
   Terminal *term_0 = main_console->getTerminal(0); // add more if you need more...
   term_0->initTerminalColors(Console::WHITE, Console::BLACK);
   kprintfd("Init debug printf\n");
+  term_0->setForegroundColor(Console::BRIGHT_CYAN);
+  term_0->writeString("     /$$$$$$$$ /$$$$$$$$ /$$   /$$  /$$$$$$  /$$$$$$$$ /$$$$$$$$ /$$$$$$$ \n"
+                      "    | $$_____/| $$_____/| $$$ | $$ /$$__  $$|__  $$__/| $$_____/| $$__  $$\n"
+                      "    | $$      | $$      | $$$$| $$| $$  \\__/   | $$   | $$      | $$  \\ $$\n"
+                      "    | $$$$$   | $$$$$   | $$ $$ $$|  $$$$$$    | $$   | $$$$$   | $$$$$$$/\n"
+                      "    | $$__/   | $$__/   | $$  $$$$ \\____  $$   | $$   | $$__/   | $$__  $$\n"
+                      "    | $$      | $$      | $$\\  $$$ /$$  \\ $$   | $$   | $$      | $$  \\ $$\n"
+                      "    | $$      | $$$$$$$$| $$ \\  $$|  $$$$$$/   | $$   | $$$$$$$$| $$  | $$\n"
+                      "    |__/      |________/|__/  \\__/ \\______/    |__/   |________/|__/  |__/\n"
+                      "                                                                      \n"
+                      "                                                                      \n"
+                      "                                                                      \n");
+  term_0->setForegroundColor(Console::WHITE);
   term_0->writeString("This is on term 0, you should see me now\n");
 
   main_console->setActiveTerminal(0);
