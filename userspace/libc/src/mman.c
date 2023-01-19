@@ -3,6 +3,7 @@
 #include "fcntl.h"
 #include "string.h"
 #include "../../../common/include/kernel/syscall-definitions.h"
+#include "assert.h"
 
 
 /**
@@ -48,7 +49,8 @@ int munmap(void* start, size_t length)
  */
 int shm_open(const char* name, int oflag, mode_t mode)
 {
-  if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
+  if(name == (char*)0 || name[0] != '/' || strlen(name) > 256){
+ 
     return -1;
   }
 
@@ -71,7 +73,7 @@ int shm_open(const char* name, int oflag, mode_t mode)
  */
 int shm_unlink(const char* name)
 {
-  if(name == (char*)0 || name[0] != '/' || strlen(name) > 255){
+  if(name == (char*)0 || name[0] != '/' || strlen(name) > 256){
     return -1;
   }
   return __syscall(sc_shm_unlink, (size_t)name, 0, 0, 0, 0);
