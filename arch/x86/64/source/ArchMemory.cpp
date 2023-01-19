@@ -684,7 +684,8 @@ bool ArchMemory::handleSwapped(size_t address, uint32 ppn) {
   SwappingThread::instance()->getSwapDeviceMapLock().release();
   SwappingThread::instance()->getIPTLock().release();
   SwappingThread::instance()->getSwappingLock().release();
-  swapping_done.waitAndRelease();
+  swapping_done.wait();
+  local_swapping_lock.release();
 
   return true;
 }
