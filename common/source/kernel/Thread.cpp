@@ -52,7 +52,6 @@ Thread::Thread(Thread &parent_thread, UserProcess* user_process) :
   debug(THREAD, "Thread copy constructor, this is %p, stack is %p, fs_info ptr: %p\n", this, kernel_stack_, working_dir_);
   ArchThreads::createKernelRegisters(kernel_registers_, (void*) (0), getKernelStackStartPointer());
 
-  // TODO: check if further registers need to get copied
   kernel_stack_[2047] = STACK_CANARY;
   kernel_stack_[0] = STACK_CANARY;
 }

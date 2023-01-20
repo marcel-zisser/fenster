@@ -115,7 +115,6 @@ void openWRONLY_andRead(){
 
   if(!pid){
     // int fd = open("sess.txt", O_WRONLY | O_CREAT, 0666);
-    // TODO: this doesnt work as intended, is there a posix specification for this?
     int fd = open("/usr/sess.txt", O_WRONLY | O_CREAT);
     printf("fd: %d\n", fd);
 

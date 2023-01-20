@@ -24,7 +24,6 @@ void* mmap(void* start, size_t length, int prot, int flags, int fd,
   }
 
   if(flags & MAP_ANONYMOUS && fd != -1 && offset != 0) {
-    // TODO TUTOR [SHM] You could also just ignore fd and offset in that case
     return (void*)-1;
   }
 

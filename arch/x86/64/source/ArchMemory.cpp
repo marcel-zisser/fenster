@@ -32,7 +32,7 @@ ArchMemory::ArchMemory(): arch_memory_lock_("ArchMemory::arch_memory")
 ArchMemory::ArchMemory(ArchMemory &parent_arch_memory) : arch_memory_lock_("ArchMemory::arch_memory_lock_") {
   assert(currentThread->holding_lock_list_ == nullptr && "Never hold locks in allocPPN!\n");
   debug(SWAPPING_THREAD, "CCTor Parent: %p ArchMem %p\n", &parent_arch_memory ,this);
-  // TODO TUTOR [SWAP] I recommend the PreAllocator object!
+
   page_map_level_4_ = PageManager::instance()->allocPPN();
   ustl::list<uint32> reservedPPNs;
   size_t number_of_required_ppns = 0;
@@ -285,8 +285,6 @@ bool ArchMemory::mapPage(uint64 virtual_page, PagePreallocator* preallocator, ui
   assert(SwappingThread::instance()->getSwapDeviceMapLock().isHeldBy(currentThread));
   assert(arch_memory_lock_.isHeldBy(currentThread));
 
-  // TODO TUTOR [SWAP] ScopeLocks + It might not even be possible to always acquire the lock here,
-  //  consider stacks and the heap (you'll have to release locks guarding the conditions that you are trying to map pages on)
   ArchMemoryMapping m = resolveMapping(page_map_level_4_, virtual_page);
   assert((m.page_size == 0) || (m.page_size == PAGE_SIZE));
 
@@ -640,7 +638,6 @@ bool ArchMemory::handleCOW(size_t address, uint32 ppn) {
   assert(number_of_references > 0 &&
          "reference count for a page should not be below one - for now");
 
-  //TODO not sure if this works (present bit -> michael said it would)
   mapping.pt[mapping.pti].present = 0;
 
   mapping.pt[mapping.pti].page_ppn = ppn;
