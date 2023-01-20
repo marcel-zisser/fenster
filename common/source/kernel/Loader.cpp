@@ -240,7 +240,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
           currentProcess->getThreadMapLock().release();
         }      
         if(mem_obj_found->getFileObj() != nullptr){
-          // TODO: watch offset and if mapping second page
           void* buffer = (void*)(vpn * PAGE_SIZE);
           size_t read_size = PAGE_SIZE;
           size_t remaining_bytes = mem_obj_found->getRealLength() % 4096;
@@ -267,7 +266,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
     }
   }
 
-  //TODO: rebuild map page so locks can be held (malloc RC -> brk can be decreased)
   SwappingThread::instance()->getIPTLock().acquire();
   SwappingThread::instance()->getSwapDeviceMapLock().acquire();
   arch_memory_.getArchMemoryLock().acquire();

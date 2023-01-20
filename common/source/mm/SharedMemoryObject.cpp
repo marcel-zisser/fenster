@@ -11,7 +11,6 @@ SharedMemoryObject::SharedMemoryObject(ustl::string path, int oflag, size_t mode
                                                                                     mmap_objs_lock("shared_memory_object::mmap_objs_lock"), 
                                                                                     shared_ppns_lock_("shared_memory_object::shared_ppns_lock_") {}
 
-// TODO: is this even used anywhere?
 SharedMemoryObject::SharedMemoryObject() : currentID(id++), references_lock_("shared_memory_object::references_lock_"),
                                            is_unlinked_(true), mmap_objs_lock("shared_memory_object::mmap_objs_lock"),
                                            shared_ppns_lock_("shared_memory_object::shared_ppns_lock_") {
@@ -102,7 +101,6 @@ void SharedMemoryObject::ftruncate(size_t length){
     SwappingThread::instance()->getSwappingLock().acquire();
     SwappingThread::instance()->getSwapDeviceMapLock().acquire();
 
-    // TODO: locking ok???
     getMmapObjsLock().acquire();
     for(auto mmap_obj : getMmapObjs()){
       ustl::list<size_t> vpns_to_erase;

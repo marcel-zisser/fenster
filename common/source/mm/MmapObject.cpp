@@ -69,7 +69,6 @@ MmapObject::MmapObject(size_t addr, size_t length, int prot, int flags, int fd, 
 
     debug(SHARED_MEM, "%p -> %p\n", addr_start_, addr_end_);
 
-    // TODO: guard page
     currentLoader->shm_addr_ += pages_to_map * PAGE_SIZE;
     debug(SHARED_MEM, "new brk %p \n", currentLoader->shm_addr_);
 
@@ -105,7 +104,6 @@ MmapObject::MmapObject(MmapObject &mmap_obj) : MemoryObject(mmap_obj),
                       page_map_(mmap_obj.page_map_), page_map_lock_(mmap_obj.page_map_lock_.getName()),
                       descriptor_(mmap_obj.descriptor_)
  {    
-    // TODO: copy archmemory pointer, bzw. point to the right one!
     debug(SHARED_MEM, "copy mmap obj: anonymous: %d\tshared: %d\tshm_obj: %d\n", flags_ & MAP_ANONYMOUS ? 1 : 0, flags_ & MAP_SHARED ? 1 : 0, shm_obj_ != nullptr);
     if(flags_ & MAP_ANONYMOUS && flags_ & MAP_SHARED){
         if(shm_obj_ == nullptr){
@@ -245,7 +243,6 @@ void MmapObject::writeToFile(size_t offset, size_t length){
         assert(offset % PAGE_SIZE == 0 && "offset should be page aligned");
         size_t vpn = (getStartAddress() + offset) / PAGE_SIZE;
 
-        // TODO: really don't understand why I have to set offset - length ... maybe an error in ftruncate?
         if(length > file_obj_->getFile()->getSize()){
             length = file_obj_->getFile()->getSize();
         }

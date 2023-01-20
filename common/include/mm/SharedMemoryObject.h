@@ -59,7 +59,6 @@ private:
     const int currentID;
     ustl::string path_;
 
-    // TODO: do I really need those 2 here??? because these are process specific variables?
     int oflag_;
     size_t mode_;
 

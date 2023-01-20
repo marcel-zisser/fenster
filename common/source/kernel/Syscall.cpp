@@ -944,6 +944,10 @@ int Syscall::brk(void* new_brk){
   size_t old_page_amount = 0;
   size_t remainder = 0;
 
+  if (new_brk == nullptr || new_brk >= (void*)USER_BREAK){
+    return -1;
+  }
+
   UserProcess* currentProcess = ((UserThread*)currentThread)->getUserProcess();
   Loader* currentLoader = currentProcess->getLoader();
 
@@ -1020,9 +1024,6 @@ int Syscall::brk(void* new_brk){
 }
 
 size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
-  // TODO TUTOR [SHM] Watch out for huge strings, syscall may be called directly...
-  // TODO TUTOR [SHM] Kernel pointers! Memory leaks (-> local char array)!
-  // TODO: is this enough?
 
   if(path == nullptr || (void*)path >= (void*)USER_BREAK){
     return -1;
@@ -1058,7 +1059,6 @@ size_t Syscall::shm_open(const char* path, int oflag , size_t mode){
       }
       shm_object = SharedMemoryManager::instance()->getShmMap()[path_];
     } else {
-      // TODO TUTOR [SHM] Why store pointers instead of just... objects?
       shm_object = new SharedMemoryObject(path, oflag, mode);
       debug(SHARED_MEM, "created shm_obj '%s'\n", path_.c_str());
       SharedMemoryManager::instance()->insertShmObject(path_, shm_object);
@@ -1198,7 +1198,6 @@ size_t Syscall::mmap(size_t length, size_t prot, size_t flags, int fd, size_t of
     } else {
       shm_obj = decryptor->getShmObject();
       
-      // TODO: what happens when shm length is smaller then mmap length??? or even 0
       debug(SHARED_MEM, "shm: %ld < %ld\n", shm_obj->getLength(), length + offset);
       if(shm_obj->getLength() < length + offset){
         return -1;
@@ -1259,7 +1258,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
   ScopeLock lock(currentProcess->getMmapObjectsLock());
   debug(SHARED_MEM, "MmapObjects: %d\n", currentProcess->getMmapObjects().size());
 
-  // TODO: transform mmapobjects list to a map with key -> startaddr | value -> pointer to mmap obj
   for(auto mem_obj : currentProcess->getMmapObjects()){
     mem_obj->getPageMapLock().acquire();
     debug(SHARED_MEM, "%p <= %p < %p\n", mem_obj->getStartAddress(), addr, mem_obj->getEndAddress());
@@ -1331,7 +1329,6 @@ size_t Syscall::munmap(size_t addr __attribute__((unused)), size_t length __attr
         write_to_file_len += PAGE_SIZE;
       }
 
-            // TODO: what if we aren't unmapping the whole mem_obj, but only a section??? should we still write the whole mapping back?
       if(mem_obj->getFileObj() != nullptr && mem_obj->getFlags() & MmapObject::MAP_SHARED){
         mem_obj->writeToFile(offset_from_start_addr, write_to_file_len);
       }
@@ -1441,7 +1438,6 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
   if(mem_obj->getShmObj() != nullptr){
     // assert(!(mem_obj->getFlags() & MmapObject::MAP_ANONYMOUS) && "shm_obj should be a nullptr in a anonymous mmap obj");
 
-    // TODO: refactor this and TEST
     debug(SHARED_MEM, "freeing %ld pages from %ld\n", pages_to_free, mem_obj->getPageMap().size());
 
     mem_obj->getPPNsToFree().clear();
@@ -1450,7 +1446,7 @@ size_t Syscall::unmapMmapObject(MmapObject* mem_obj, size_t pages_to_free){
 
     if(mem_obj->getPageMap().size() == 0){
       currentProcess->getMmapObjects().remove(mem_obj);
-      mem_obj->setMapped(false); // TODO: necessary???
+      mem_obj->setMapped(false);
       mem_obj->getPageMapLock().release();
       delete mem_obj;
     } else {

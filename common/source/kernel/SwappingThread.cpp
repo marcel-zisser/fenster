@@ -61,7 +61,6 @@ void SwappingThread::Run()
     debug(SWAPPING_THREAD, "Swapping Thread going to sleep\n");
     swapping_start_.wait();
     debug(SWAPPING_THREAD, "Swapping Thread woke up for %zu requests\n", swap_request_list_.size());
-    // TODO TUTOR [SWAP] You could pop one request and immediately release the queue lock
     while(swap_request_list_.size() != 0)
     {
       auto request = swap_request_list_.front();
@@ -120,7 +119,6 @@ void SwappingThread::Run()
           }
         }
         debug(SWAPPING_THREAD, "Ended MappingUpdate %zu.\n", ppn_to_evict);
-        // TODO writing to early -> but moving this causes invalid op code assert
         uint32 written = -1U;
         do {
           written = swapping_device_->writeData(
