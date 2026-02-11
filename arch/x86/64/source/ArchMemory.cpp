@@ -663,11 +663,11 @@ bool ArchMemory::handleSwapped(size_t address, uint32 ppn) {
     return false;
   }
 
-  Mutex local_swapping_lock("ArchMemory::local_swapping_lock");
-  Condition swapping_done(&local_swapping_lock, "ArchMemory::swapping_done");
+  auto currentUserThread = (UserThread*) currentThread;
+  currentUserThread->userthread_swapping_lock.acquire();
+  Condition swapping_done(&currentUserThread->userthread_swapping_lock, "ArchMemory::swapping_done");
 
-  local_swapping_lock.acquire();
-  SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done, local_swapping_lock);
+  SwappingThread::instance()->requestSwapIn(mapping.pt[mapping.pti].page_ppn, ppn, swapping_done, currentUserThread->userthread_swapping_lock);
 
   SwappingThread::instance()->getSwappingActive().signal();
   debug(SWAPPING_THREAD, "SWAP IN REQUESTED by Thread %zu\n", currentThread->getTID());

@@ -15,7 +15,7 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
                         uint32 terminal_number) :
         Thread(user_process->getFsInfo(), user_process->getFilename(), Thread::USER_THREAD,
                    user_process->generateNextTid(), user_process->getLoader()),
-        user_process_(user_process), cancel_queued_(false),
+        userthread_swapping_lock("UserThread::userthread_swapping_lock"), user_process_(user_process), cancel_queued_(false),
         cancel_state_((uint8)CancelState::CANCEL_ENABLE),
         cancel_type_((uint8)CancelType::CANCEL_DEFERRED),
         detached_(false),  end_of_sleep_rdtsc_(0), thread_to_join_(nullptr),
@@ -43,7 +43,7 @@ UserThread::UserThread(UserProcess *user_process, thread_creation_attr attr,void
 
 UserThread::UserThread(UserThread &parent_thread, UserProcess *child_process) :
         Thread(parent_thread, child_process),
-        user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
+        userthread_swapping_lock("UserThread::userthread_swapping_lock"), user_process_(child_process), virtual_pages_list_(parent_thread.virtual_pages_list_),
         reserved_virtual_pages_range_(parent_thread.reserved_virtual_pages_range_),
         guard_virtual_pages_range_(parent_thread.guard_virtual_pages_range_), cancel_queued_(false),
         cancel_state_(0),cancel_type_(0),
