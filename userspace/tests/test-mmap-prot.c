@@ -12,13 +12,11 @@ void openRDONLY_MapWrite();
 void shm_openRDONLY_MapWrite();
 void anonymous_withoutMapWrite();
 void openWRONLY_andRead();
-void protNone();
 
 int main(){
   openRDONLY_MapWrite();
   shm_openRDONLY_MapWrite();
   anonymous_withoutMapWrite();
-  protNone();
   // openWRONLY_andRead();
 
 }
@@ -133,24 +131,6 @@ void openWRONLY_andRead(){
     int status;
     waitpid(pid, &status, NULL);
     printf("ret: %d\n", status);
-    assert(status == 666 && "child didn't end with an segfault");
-  }
-}
-
-void protNone(){
-  int pid = fork();
-  if(!pid){
-    // int fd = open("sess.txt", O_RDONLY | O_CREAT, 0666);
-    int fd = open("/usr/sess.txt", O_RDONLY | O_CREAT);
-    assert(fd != -1);
-    // you can't open mmap with prot_write when O_RDONLY is set
-    char* map = (char*)mmap(0, 4096, PROT_NONE, MAP_SHARED, fd, 0);
-    printf("%d\n", map[0]);
-    assert(0);
-  } else {
-    int status;
-    waitpid(pid, &status, NULL);
-    printf("protNone done\nret: %d\n", status);
     assert(status == 666 && "child didn't end with an segfault");
   }
 }

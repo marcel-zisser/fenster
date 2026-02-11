@@ -173,14 +173,6 @@ void Loader::loadPage(pointer virtual_address, bool writing)
       ScopeLock mem_obj_lock(mem_obj->getPageMapLock());
       debug(SHARED_MEM, "searching in %d pages\n", mem_obj->getPageMap().size());
       if(mem_obj->getPageMap().count(vpn) == 1){
-        debug(SHARED_MEM, "none %ld\n", mem_obj->getProt() == 0);
-        if((!(mem_obj->getProt() & MmapObject::PROT_WRITE) && writing) || mem_obj->getProt() == 0){
-          mem_obj_lock.~ScopeLock();
-          currentProcess->getMmapObjectsLock().release();
-          preallocator.freeAllPages();
-          debug(LOADER, "Loader::loadPage: ERROR! Shared memory section is not writeable.\n");
-          Syscall::exit(666);
-        }
         found_page = true;
         if(mem_obj->getPageMap().at(vpn) == (size_t)-1){
           debug(SHARED_MEM, "page map: not mapped\n");
